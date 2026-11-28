@@ -134,12 +134,15 @@ namespace Com.GCTC.ZombCube
                 {
                     button.gameObject.SetActive(true);
                 }
+                // Every image is back on, including both the swipe area and the look stick; keep only the chosen one.
+                if (mobileControls != null) mobileControls.ApplyLookMode();
 
                 uiInput = onScreenControls.GetComponent<UICanvasControllerInput>();
                 mobileControls = onScreenControls.GetComponent<MobileDisableAutoSwitchControls>();
 
                 uiInput.GetPlayer(currentPlayer);
                 mobileControls.GetPlayer(currentPlayer);
+                mobileControls.ApplyLookMode();
 
 #endif
 
@@ -481,6 +484,8 @@ namespace Com.GCTC.ZombCube
                 {
                     button.gameObject.SetActive(true);
                 }
+                // Every image is back on, including both the swipe area and the look stick; keep only the chosen one.
+                if (mobileControls != null) mobileControls.ApplyLookMode();
 #endif
             }
             else if (isGameOver == true)
@@ -566,6 +571,8 @@ namespace Com.GCTC.ZombCube
             {
                 button.gameObject.SetActive(true);
             }
+            // Every image is back on, including both the swipe area and the look stick; keep only the chosen one.
+            if (mobileControls != null) mobileControls.ApplyLookMode();
 #endif
         }
 
