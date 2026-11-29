@@ -36,6 +36,8 @@ namespace Com.GCTC.ZombCube
 
         public bool isGameOver = false;
         private bool isContinue = false;
+        /// <summary>The Continue screen after the boss is up (time is stopped for everyone).</summary>
+        public bool IsContinue => isContinue;
 
         GameObject myPlayer;
         public static List<GameObject> players = new List<GameObject>();
@@ -73,9 +75,10 @@ namespace Com.GCTC.ZombCube
 
             playersSpawned = 0;
             playersEliminated = 0;
-            CurrentRound = BotSettings.Active ? BotSettings.StartWave : 1;   // bot runs start near the boss
+            CurrentRound = 1;
             waveTxt.text = "Wave: " + CurrentRound.ToString();
             isGameOver = false;
+            NetworkPlayerManager.ResetForNewGame();
 
             Cursor.lockState = CursorLockMode.Locked;
 
@@ -270,6 +273,9 @@ namespace Com.GCTC.ZombCube
         {
             pauseMenu.SetActive(false);
 
+            // Leaving mid-game still keeps this game's points (saved once per game).
+            NetworkPlayerManager.SaveEndOfGame(CurrentRound);
+
             if (PhotonNetwork.IsConnectedAndReady && PhotonNetwork.InRoom)
             {
                 PhotonNetwork.LeaveRoom();
@@ -349,6 +355,9 @@ namespace Com.GCTC.ZombCube
         [PunRPC]
         public void GameOver()
         {
+            // Everyone (including eliminated players) saves this game's points and wave once.
+            NetworkPlayerManager.SaveEndOfGame(CurrentRound);
+
             //if(myPlayer != null) { PhotonNetwork.Destroy(myPlayer); }
 
             Time.timeScale = 1.0f;

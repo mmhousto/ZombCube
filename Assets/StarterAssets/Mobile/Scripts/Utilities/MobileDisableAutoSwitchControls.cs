@@ -30,20 +30,40 @@ public class MobileDisableAutoSwitchControls : MonoBehaviourPun
 
     void Start()
     {
-        touchZone = GameObject.Find("UI_Virtual_TouchZone");
-        lookStick = GameObject.Find("UI_Virtual_Joystick_Look");
-        if (PlayerPrefs.GetInt("SwipeToLook", 0) == 0)
-        {
-            EnableStickLook();
-        }
-        else if (PlayerPrefs.GetInt("SwipeToLook", 0) == 1)
-        {
-            EnableSwipe();
-        }
-
+        ApplyLookMode();
         HandleMobileControls();
-        
-        
+    }
+
+    private void OnEnable()
+    {
+        // Resume / pause turn the controls back on; the setting may have changed in the pause menu.
+        ApplyLookMode();
+    }
+
+    // The swipe area and the look stick are children of these controls. Found even while hidden
+    // (GameObject.Find only sees active objects).
+    private void FindLookControls()
+    {
+        if (touchZone != null && lookStick != null) return;
+        foreach (Transform t in GetComponentsInChildren<Transform>(true))
+        {
+            if (touchZone == null && t.name == "UI_Virtual_TouchZone") touchZone = t.gameObject;
+            else if (lookStick == null && t.name == "UI_Virtual_Joystick_Look") lookStick = t.gameObject;
+        }
+        if (touchZone == null) touchZone = GameObject.Find("UI_Virtual_TouchZone");
+        if (lookStick == null) lookStick = GameObject.Find("UI_Virtual_Joystick_Look");
+    }
+
+    /// <summary>
+    /// Swipe to Look on: the swipe area is shown and the look stick hidden. Off: the look stick is shown and the swipe
+    /// area hidden (it covers the screen and would take the stick's touches). Call after turning controls back on.
+    /// </summary>
+    public void ApplyLookMode()
+    {
+        FindLookControls();
+        bool swipe = PlayerPrefs.GetInt("SwipeToLook", 0) == 1;
+        if (touchZone != null && touchZone.activeSelf != swipe) touchZone.SetActive(swipe);
+        if (lookStick != null && lookStick.activeSelf == swipe) lookStick.SetActive(!swipe);
     }
 
     private void Update()
@@ -54,26 +74,21 @@ public class MobileDisableAutoSwitchControls : MonoBehaviourPun
 
     public void SetSwipeOrStickLook()
     {
-        if (PlayerPrefs.GetInt("SwipeToLook", 0) == 0 && !lookStick.activeInHierarchy)
-        {
-            EnableStickLook();
-        }
-        else if (PlayerPrefs.GetInt("SwipeToLook", 0) == 1 && !touchZone.activeInHierarchy)
-        {
-            EnableSwipe();
-        }
+        ApplyLookMode();
     }
 
     public void EnableSwipe()
     {
-        touchZone.SetActive(true);
-        lookStick.SetActive(false);
+        FindLookControls();
+        if (touchZone != null) touchZone.SetActive(true);
+        if (lookStick != null) lookStick.SetActive(false);
     }
 
     public void EnableStickLook()
     {
-        touchZone.SetActive(false);
-        lookStick.SetActive(true);
+        FindLookControls();
+        if (touchZone != null) touchZone.SetActive(false);
+        if (lookStick != null) lookStick.SetActive(true);
     }
 
     void HandleMobileControls()
@@ -94,7 +109,7 @@ public class MobileDisableAutoSwitchControls : MonoBehaviourPun
 
     private void Start()
     {
-        if (SceneLoader.GetCurrentScene().name == "NetworkGameScene")
+        if (GameScenes.IsPartyActive)
         {
             gameObject.SetActive(false);
             //Destroy(this.gameObject);
@@ -106,6 +121,10 @@ public class MobileDisableAutoSwitchControls : MonoBehaviourPun
     public void SetSwipeOrStickLook()
     {
         
+    }
+
+    public void ApplyLookMode()
+    {
     }
 
 

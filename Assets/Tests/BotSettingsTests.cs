@@ -2,11 +2,11 @@ using System;
 using System.Reflection;
 using NUnit.Framework;
 
-// Bot run settings: command-line parsing and the wave-49 enemy counts (BotSettings is in Assembly-CSharp,
-// reached by reflection). The bot runs themselves are PlayMode tests (BotRuns) in their own workflow.
+// Bot run settings: argument parsing (BotSettings is Editor-only code in
+// Assembly-CSharp-Editor, reached by reflection). The bot runs themselves are PlayMode tests (BotRuns) in their own workflow.
 public class BotSettingsTests
 {
-    private static readonly Type Settings = Type.GetType("Com.GCTC.ZombCube.BotSettings, Assembly-CSharp");
+    private static readonly Type Settings = Type.GetType("Com.GCTC.ZombCube.EditorTools.Bots.BotSettings, Assembly-CSharp-Editor");
 
     private static object Get(string field) => Settings.GetField(field, BindingFlags.Public | BindingFlags.Static).GetValue(null);
     private static object Call(string method, params object[] args) =>
@@ -45,13 +45,19 @@ public class BotSettingsTests
     }
 
     [Test]
-    public void WaveFortyNineEnemyCountsMatchTheSpawners()
+    public void ParsesChillAndHardcoreModes()
     {
-        // Solo/co-op: starts at 5 per player and grows by count / wave after each wave.
-        Assert.AreEqual(245, Call("SoloCubesAtWave", 49, 1));
-        Assert.AreEqual(490, Call("SoloCubesAtWave", 49, 2));
-        // Party: 5 per player, plus 5 after each wave.
-        Assert.AreEqual(250, Call("PartyCubesAtWave", 49, 2));
-        Assert.AreEqual(5, Call("SoloCubesAtWave", 1, 1));
+        Call("TryParse", (object)new[] { "-zcbot", "coop", "-zcbotChill" });
+        Assert.IsTrue((bool)Get("Chill"));
+        Assert.IsFalse((bool)Get("Hardcore"));
+
+        Call("TryParse", (object)new[] { "-zcbot", "party", "-zcbotHardcore", "-zcbotOffline" });
+        Assert.IsTrue((bool)Get("Hardcore"));
+        Assert.IsFalse((bool)Get("Chill"));
+
+        // Each flag only applies to its own mode.
+        Call("TryParse", (object)new[] { "-zcbot", "solo", "-zcbotChill", "-zcbotHardcore" });
+        Assert.IsFalse((bool)Get("Chill"));
+        Assert.IsFalse((bool)Get("Hardcore"));
     }
 }

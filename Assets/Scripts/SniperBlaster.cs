@@ -17,7 +17,6 @@ namespace Com.GCTC.ZombCube
             launchVelocity = 15000f;
             launchVector = new Vector3(0, 0, launchVelocity);
             //shootProjectile.enabled = false;
-            ammoCap = 25;
             clipSize = 5;
             reserveAmmo = 20;
             currentAmmoInClip = 5;
@@ -41,12 +40,12 @@ namespace Com.GCTC.ZombCube
 
         public override void LaunchProjectile()
         {
-            if (currentAmmoInClip > 0 && reloading == false)
+            if ((currentAmmoInClip > 0 || InfiniteAmmo) && reloading == false)
             {
                 audioSource.Play();
                 anim.SetTrigger("IsFiring");
                 muzzle.Play();
-                currentAmmoInClip--;
+                if (!InfiniteAmmo) currentAmmoInClip--;
 
                 GameObject clone = Instantiate(projectile, firePosition.position, firePosition.rotation);
                 clone.GetComponent<Rigidbody>().AddRelativeForce(launchVector);

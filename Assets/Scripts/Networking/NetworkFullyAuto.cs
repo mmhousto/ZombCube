@@ -8,7 +8,18 @@ namespace Com.GCTC.ZombCube
 {
     public class NetworkFullyAuto : NetworkShootProjectile
     {
-        protected int ammoCap = 120;
+        private HandlePowerups powerups;
+
+        /// <summary>While the Full Auto powerup is active, shots don't use ammo.</summary>
+        protected bool InfiniteAmmo
+        {
+            get
+            {
+                if (powerups == null) powerups = GetComponent<HandlePowerups>();
+                return powerups != null && powerups.FullAutoActive;
+            }
+        }
+
         protected int clipSize = 30;
         public int reserveAmmo = 30;
         public int currentAmmoInClip = 30;
@@ -24,7 +35,6 @@ namespace Com.GCTC.ZombCube
                 launchVector = new Vector3(0, 0, launchVelocity);
                 //isFiring = true;
                 fireRate = 0.2f;
-                ammoCap = 120;
                 clipSize = 30;
                 reserveAmmo = 30;
                 currentAmmoInClip = 30;
@@ -86,12 +96,12 @@ namespace Com.GCTC.ZombCube
 
         public override void LaunchProjectile()
         {
-            if (photonView.IsMine && playerManager.isInputDisabled == false && currentAmmoInClip > 0 && reloading == false)
+            if (photonView.IsMine && playerManager.isInputDisabled == false && (currentAmmoInClip > 0 || InfiniteAmmo) && reloading == false)
             {
                 audioSource.Play();
                 anim.SetTrigger("IsFiring");
                 muzzle.Play();
-                currentAmmoInClip--;
+                if (!InfiniteAmmo) currentAmmoInClip--;
 
                 GameObject clone = PhotonNetwork.Instantiate(projectile.name, firePosition.position, firePosition.rotation);
                 clone.GetComponent<Rigidbody>().AddForce(clone.transform.forward * launchVelocity);
@@ -158,6 +168,7 @@ namespace Com.GCTC.ZombCube
             }
         }
 
+        /// <summary>Buying the gun or its ammo: a full clip plus <paramref name="reserve"/> more reserve ammo (no cap).</summary>
         public void GetAmmo(int reserve)
         {
             if (currentAmmoInClip == 0 && reserveAmmo == 0)
@@ -166,8 +177,9 @@ namespace Com.GCTC.ZombCube
                 anim.SetTrigger("GotAmmo");
             }
 
+            // No ammo cap: bought ammo fills the clip and adds to the reserve.
             currentAmmoInClip = clipSize;
-            reserveAmmo = reserve;
+            reserveAmmo += reserve;
         }
     }
 }

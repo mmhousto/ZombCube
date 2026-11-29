@@ -27,6 +27,7 @@ namespace Com.GCTC.ZombCube
 
         private NetworkSwapManager swapManager;
         private NetworkFullyAuto fullyAutoSMB;
+        private HandlePowerups powerups;
         private NetworkAB aB;
         private NetworkShotblaster shotblaster;
         private NetworkSniper sniper;
@@ -113,6 +114,7 @@ namespace Com.GCTC.ZombCube
                 playerInput = GetComponent<PlayerInput>();
                 
                 fullyAutoSMB = GetComponent<NetworkFullyAuto>();
+                powerups = GetComponent<HandlePowerups>();
                 aB = GetComponent<NetworkAB>();
                 shotblaster = GetComponent<NetworkShotblaster>();
                 sniper = GetComponent<NetworkSniper>();
@@ -132,12 +134,15 @@ namespace Com.GCTC.ZombCube
                 {
                     button.gameObject.SetActive(true);
                 }
+                // Every image is back on, including both the swipe area and the look stick; keep only the chosen one.
+                if (mobileControls != null) mobileControls.ApplyLookMode();
 
                 uiInput = onScreenControls.GetComponent<UICanvasControllerInput>();
                 mobileControls = onScreenControls.GetComponent<MobileDisableAutoSwitchControls>();
 
                 uiInput.GetPlayer(currentPlayer);
                 mobileControls.GetPlayer(currentPlayer);
+                mobileControls.ApplyLookMode();
 
 #endif
 
@@ -145,7 +150,7 @@ namespace Com.GCTC.ZombCube
                 healthBar = GameObject.FindWithTag("Health").GetComponent<Slider>();
                 scoreText = GameObject.FindWithTag("Score").GetComponent<TextMeshProUGUI>();
                 healthPoints = 100f;
-                currentPoints = 0;
+                // Points carry over when respawning; NetworkGameManager resets them when a game starts.
                 holdTime = 0;
                 healthBar.value = healthPoints;
                 playerHealth.value = healthPoints;
@@ -393,9 +398,7 @@ namespace Com.GCTC.ZombCube
         [PunRPC]
         public void SaveDataEndGame()
         {
-            UpdateTotalPoints();
-            UpdateHighestWave();
-            UpdateLeaderboards();
+            SaveEndOfGame(NetworkGameManager.Instance.CurrentRound);
 
 #if (UNITY_IOS || UNITY_ANDROID)
                     
@@ -406,23 +409,6 @@ namespace Com.GCTC.ZombCube
                     
 #endif
 
-            try
-            {
-                SavePlayerData();
-            }
-            catch
-            {
-                Debug.Log("Failed to save local data");
-            }
-
-            try
-            {
-                CloudSaveLogin.SaveCloudDataIfSignedIn();
-            }
-            catch
-            {
-                Debug.Log("Failed to save cloud data");
-            }
 
             //NetworkGameManager.Instance.ActivateCamera();
 
@@ -463,6 +449,11 @@ namespace Com.GCTC.ZombCube
 
         public void PauseInput()
         {
+            // Pausing only affects this player in Party (time keeps running for everyone). The Continue screen after
+            // the boss already stops time for the whole room; Resume would restart it for this player only, so the
+            // pause menu stays closed until everyone has continued.
+            if (!isPaused && NetworkGameManager.Instance != null && NetworkGameManager.Instance.IsContinue) return;
+
             isPaused = !isPaused;
             isGameOver = NetworkGameManager.Instance.IsGameOver();
             if (isPaused == true && isGameOver == false)
@@ -493,6 +484,8 @@ namespace Com.GCTC.ZombCube
                 {
                     button.gameObject.SetActive(true);
                 }
+                // Every image is back on, including both the swipe area and the look stick; keep only the chosen one.
+                if (mobileControls != null) mobileControls.ApplyLookMode();
 #endif
             }
             else if (isGameOver == true)
@@ -578,6 +571,8 @@ namespace Com.GCTC.ZombCube
             {
                 button.gameObject.SetActive(true);
             }
+            // Every image is back on, including both the swipe area and the look stick; keep only the chosen one.
+            if (mobileControls != null) mobileControls.ApplyLookMode();
 #endif
         }
 
@@ -624,9 +619,7 @@ namespace Com.GCTC.ZombCube
             {
                 if (healthPoints <= 0 && !isGameOver && isAlive == true)
                 {
-                    UpdateTotalPoints();
-                    UpdateHighestWave();
-                    UpdateLeaderboards();
+                    // Points stay with the player through respawns; the profile is saved once, when the game ends.
 
 #if (UNITY_IOS || UNITY_ANDROID)
 
@@ -636,23 +629,6 @@ namespace Com.GCTC.ZombCube
                     }
 #endif
 
-                    try
-                    {
-                        SavePlayerData();
-                    }
-                    catch
-                    {
-                        Debug.Log("Failed to save local data");
-                    }
-
-                    try
-                    {
-                        CloudSaveLogin.SaveCloudDataIfSignedIn();
-                    }
-                    catch
-                    {
-                        Debug.Log("Failed to save cloud data");
-                    }
 
 
                     healthPoints = 0;
@@ -674,7 +650,8 @@ namespace Com.GCTC.ZombCube
                     if (this.gameObject != null)
                         PhotonNetwork.Destroy(this.gameObject);
 
-                    if (NetworkGameManager.Instance.playersEliminated >= PhotonNetwork.CurrentRoom.PlayerCount)
+                    // Everyone is out, or Hardcore Party (one player out ends the game for everyone).
+                    if (NetworkGameManager.Instance.playersEliminated >= PhotonNetwork.CurrentRoom.PlayerCount || RoomLevelKeys.IsHardcoreRoom)
                     {
                         NetworkGameManager.Instance.ActivateCamera();
                         NetworkGameManager.Instance.CallGameOver();
@@ -688,17 +665,6 @@ namespace Com.GCTC.ZombCube
             
         }
 
-        private void UpdateLeaderboards()
-        {
-            if (Social.localUser.authenticated || SteamManager.IsReady)
-            {
-                LeaderboardManager.UpdateMostPointsLeaderboard();
-                LeaderboardManager.UpdateWaveLeaderboard(GameScenes.ActiveLevelId, WaveMode.Party);
-                LeaderboardManager.UpdateCubesDestroyedLeaderboard();
-                LeaderboardManager.UpdateAccuracyLeaderboard();
-            }
-        }
-
         private void UpdateStats()
         {
             if (this.photonView.IsMine)
@@ -707,7 +673,9 @@ namespace Com.GCTC.ZombCube
                 playerHealth.value = healthPoints;
                 scoreText.text = "Score: " + currentPoints.ToString();
 
-                if (ammoText != null && fullyAutoSMB != null && fullyAutoSMB.enabled == true)
+                if (ammoText != null && powerups != null && powerups.FullAutoActive)
+                    ammoText.text = "";
+                else if (ammoText != null && fullyAutoSMB != null && fullyAutoSMB.enabled == true)
                     ammoText.text = $"{fullyAutoSMB.currentAmmoInClip}/{fullyAutoSMB.reserveAmmo}";
                 else if (ammoText != null && aB != null && aB.enabled == true)
                     ammoText.text = $"{aB.currentAmmoInClip}/{aB.reserveAmmo}";
@@ -720,35 +688,48 @@ namespace Com.GCTC.ZombCube
             }
         }
 
-        private void UpdateTotalPoints()
+        private static bool endOfGameSaved;
+
+        /// <summary>A new Party game: points start at 0 and the end-of-game save can run again.</summary>
+        public static void ResetForNewGame()
         {
-            if (player == null)
-                player = Player.Instance;
-
-            if(player != null)
-                player.points += currentPoints;
-
-            if (player != null && player.totalPointsEarned >= 100000 && (Social.localUser.authenticated || CloudSaveLogin.CurrentSSO == CloudSaveLogin.ssoOption.Steam))
-            {
-                LeaderboardManager.UnlockPointRackerI();
-            }
-            if (player != null && player.totalPointsEarned >= 1000000 && (Social.localUser.authenticated || CloudSaveLogin.CurrentSSO == CloudSaveLogin.ssoOption.Steam))
-            {
-                LeaderboardManager.UnlockPointRackerII();
-            }
-            if (player != null && player.totalPointsEarned >= 10000000 && (Social.localUser.authenticated || CloudSaveLogin.CurrentSSO == CloudSaveLogin.ssoOption.Steam))
-            {
-                LeaderboardManager.UnlockPointRackerIII();
-            }
+            currentPoints = 0;
+            endOfGameSaved = false;
         }
 
-        private void UpdateHighestWave()
+        /// <summary>
+        /// Adds this game's points to the profile, records the wave the party reached, reports leaderboards and
+        /// saves, once per game (called on every client when the game ends, even if this player was eliminated).
+        /// </summary>
+        public static void SaveEndOfGame(int wave)
         {
-            if (player == null)
-                player = Player.Instance;
+            if (endOfGameSaved) return;
+            endOfGameSaved = true;
 
-            if (player != null)
-                player.RecordWave(GameScenes.ActiveLevelId, WaveMode.Party, NetworkGameManager.Instance.CurrentRound);
+            Player player = Player.Instance;
+            if (player == null) return;
+
+            player.points += currentPoints;
+            WaveMode mode = RoomLevelKeys.IsHardcoreRoom ? WaveMode.PartyHardcore : WaveMode.Party;
+            player.RecordWave(GameScenes.ActiveLevelId, mode, wave);
+
+            bool signedIn = Social.localUser.authenticated || CloudSaveLogin.CurrentSSO == CloudSaveLogin.ssoOption.Steam;
+            if (signedIn && player.totalPointsEarned >= 100000) LeaderboardManager.UnlockPointRackerI();
+            if (signedIn && player.totalPointsEarned >= 1000000) LeaderboardManager.UnlockPointRackerII();
+            if (signedIn && player.totalPointsEarned >= 10000000) LeaderboardManager.UnlockPointRackerIII();
+
+            if (Social.localUser.authenticated || SteamManager.IsReady)
+            {
+                LeaderboardManager.UpdateMostPointsLeaderboard();
+                LeaderboardManager.UpdateWaveLeaderboard(GameScenes.ActiveLevelId, mode);
+                LeaderboardManager.UpdateCubesDestroyedLeaderboard();
+                LeaderboardManager.UpdateAccuracyLeaderboard();
+            }
+
+            try { SaveSystem.SavePlayer(player); }
+            catch { Debug.Log("Failed to save local data"); }
+            try { CloudSaveLogin.SaveCloudDataIfSignedIn(); }
+            catch { Debug.Log("Failed to save cloud data"); }
         }
 
         private void Pause()

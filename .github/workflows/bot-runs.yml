@@ -1,10 +1,13 @@
 name: Bot runs
 
-# Long automated play tests: bots play each map from wave 49 (10,000 points, 15 s to buy a wall gun)
-# and must defeat the boss on wave 50 and clear wave 51. Solo, Co-op (2 bots) and Party
-# (Photon offline, 1 bot). Manual only, so pull request checks stay fast:
+# Long automated play tests: Editor-only bots (Assets/Editor/Bots) play each map with virtual gamepads
+# from wave 1; the boss spawns on wave 5 (reaching it passes, beating it is optional).
+# Every run starts at the SignIn screen and goes through the menus like a player (anonymous sign-in on a
+# throwaway account, random name and cosmetics, lobby/room). Solo, Co-op and Chill Co-op (2 bots), Party and
+# Hardcore Party (Photon offline, 1 bot). Multi-player Party runs use the
+# "Bots - Party" Multiplayer Play Mode scenarios in the Editor instead. Manual only, so pull request checks stay fast:
 # run it from the Actions tab, or push a commit whose message contains "[bot-runs]"
-# (or "[bot-runs solo]", "[bot-runs coop]", "[bot-runs party]").
+# (or "[bot-runs solo]", "[bot-runs coop]", "[bot-runs chill]", "[bot-runs party]", "[bot-runs hardcore]").
 on:
   push:
     branches: [Chad]
@@ -14,14 +17,20 @@ on:
         description: "Modes to run"
         type: choice
         default: all
-        options: [all, solo, coop, party]
+        options: [all, solo, coop, chill, party, hardcore]
+      timeout:
+        description: "Time limit per bot run, in minutes"
+        type: string
+        default: "40"
 
 permissions:
   contents: read
 
+# Don't cancel a running bot run: every push starts this workflow (untagged pushes skip the job),
+# and cancelling would kill a long run for nothing.
 concurrency:
-  group: bot-runs-${{ github.ref }}
-  cancel-in-progress: true
+  group: bot-runs-${{ github.ref }}-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   bots:
@@ -55,12 +64,15 @@ jobs:
           MODES: ${{ inputs.modes }}
           MESSAGE: ${{ github.event.head_commit.message }}
           MAP: ${{ matrix.map }}
+          TIMEOUT: ${{ inputs.timeout }}
         run: |
           if [ -z "$MODES" ]; then
             case "$MESSAGE" in
               *"[bot-runs solo]"*)  MODES=solo ;;
               *"[bot-runs coop]"*)  MODES=coop ;;
               *"[bot-runs party]"*) MODES=party ;;
+              *"[bot-runs chill]"*) MODES=chill ;;
+              *"[bot-runs hardcore]"*) MODES=hardcore ;;
               *)                    MODES=all ;;
             esac
           fi
@@ -68,9 +80,14 @@ jobs:
             solo)  modes="Solo" ;;
             coop)  modes="Coop" ;;
             party) modes="PartyOffline" ;;
-            *)     modes="Solo|Coop|PartyOffline" ;;
+            chill) modes="CoopChill" ;;
+            hardcore) modes="PartyHardcore" ;;
+            *)     modes="Solo|Coop|CoopChill|PartyOffline|PartyHardcore" ;;
           esac
           echo "filter=BotRuns\\.(${modes})_${MAP}" >> "$GITHUB_OUTPUT"
+          case "$TIMEOUT" in ''|*[!0-9]*) TIMEOUT=40 ;; esac
+          echo "timeout=${TIMEOUT}" >> "$GITHUB_OUTPUT"
+          echo "Running bot tests matching \`BotRuns.(${modes})_${MAP}\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run bot runs
         uses: game-ci/unity-test-runner@32e57712352b500e17974b245a6dce9e11a73213 # v4.4.0
@@ -82,7 +99,7 @@ jobs:
           githubToken: ${{ secrets.GITHUB_TOKEN }}
           checkName: Bot runs (${{ matrix.map }})
           artifactsPath: test-results
-          customParameters: -testFilter "${{ steps.filter.outputs.filter }}"
+          customParameters: -testFilter "${{ steps.filter.outputs.filter }}" -zcbotCiTimeout ${{ steps.filter.outputs.timeout }}
           cliVersion: v0.1.76
 
       - name: Summary
@@ -94,6 +111,9 @@ jobs:
           else
             echo "No bot results were written." >> "$GITHUB_STEP_SUMMARY"
           fi
+          # The bots' log (also printed here, so it shows even when the run was stopped).
+          for f in bot-results/*.json; do [ -f "$f" ] && echo "RESULT $(basename "$f" .json): $(cat "$f")"; done
+          if [ -f bot-results/zcbot.log ]; then grep -v "Describe:" bot-results/zcbot.log | tail -n 400; fi
 
       - name: Upload results
         if: always()

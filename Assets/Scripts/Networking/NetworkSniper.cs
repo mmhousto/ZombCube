@@ -20,7 +20,6 @@ namespace Com.GCTC.ZombCube
                 launchVector = new Vector3(0, 0, launchVelocity);
                 //isFiring = true;
                 fireRate = 1f;
-                ammoCap = 25;
                 clipSize = 5;
                 reserveAmmo = 20;
                 currentAmmoInClip = clipSize;
@@ -82,12 +81,12 @@ namespace Com.GCTC.ZombCube
 
         public override void LaunchProjectile()
         {
-            if (photonView.IsMine && playerManager.isInputDisabled == false && currentAmmoInClip > 0 && reloading == false)
+            if (photonView.IsMine && playerManager.isInputDisabled == false && (currentAmmoInClip > 0 || InfiniteAmmo) && reloading == false)
             {
                 audioSource.Play();
                 anim.SetTrigger("IsFiring");
                 muzzle.Play();
-                currentAmmoInClip--;
+                if (!InfiniteAmmo) currentAmmoInClip--;
 
                 GameObject clone = PhotonNetwork.Instantiate(projectile.name, firePosition.position, firePosition.rotation);
                 clone.GetComponent<Rigidbody>().AddForce(clone.transform.forward * launchVelocity);
