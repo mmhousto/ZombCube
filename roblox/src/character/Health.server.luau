@@ -1,0 +1,2 @@
+-- Replaces Roblox's default "Health" script so characters don't regenerate.
+-- ZombCube's health only comes back from health packs (500 points, +50 HP) and respawning.

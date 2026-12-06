@@ -1,0 +1,9 @@
+--!strict
+-- Client entry point.
+
+local Controllers = script.Parent:WaitForChild("Controllers")
+
+require(Controllers.ProjectileRenderer).Start()
+require(Controllers.WeaponController).Start()
+require(Controllers.HudController).Start()
+require(Controllers.ShopController).Start()

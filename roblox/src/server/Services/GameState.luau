@@ -1,0 +1,218 @@
+--!strict
+-- State of the current game on this server, shared by the other services.
+-- HUD values are mirrored to attributes: game-wide ones on ReplicatedStorage, per-player ones on
+-- the Player. Clients only read them.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local DataService = require(script.Parent.DataService)
+
+export type WeaponState = { Owned: boolean, Clip: number, Reserve: number }
+
+export type Run = {
+	Points: number, -- this game's score; spent on health packs and weapons
+	Down: boolean,
+	Weapons: { [string]: WeaponState },
+	Current: string,
+	Grenades: number,
+	NextFire: number,
+	NextGrenade: number,
+	Reloading: boolean,
+	FireRateDivisor: number, -- FullyAuto power-up halves fire time per pickup
+	FullAutoEnds: { number },
+	SpeedEnds: { number },
+	TripleShotUntil: number,
+	ShotsFired: number,
+	CubesEliminated: number,
+}
+
+local GameState = {
+	Phase = "Waiting", -- Waiting | Countdown | Playing | BossPause | GameOver
+	Wave = 1,
+	PointsPerHit = Config.Powerups.BasePoints, -- Projectile.pointsToAdd (shared by the team)
+	LevelId = "arena",
+	Runs = {} :: { [Player]: Run },
+	MapRoot = nil :: Model?,
+}
+
+local waveStarted = Instance.new("BindableEvent")
+GameState.WaveStarted = waveStarted.Event
+function GameState.FireWaveStarted()
+	waveStarted:Fire()
+end
+
+function GameState.SetGlobal(name: string, value: any)
+	ReplicatedStorage:SetAttribute(name, value)
+end
+
+local function syncWeapons(player: Player, run: Run)
+	local w = run.Weapons[run.Current]
+	player:SetAttribute("Weapon", run.Current)
+	player:SetAttribute("Clip", if w and w.Clip >= 0 then w.Clip else -1)
+	player:SetAttribute("Reserve", if w then w.Reserve else 0)
+	local owned = {}
+	for _, id in Config.WeaponOrder do
+		if run.Weapons[id] and run.Weapons[id].Owned then
+			table.insert(owned, id)
+		end
+	end
+	player:SetAttribute("OwnedWeapons", table.concat(owned, ","))
+	player:SetAttribute("Grenades", run.Grenades)
+	player:SetAttribute("Reloading", run.Reloading)
+	player:SetAttribute("FireRateDivisor", run.FireRateDivisor)
+end
+
+function GameState.Sync(player: Player)
+	local run = GameState.Runs[player]
+	if not run then
+		return
+	end
+	player:SetAttribute("Score", run.Points)
+	player:SetAttribute("Down", run.Down)
+	syncWeapons(player, run)
+	local now = workspace:GetServerTimeNow()
+	local function latest(list: { number }): number
+		local last = 0
+		for _, t in list do
+			last = math.max(last, t)
+		end
+		return if last > os.clock() then now + (last - os.clock()) else 0
+	end
+	player:SetAttribute("FullAutoUntil", latest(run.FullAutoEnds))
+	player:SetAttribute("SpeedUntil", latest(run.SpeedEnds))
+	player:SetAttribute("TripleShotUntil", if run.TripleShotUntil > os.clock() then now + (run.TripleShotUntil - os.clock()) else 0)
+end
+
+function GameState.NewRun(player: Player): Run
+	local weapons: { [string]: WeaponState } = {}
+	for _, id in Config.WeaponOrder do
+		local def = Config.Weapons[id]
+		weapons[id] = {
+			Owned = id == "Pistol",
+			Clip = def.ClipSize or -1, -- -1: infinite (pistol)
+			Reserve = def.StartReserve or 0,
+		}
+	end
+	local run: Run = {
+		Points = 0,
+		Down = false,
+		Weapons = weapons,
+		Current = "Pistol",
+		Grenades = Config.Grenade.StartCount,
+		NextFire = 0,
+		NextGrenade = 0,
+		Reloading = false,
+		FireRateDivisor = 1,
+		FullAutoEnds = {},
+		SpeedEnds = {},
+		TripleShotUntil = 0,
+		ShotsFired = 0,
+		CubesEliminated = 0,
+	}
+	GameState.Runs[player] = run
+	GameState.Sync(player)
+	return run
+end
+
+function GameState.AddPoints(player: Player?, amount: number)
+	if not player then
+		return
+	end
+	local run = GameState.Runs[player]
+	if not run then
+		return
+	end
+	run.Points += amount
+	local profile = DataService.Get(player)
+	if profile then
+		profile.Stats.TotalPointsEarned += amount
+	end
+	player:SetAttribute("Score", run.Points)
+end
+
+function GameState.CubeEliminated(player: Player?)
+	if not player then
+		return
+	end
+	local run = GameState.Runs[player]
+	if run then
+		run.CubesEliminated += 1
+	end
+	local profile = DataService.Get(player)
+	if profile then
+		profile.Stats.CubesEliminated += 1
+	end
+end
+
+function GameState.SpendPoints(player: Player, amount: number): boolean
+	local run = GameState.Runs[player]
+	if not run or run.Points < amount then
+		return false
+	end
+	run.Points -= amount
+	player:SetAttribute("Score", run.Points)
+	return true
+end
+
+function GameState.Humanoid(player: Player): Humanoid?
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum and hum.Health > 0 then
+		return hum
+	end
+	return nil
+end
+
+function GameState.RootPart(player: Player): BasePart?
+	local char = player.Character
+	return char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+-- Living, non-downed players with a character in the world.
+function GameState.ActivePlayers(): { Player }
+	local list = {}
+	for _, p in Players:GetPlayers() do
+		local run = GameState.Runs[p]
+		if run and not run.Down and GameState.Humanoid(p) and GameState.RootPart(p) then
+			table.insert(list, p)
+		end
+	end
+	return list
+end
+
+function GameState.DamagePlayer(player: Player, amount: number)
+	if GameState.Phase ~= "Playing" and GameState.Phase ~= "Countdown" then
+		return
+	end
+	local hum = GameState.Humanoid(player)
+	if hum then
+		hum.Health = math.max(0, hum.Health - amount)
+	end
+end
+
+-- Banks this game's score and records the wave (PlayerManager.SaveDataEndGame).
+function GameState.BankRun(player: Player, skipSave: boolean?)
+	local run = GameState.Runs[player]
+	local profile = DataService.Get(player)
+	if not run or not profile then
+		return
+	end
+	profile.Points += run.Points
+	profile.Stats.ProjectilesFired += run.ShotsFired
+	local mode = if Config.Coop.Chill then "CoopChill" else "Coop"
+	if #Players:GetPlayers() <= 1 then
+		mode = "Solo"
+	end
+	local key = GameState.LevelId .. "/" .. mode
+	profile.BestWaves[key] = math.max(profile.BestWaves[key] or 0, GameState.Wave)
+	run.Points = 0
+	run.ShotsFired = 0
+	DataService.Replicate(player)
+	if not skipSave then
+		task.spawn(DataService.Save, player)
+	end
+end
+
+return GameState

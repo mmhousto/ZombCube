@@ -1,0 +1,58 @@
+--!strict
+-- RemoteEvents/Functions shared by server and client. The server creates them; the client waits.
+-- Client -> server remotes carry intents only; the server validates every argument and owns
+-- all game state (points, coins, ammo, health, purchases).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local EVENTS = {
+	-- client -> server
+	"Fire", -- (origin: Vector3, direction: Vector3)
+	"Reload", -- ()
+	"Swap", -- (weaponId: string)
+	"ThrowGrenade", -- (origin: Vector3, direction: Vector3, charge: number)
+	"BossContinue", -- (keepPlaying: boolean) vote after a boss dies
+	"VoteLevel", -- (levelId: string) vote for the next level on the game-over screen
+	-- server -> client
+	"ProjectileSpawned", -- (id: number, origin: Vector3, velocity: Vector3, kind: string, gravity: number)
+	"ProjectileEnded", -- (id: number, position: Vector3?)
+	"Explosion", -- (position: Vector3, radius: number)
+	"Notify", -- (text: string)
+	"WeaponFired", -- (player: Player, weaponId: string) for sounds
+}
+
+local FUNCTIONS = {
+	"Store", -- (action: "Buy" | "Equip", slot: "Blaster" | "Skin", cosmeticId: string) -> (ok, message)
+}
+
+local folder: Folder
+if RunService:IsServer() then
+	folder = Instance.new("Folder")
+	folder.Name = "Remotes"
+	for _, name in EVENTS do
+		local e = Instance.new("RemoteEvent")
+		e.Name = name
+		e.Parent = folder
+	end
+	for _, name in FUNCTIONS do
+		local f = Instance.new("RemoteFunction")
+		f.Name = name
+		f.Parent = folder
+	end
+	folder.Parent = ReplicatedStorage
+else
+	folder = ReplicatedStorage:WaitForChild("Remotes") :: Folder
+end
+
+local Remotes = {}
+
+function Remotes.Event(name: string): RemoteEvent
+	return folder:WaitForChild(name) :: RemoteEvent
+end
+
+function Remotes.Function(name: string): RemoteFunction
+	return folder:WaitForChild(name) :: RemoteFunction
+end
+
+return Remotes
