@@ -73,27 +73,21 @@ swap, hold **G** to cook a grenade and release to throw, hold **E** at a health 
 
 These need the Unity Editor or your Roblox account, so they couldn't be done from the code alone:
 
-1. **Imported levels.** Each level uses its FBX import from ServerStorage when it's there: `ArenaMap`, and for the
-   others any Model whose name contains "spaceship" or "theatre" (exact names `SpaceshipMap` / `TheatreMap` win).
-   Spawn points, pickups and point lights come from the Unity scenes (`*Layout.luau`, regenerate with
-   `python3 tools/extract_unity_layout.py`); FBX export drops lights, so they're re-added from the scene.
-   At start the game removes level models left in Workspace and anchors any loose part there, printing what it did
-   in the Output window.
+1. **Imported levels.** `assets/ArenaMap.rbxm`, `assets/SpaceshipMap.rbxm` and `assets/TheatreMap.rbxm` (the Unity
+   levels exported as FBX, all parts anchored) are synced by Rojo into **ServerStorage**, and the game copies the
+   current level into Workspace. Keep them in `assets/`, not `src/`: anything under `src/shared` goes to
+   ReplicatedStorage, where clients download it and the game doesn't look.
+   - **Lining up is automatic.** The 3D Importer shrinks each model to fit the 2048-stud part limit and puts it
+     wherever it lands, so the game scales and moves it until uniquely named parts sit on their Unity positions
+     (the layouts' `Anchors`). Set `ShowMarkers = true` on a map to see the spawn points in Studio. `Scale`,
+     `RotationY` and `Offset` attributes still override it.
+   - Spawn points, pickups, point lights and anchors come from the Unity scenes (`*Layout.luau`; regenerate with
+     `python3 tools/extract_unity_layout.py` after changing a scene). The FBX loses lights, so they're re-added.
+   - Unity minimap icons (`MinimapIconSqaure*`) are removed when a map loads.
+   - After re-importing a map: anchor all its parts, *Save to File* over its `.rbxm` in `assets/`, and delete the
+     copy the importer put in Workspace. The game removes level models left in Workspace and anchors loose parts
+     there, printing what it did in Output.
 
-   **Arena alignment.** `assets/ArenaMap.rbxm` (your export, with every part anchored) is synced by Rojo into
-   **ServerStorage.ArenaMap**, and the game copies it into Workspace when the Arena loads. Don't keep a copy in
-   Workspace: it would fall (unanchored imports do) and sit under the real map, so the game removes one if it
-   finds it. After re-importing the map, anchor all its parts before saving it over `assets/ArenaMap.rbxm`.
-   To check it lines up with the Unity spawn points, set the attribute `ShowMarkers` = true on ArenaMap and Play
-   in Studio: green = player spawns, red = enemy spawns, white = health packs, orange = weapons. They should sit
-   on the floor and ledges. If they don't, set these attributes on ArenaMap rather than moving the model by hand:
-   - `Scale` (number): the 3D Importer may convert metres to studs (about 3.57 studs per metre), while this
-     code uses 1.5 studs per Unity unit, so try about `0.42` if the map looks too big.
-   - `RotationY` (number, degrees): `180` if the FBX Exporter mirrored X where this code mirrors Z.
-   - `Offset` (Vector3, studs): applied last.
-
-   Attributes set in Studio are lost when Rojo re-syncs the file, so save ArenaMap back to
-   `assets/ArenaMap.rbxm` once it lines up.
 2. **Models, textures and sounds.** Blaster models are used once they're in
    `ReplicatedStorage.Assets.Blasters`, named `Pistol`, `SMB`, `AB`, `Shotblaster`, `Sniper`, with the pivot at the grip
    and the barrel facing the pivot's front (see `src/shared/Assets.luau`). They show in first person and at weapon

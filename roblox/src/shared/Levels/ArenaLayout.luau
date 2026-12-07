@@ -86,4 +86,15 @@ return {
 	-- Point and spot lights {position, colour 0-1, range, intensity}: FBX export drops them.
 	Lights = {
 	},
+	-- Centres of uniquely named meshes, used to line up the FBX import (Levels/Imported.luau).
+	Anchors = {
+		{ Name = "Arch", Position = { -17.56, 7.34, -19.555 } },
+		{ Name = "Cone", Position = { 57, 4.8, -10.9 } },
+		{ Name = "Door", Position = { 18.277, 3, 13.75 } },
+		{ Name = "Ground", Position = { 1, -0.5, 1.095 } },
+		{ Name = "Icosphere", Position = { 4.88, 3.303, -159.4 } },
+		{ Name = "Pipe", Position = { 82.827, 4.9, -181.4 } },
+		{ Name = "Prism", Position = { -32.723, 2.9, -83.9 } },
+		{ Name = "Torus", Position = { 31.277, 0.3, -41.9 } },
+	},
 }

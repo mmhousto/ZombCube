@@ -30,7 +30,7 @@ function MapService.CleanWorkspace()
 		local lower = string.lower(child.Name)
 		local isLevel = string.find(lower, "arena", 1, true)
 			or string.find(lower, "spaceship", 1, true)
-			or string.find(lower, "theatre", 1, true)
+			or string.find(lower, "theat", 1, true)
 		if isLevel and (child:IsA("Model") or child:IsA("Folder") or child:IsA("BasePart")) then
 			warn(`Removed Workspace.{child.Name} for this session: levels are loaded from ServerStorage. Delete it from Workspace in Studio.`)
 			child:Destroy()

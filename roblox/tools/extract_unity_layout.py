@@ -8,6 +8,7 @@ writes roblox/src/shared/Levels/<Name>Layout.luau with, in Unity world units:
   - BossSpawns:   objects named "BossSpawnPoint*" (empty means "use EnemySpawns")
   - HealthPacks / Weapons: positions of the HealthPack and WeaponPickup prefab instances
   - Lights: point and spot lights, which an FBX export of the level drops
+  - Anchors: centres of uniquely named meshes, to line the FBX import up with the markers
 
 Run from the repository root:  python3 roblox/tools/extract_unity_layout.py
 Only the standard library is used; the Unity YAML is parsed with regular expressions.
@@ -105,6 +106,44 @@ class Hierarchy:
             p = (r[0] + ppos[0], r[1] + ppos[1], r[2] + ppos[2])
         return p
 
+    def world_point(self, tid, point):
+        """A point in a transform's local space, in world space."""
+        p = tuple(point)
+        while tid != "0" and tid in self.tr:
+            pos, rot, scl, parent = self.local(tid)
+            scaled = (p[0] * scl[0], p[1] * scl[1], p[2] * scl[2])
+            r = qrot(tuple(rot), scaled)
+            p = (r[0] + pos[0], r[1] + pos[1], r[2] + pos[2])
+            tid = parent
+        return p
+
+    def mesh_centres(self):
+        """name -> world centre of the axis-aligned box around each ProBuilder mesh (what an FBX
+        export places a MeshPart at). Built-in cubes count too (vertices at +-0.5)."""
+        cube = [(x, y, z) for x in (-0.5, 0.5) for y in (-0.5, 0.5) for z in (-0.5, 0.5)]
+        out = {}
+        for _, (t, body) in self.docs.items():
+            gid = re.search(r"m_GameObject: \{fileID: (-?\d+)\}", body)
+            if not gid or gid.group(1) not in self.tr_of_go:
+                continue
+            if t == "114" and "m_Positions:" in body:
+                section = body.split("m_Positions:", 1)[1].split("\n  m_", 1)[0]
+                verts = [tuple(float(v) for v in m) for m in re.findall(
+                    r"- \{x: (-?[\d.e-]+), y: (-?[\d.e-]+), z: (-?[\d.e-]+)\}", section)]
+            elif t == "33" and "fileID: 10202, guid: 0000000000000000e000000000000000" in body:
+                verts = cube
+            else:
+                continue
+            if not verts:
+                continue
+            tid = self.tr_of_go[gid.group(1)]
+            pts = [self.world_point(tid, v) for v in verts]
+            lo = [min(q[i] for q in pts) for i in range(3)]
+            hi = [max(q[i] for q in pts) for i in range(3)]
+            name = field(self.go[gid.group(1)], "m_Name") or ""
+            out.setdefault(name, []).append(tuple((lo[i] + hi[i]) / 2 for i in range(3)))
+        return out
+
     def lights(self):
         """Point and spot lights (Light components) as (position, (r, g, b), range, intensity)."""
         for lid, (t, body) in self.docs.items():
@@ -152,6 +191,20 @@ def fmt(v):
     return "{ %s, %s, %s }" % tuple(("%.3f" % c).rstrip("0").rstrip(".") for c in v)
 
 
+def pick_anchors(centres, count=24):
+    """Up to `count` uniquely named meshes, spread across the level (farthest-point sampling)."""
+    pool = sorted((n, v[0]) for n, v in centres.items()
+                  if len(v) == 1 and n and re.fullmatch(r"[A-Za-z0-9 _-]+", n))
+    if not pool:
+        return []
+    cx = [sum(p[i] for _, p in pool) / len(pool) for i in range(3)]
+    chosen = [max(pool, key=lambda e: math.dist(e[1], cx))]
+    while len(chosen) < min(count, len(pool)):
+        chosen.append(max((e for e in pool if e not in chosen),
+                          key=lambda e: min(math.dist(e[1], c[1]) for c in chosen)))
+    return sorted(chosen)
+
+
 def extract(name, scene_rel, prefab_rel):
     scene_path = os.path.join(ASSETS, scene_rel)
     hierarchies = [Hierarchy(load_docs(scene_path))]
@@ -176,8 +229,12 @@ def extract(name, scene_rel, prefab_rel):
             (health if kind == "HealthPack" else weapons).append((kind, pos))
 
     lights = []
+    centres = {}
     for h in hierarchies:
         lights.extend(h.lights())
+        for n, v in h.mesh_centres().items():
+            centres.setdefault(n, []).extend(v)
+    anchors = pick_anchors(centres)
     lights.sort()
 
     enemies.sort()
@@ -201,11 +258,13 @@ def extract(name, scene_rel, prefab_rel):
     lines += ["\t\t{ Weapon = \"%s\", Position = %s }," % (k, fmt(p)) for k, p in weapons]
     lines += ["\t},", "\t-- Point and spot lights {position, colour 0-1, range, intensity}: FBX export drops them.", "\tLights = {"]
     lines += ["\t\t{ Position = %s, Color = %s, Range = %s, Intensity = %s }," % (fmt(p), fmt(c), num(r), num(i)) for p, c, r, i in lights]
+    lines += ["\t},", "\t-- Centres of uniquely named meshes, used to line up the FBX import (Levels/Imported.luau).", "\tAnchors = {"]
+    lines += ["\t\t{ Name = \"%s\", Position = %s }," % (n, fmt(p)) for n, p in anchors]
     lines += ["\t},", "}", ""]
     out = os.path.join(LEVELS_OUT, name + "Layout.luau")
     open(out, "w", encoding="utf-8").write("\n".join(lines))
-    print("%s: players %d, enemy spawns %d, boss spawns %d, health packs %d, weapons %d, lights %d -> %s"
-          % (name, len(players), len(enemies), len(bosses), len(health), len(weapons), len(lights), os.path.relpath(out, ROOT)))
+    print("%s: players %d, enemy spawns %d, boss spawns %d, health packs %d, weapons %d, lights %d, anchors %d -> %s"
+          % (name, len(players), len(enemies), len(bosses), len(health), len(weapons), len(lights), len(anchors), os.path.relpath(out, ROOT)))
 
 
 def main():
