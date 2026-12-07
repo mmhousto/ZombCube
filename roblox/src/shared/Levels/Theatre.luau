@@ -255,8 +255,8 @@ function Theatre.Build(root: Instance)
 		Imported.Place(imported, root, Layout, function(material: string)
 			return Surfaces[string.lower((string.gsub(material, "^Theatre_", "")))] -- "Theatre_Wall" is wall
 		end)
-		-- The starting room's floor: solid grey.
-		Imported.Restyle(root, "Marble Floor", { Color = Color3.fromRGB(128, 128, 128), Material = Enum.Material.SmoothPlastic })
+		-- The starting room's floor: the stairs' carpet.
+		Imported.Restyle(root, "Marble Floor", Surfaces.carpet)
 		return
 	end
 	-- Otherwise the builder-script version (older: a few pickups may not sit on its floors).

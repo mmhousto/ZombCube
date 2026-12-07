@@ -384,19 +384,39 @@ function Imported.MarkOuterWalls(map: Instance, layout: Layout): number
 end
 
 -- Gives the imported parts named `partName` (under `root`) a surface of their own, replacing what
--- their material gave them. Returns how many it changed.
+-- their material gave them. A flat mesh (a floor) is swapped for a Part of the same size first, so
+-- the texture tiles on it exactly as on the rebuilt floors. Returns how many it changed.
 function Imported.Restyle(root: Instance, partName: string, surface: LevelGeometry.Surface): number
 	local changed = 0
 	for _, d in root:GetDescendants() do
 		if d:IsA("BasePart") and d.Name == partName then
-			for _, child in d:GetChildren() do
-				if child:IsA("Texture") then
-					child:Destroy()
+			local target: BasePart = d
+			local size = d.Size
+			if d:IsA("MeshPart") and math.min(size.X, size.Y, size.Z) < 0.1 * math.max(size.X, size.Y, size.Z) then
+				local part = Instance.new("Part")
+				part.Name = d.Name
+				part.Anchored = true
+				part.Size = size
+				part.CFrame = d.CFrame
+				part.CanCollide = d.CanCollide
+				part.TopSurface = Enum.SurfaceType.Smooth
+				part.BottomSurface = Enum.SurfaceType.Smooth
+				part.Parent = d.Parent
+				d:Destroy()
+				target = part
+			else
+				for _, child in d:GetChildren() do
+					if child:IsA("Texture") then
+						child:Destroy()
+					end
 				end
 			end
-			LevelGeometry.ApplySurface(d, surface)
+			LevelGeometry.ApplySurface(target, surface)
 			changed += 1
 		end
+	end
+	if changed == 0 then
+		warn(`Imported.Restyle: no part named "{partName}" in the level.`)
 	end
 	return changed
 end
