@@ -17,19 +17,44 @@ local LIFT_SECONDS = 2.5 -- BossRoof.LiftSeconds
 local current: Levels.Level? = nil
 local roofParts: { { part: BasePart, rest: CFrame } } = {}
 
+-- Level models left in Workspace (the 3D Importer puts imports there) are unanchored, so they fall
+-- and pile up under the real map. The game loads levels from ServerStorage, so take them out of
+-- this play session, and anchor anything else loose in Workspace. Runs once, before anyone spawns.
+local cleaned = false
+function MapService.CleanWorkspace()
+	if cleaned then
+		return
+	end
+	cleaned = true
+	for _, child in workspace:GetChildren() do
+		local lower = string.lower(child.Name)
+		local isLevel = string.find(lower, "arena", 1, true)
+			or string.find(lower, "spaceship", 1, true)
+			or string.find(lower, "theatre", 1, true)
+		if isLevel and (child:IsA("Model") or child:IsA("Folder") or child:IsA("BasePart")) then
+			warn(`Removed Workspace.{child.Name} for this session: levels are loaded from ServerStorage. Delete it from Workspace in Studio.`)
+			child:Destroy()
+		end
+	end
+	local loose = {}
+	for _, d in workspace:GetDescendants() do
+		if d:IsA("BasePart") and not d.Anchored and not d:IsDescendantOf(workspace.Terrain) then
+			d.Anchored = true
+			table.insert(loose, d:GetFullName())
+		end
+	end
+	if #loose > 0 then
+		warn(`Anchored {#loose} loose parts in Workspace, e.g. {table.concat(loose, ", ", 1, math.min(5, #loose))}`)
+	end
+end
+
 function MapService.Load(levelId: string): Levels.Level
 	local level = Levels.Get(levelId) or Levels.List[1]
 	local old = workspace:FindFirstChild("Map")
 	if old then
 		old:Destroy()
 	end
-	-- A copy of the Arena left in Workspace (from importing it there) would fall and sit under the
-	-- real map. The game loads ServerStorage.ArenaMap itself, so remove it for this play session.
-	local stray = workspace:FindFirstChild("ArenaMap")
-	if stray then
-		warn("Removing Workspace.ArenaMap for this session: the game loads ServerStorage.ArenaMap (assets/ArenaMap.rbxm).")
-		stray:Destroy()
-	end
+	MapService.CleanWorkspace()
 	local root = Instance.new("Model")
 	root.Name = "Map"
 	level.Build(root)
@@ -75,7 +100,7 @@ function MapService.BossSpawns(): { Vector3 }
 	return MapService.EnemySpawns()
 end
 
--- Ceilings ("* Ceiling" with their "Light *" / "Point Light *" siblings) and parts with the
+-- Ceilings ("* Ceiling" / "* Roof", also in imported maps, with their "Light *" / "Point Light *" siblings) and parts with the
 -- RoofPart attribute lift away while a boss is alive, then come back.
 local function collectRoof()
 	table.clear(roofParts)
@@ -86,7 +111,7 @@ local function collectRoof()
 	local found: { [BasePart]: boolean } = {}
 	for _, d in root:GetDescendants() do
 		if d:IsA("BasePart") then
-			if string.sub(d.Name, -8) == " Ceiling" then
+			if string.sub(d.Name, -8) == " Ceiling" or string.sub(d.Name, -5) == " Roof" then
 				found[d] = true
 				for _, sibling in (d.Parent :: Instance):GetChildren() do
 					if sibling:IsA("BasePart") and (string.sub(sibling.Name, 1, 6) == "Light " or string.sub(sibling.Name, 1, 12) == "Point Light ") then

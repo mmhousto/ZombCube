@@ -4,10 +4,11 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local LevelGeometry = require(ReplicatedStorage.Shared.Levels.LevelGeometry)
+local Imported = require(ReplicatedStorage.Shared.Levels.Imported)
+local Layout = require(ReplicatedStorage.Shared.Levels.SpaceshipLayout)
 
 type Geometry = LevelGeometry.Geometry
 
-local S = LevelGeometry.S
 local CatwalkLevel = 4.5
 local DeckLevel = 1.2
 local HullTop = 10
@@ -45,10 +46,6 @@ local Surfaces: { [string]: LevelGeometry.Surface } = {
 }
 
 local CoolWhite = Color3.new(0.8, 0.92, 1)
-
-local function m(x: number, y: number, z: number): { number }
-	return { x * S, y * S, z * S } -- metres to Unity units
-end
 
 local function Ceiling(t: Instance, g: Geometry, name: string, x: number, z: number, width: number, depth: number, height: number)
 	g:Box(t, name .. " Ceiling", x, z, width, depth, height, 0.3, "Ship_Panel", "Wall")
@@ -246,34 +243,23 @@ local Spaceship = {
 	Id = "spaceship",
 	DisplayName = "Spaceship",
 	-- Positions below are Unity world units (metres * S), the same space as ArenaLayout.
-	PlayerSpawns = { m(-10, 0, -16), m(10, 0, -16), m(-6, 0, -30), m(6, 0, -30) },
-	EnemySpawns = {
-		m(-18, 0, 24), m(-18, 0, 4),
-		m(18, 0, 0),
-		m(-12, 0, 2), m(12, 0, 2), m(14, 0, 4),
-		m(-10, 0, 20), m(-14, 0, 12),
-		m(17, 0, 13), m(16, CatwalkLevel, 26),
-		m(0, 0, 24),
-		m(-16, 0, 38), m(16, 0, 38), m(-4, DeckLevel, 38),
-	},
-	BossSpawns = { m(12, 0, -20), m(-10, 0, 32) },
-	HealthPacks = {
-		m(0, CatwalkLevel, -34),
-		m(-15, 0, 4.5),
-		m(14.5, 0, 4.5),
-		m(18, CatwalkLevel, 25),
-		m(-18, 0, 30),
-	},
-	Weapons = {
-		{ Weapon = "SMB", Position = m(12, 0, -34) },
-		{ Weapon = "AB", Position = m(-15, 0, 22) },
-		{ Weapon = "Shotblaster", Position = m(18.5, 0, -10) },
-		{ Weapon = "Sniper", Position = m(4, DeckLevel, 38.5) },
-	},
+	-- Spawn points and pickups from the Unity scene (SpaceshipScene), which is newer than the builder script.
+	PlayerSpawns = Layout.PlayerSpawns,
+	EnemySpawns = Layout.EnemySpawns,
+	BossSpawns = Layout.BossSpawns,
+	HealthPacks = Layout.HealthPacks,
+	Weapons = Layout.Weapons,
 	Lighting = { Ambient = Color3.fromRGB(40, 45, 60), Brightness = 0.5, ClockTime = 0 },
 }
 
 function Spaceship.Build(root: Instance)
+	-- The current Unity level, exported as FBX into ServerStorage, if it's there (see Imported.luau).
+	local imported = Imported.Find("SpaceshipMap", "spaceship")
+	if imported then
+		Imported.Place(imported, root, Layout)
+		return
+	end
+	-- Otherwise the builder-script version (older: a few pickups may not sit on its floors).
 	local g = LevelGeometry.new(Surfaces, { wallTop = HullTop, wallThickness = 0.5, doorHeight = 3 })
 	local hull = LevelGeometry.Group(root, "Hull")
 	g:Box(hull, "Deck", 0, 3, 40, 78, -0.5, 0.5, "Ship_Floor", "Floor")

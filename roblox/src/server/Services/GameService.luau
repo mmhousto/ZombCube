@@ -430,6 +430,7 @@ function GameService.Start()
 
 	workspace.Gravity = Config.Player.Gravity
 	Players.CharacterAutoLoads = false
+	MapService.CleanWorkspace() -- before anyone spawns: leftover imports in Workspace would fall
 	StarterPlayer.CameraMode = Enum.CameraMode.LockFirstPerson
 	StarterPlayer.CharacterWalkSpeed = Config.Player.WalkSpeed
 	StarterPlayer.CharacterUseJumpPower = false
