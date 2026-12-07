@@ -16,11 +16,11 @@ export type CoinPack = {
 }
 
 local Packs: { CoinPack } = {
-	{ ProductId = 0, Coins = 1, Name = "1 Coin", SuggestedRobux = 25 },
-	{ ProductId = 0, Coins = 5, Name = "5 Coins", SuggestedRobux = 75 },
-	{ ProductId = 0, Coins = 10, Name = "10 Coins", SuggestedRobux = 125 },
-	{ ProductId = 0, Coins = 25, Name = "25 Coins", SuggestedRobux = 250 },
-	{ ProductId = 0, Coins = 100, Name = "100 Coins", SuggestedRobux = 500 },
+	{ ProductId = 3741120604, Coins = 1, Name = "1 Coin", SuggestedRobux = 25 },
+	{ ProductId = 3741120740, Coins = 5, Name = "5 Coins", SuggestedRobux = 75 },
+	{ ProductId = 3741120962, Coins = 10, Name = "10 Coins", SuggestedRobux = 125 },
+	{ ProductId = 3741121307, Coins = 25, Name = "25 Coins", SuggestedRobux = 250 },
+	{ ProductId = 3741121426, Coins = 100, Name = "100 Coins", SuggestedRobux = 500 },
 }
 
 local byProduct: { [number]: CoinPack } = {}
