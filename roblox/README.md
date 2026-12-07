@@ -14,7 +14,13 @@ server owns the game state, and players' clients only send what they want to do.
 3. Delete the Baseplate part and the default SpawnLocation (the game builds its own map).
 4. **Game Settings → Security → Enable Studio Access to API Services** (to test saving), then Play.
 
-To build a place file without Studio: `rojo build -o ZombCube.rbxlx`.
+`rojo serve` live-syncs code only. Live sync can't create MeshParts (their meshes come out empty), so the
+level maps and imported models are **not** in `default.project.json`. Put them into the place once by hand:
+in Explorer, right-click **ServerStorage → Insert from File…**, pick `assets/ArenaMap.rbxm`, `assets/SpaceshipMap.rbxm`
+and `assets/TheatreMap.rbxm`, and name them `ArenaMap`, `SpaceshipMap` and `TheatreMap`; then save the place.
+Rojo leaves them alone.
+
+To build a complete place file, maps included, without Studio: `rojo build place.project.json -o ZombCube.rbxl`.
 
 ## Selling coins for Robux
 
@@ -74,8 +80,8 @@ swap, hold **G** to cook a grenade and release to throw, hold **E** at a health 
 These need the Unity Editor or your Roblox account, so they couldn't be done from the code alone:
 
 1. **Imported levels.** `assets/ArenaMap.rbxm`, `assets/SpaceshipMap.rbxm` and `assets/TheatreMap.rbxm` (the Unity
-   levels exported as FBX, all parts anchored) are synced by Rojo into **ServerStorage**, and the game copies the
-   current level into Workspace. Keep them in `assets/`, not `src/`: anything under `src/shared` goes to
+   levels exported as FBX, all parts anchored) go in **ServerStorage** (inserted by hand, see above, or by
+   `rojo build place.project.json`), and the game copies the current level into Workspace. Keep them in `assets/`, not `src/`: anything under `src/shared` goes to
    ReplicatedStorage, where clients download it and the game doesn't look.
    - **Lining up is automatic.** The 3D Importer shrinks each model to fit the 2048-stud part limit and puts it
      wherever it lands, so the game scales and moves it until uniquely named parts sit on their Unity positions
@@ -84,8 +90,10 @@ These need the Unity Editor or your Roblox account, so they couldn't be done fro
    - Spawn points, pickups, point lights and anchors come from the Unity scenes (`*Layout.luau`; regenerate with
      `python3 tools/extract_unity_layout.py` after changing a scene). The FBX loses lights, so they're re-added.
    - Unity minimap icons (`MinimapIconSqaure*`) are removed when a map loads.
-   - After re-importing a map: anchor all its parts, *Save to File* over its `.rbxm` in `assets/`, and delete the
-     copy the importer put in Workspace. The game removes level models left in Workspace and anchors loose parts
+   - The Arena's plain box meshes (126 of them: ground, walls, blocks) are rebuilt as Roblox Parts after lining up,
+     because huge imported box meshes flicker and show through. Set `KeepMeshes = true` on a map to skip that.
+   - After re-importing a map: anchor all its parts, move it to ServerStorage, *Save to File* over its `.rbxm` in
+     `assets/`, and delete any copy left in Workspace. The game removes level models left in Workspace and anchors loose parts
      there, printing what it did in Output.
 
 2. **Models, textures and sounds.** Blaster models are used once they're in
