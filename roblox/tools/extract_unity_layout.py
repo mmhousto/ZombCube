@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Extracts the Arena's gameplay markers from the Unity project into a Luau module.
+"""Extracts each level's gameplay markers from the Unity project into Luau modules.
 
-Reads Assets/Scenes/GameScene.unity and the Environment prefab it places, and writes
-roblox/src/shared/Levels/ArenaLayout.luau with, in Unity world units:
+Reads the level scenes (the Arena's GameScene also reads the Environment prefab it places) and
+writes roblox/src/shared/Levels/<Name>Layout.luau with, in Unity world units:
   - PlayerSpawns: SP1..SP4
   - EnemySpawns:  every object tagged "SpawnPoint"
   - BossSpawns:   objects named "BossSpawnPoint*" (empty means "use EnemySpawns")
   - HealthPacks / Weapons: positions of the HealthPack and WeaponPickup prefab instances
+  - Lights: point and spot lights, which an FBX export of the level drops
 
 Run from the repository root:  python3 roblox/tools/extract_unity_layout.py
 Only the standard library is used; the Unity YAML is parsed with regular expressions.
@@ -18,9 +19,13 @@ import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 ASSETS = os.path.join(ROOT, "Assets")
-SCENE = os.path.join(ASSETS, "Scenes", "GameScene.unity")
-ENVIRONMENT = os.path.join(ASSETS, "Prefabs", "Maps", "Environment.prefab")
-OUT = os.path.join(ROOT, "roblox", "src", "shared", "Levels", "ArenaLayout.luau")
+LEVELS_OUT = os.path.join(ROOT, "roblox", "src", "shared", "Levels")
+# name -> (scene, extra prefab placed at the origin with no rotation, or None)
+LEVELS = {
+    "Arena": ("Scenes/GameScene.unity", "Prefabs/Maps/Environment.prefab"),
+    "Spaceship": ("Scenes/Levels/Spaceship/SpaceshipScene.unity", None),
+    "Theatre": ("Scenes/Levels/MovieTheatre/MovieTheatreScene.unity", None),
+}
 
 PICKUP_PREFABS = {
     "HealthPack.prefab": "HealthPack",
@@ -71,6 +76,7 @@ class Hierarchy:
     """Transforms of one scene or prefab file, resolved to world positions."""
 
     def __init__(self, docs):
+        self.docs = docs
         self.go = {k: b for k, (t, b) in docs.items() if t == "1"}
         self.tr = {}
         self.tr_of_go = {}
@@ -99,6 +105,20 @@ class Hierarchy:
             p = (r[0] + ppos[0], r[1] + ppos[1], r[2] + ppos[2])
         return p
 
+    def lights(self):
+        """Point and spot lights (Light components) as (position, (r, g, b), range, intensity)."""
+        for lid, (t, body) in self.docs.items():
+            if t != "108":
+                continue
+            kind = int(field(body, "m_Type") or 2)
+            gid = re.search(r"m_GameObject: \{fileID: (-?\d+)\}", body).group(1)
+            tid = self.tr_of_go.get(gid)
+            if kind not in (0, 2) or not tid or (field(body, "m_Enabled") or "1").strip() == "0":
+                continue
+            c = re.search(r"m_Color: \{r: (-?[\d.e-]+), g: (-?[\d.e-]+), b: (-?[\d.e-]+)", body)
+            color = tuple(float(x) for x in c.groups()) if c else (1.0, 1.0, 1.0)
+            yield self.world(tid), color, float(field(body, "m_Range") or 10), float(field(body, "m_Intensity") or 1)
+
     def objects(self):
         for gid, body in self.go.items():
             tid = self.tr_of_go.get(gid)
@@ -124,36 +144,49 @@ def prefab_instances(scene_text, guid):
     return out
 
 
+def num(x):
+    return ("%.3f" % x).rstrip("0").rstrip(".")
+
+
 def fmt(v):
     return "{ %s, %s, %s }" % tuple(("%.3f" % c).rstrip("0").rstrip(".") for c in v)
 
 
-def main():
-    scene = Hierarchy(load_docs(SCENE))
-    env = Hierarchy(load_docs(ENVIRONMENT))  # placed at the origin with no rotation in GameScene
+def extract(name, scene_rel, prefab_rel):
+    scene_path = os.path.join(ASSETS, scene_rel)
+    hierarchies = [Hierarchy(load_docs(scene_path))]
+    if prefab_rel:
+        hierarchies.append(Hierarchy(load_docs(os.path.join(ASSETS, prefab_rel))))
 
     players = {}
     enemies, bosses = [], []
-    for h in (scene, env):
-        for name, tag, pos in h.objects():
-            if re.fullmatch(r"SP[1-4]", name):
-                players[name] = pos
+    for h in hierarchies:
+        for obj_name, tag, pos in h.objects():
+            if re.fullmatch(r"SP[1-4]", obj_name):
+                players[obj_name] = pos
             elif tag == "SpawnPoint":
                 enemies.append(pos)
-            elif name.startswith("BossSpawnPoint"):
+            elif obj_name.startswith("BossSpawnPoint"):
                 bosses.append(pos)
 
-    scene_text = open(SCENE, encoding="utf-8").read()
+    scene_text = open(scene_path, encoding="utf-8").read()
     health, weapons = [], []
     for prefab, kind in PICKUP_PREFABS.items():
         for pos in prefab_instances(scene_text, guid_of(os.path.join(ASSETS, "Prefabs", prefab))):
             (health if kind == "HealthPack" else weapons).append((kind, pos))
 
+    lights = []
+    for h in hierarchies:
+        lights.extend(h.lights())
+    lights.sort()
+
     enemies.sort()
+    bosses.sort()
+    sources = "Assets/" + scene_rel + (" and Assets/" + prefab_rel if prefab_rel else "")
     lines = [
         "--!strict",
-        "-- GENERATED by roblox/tools/extract_unity_layout.py from Assets/Scenes/GameScene.unity",
-        "-- and Assets/Prefabs/Maps/Environment.prefab. Unity world units; do not edit by hand.",
+        "-- GENERATED by roblox/tools/extract_unity_layout.py from " + sources + ".",
+        "-- Unity world units; do not edit by hand.",
         "return {",
         "\tPlayerSpawns = {",
     ]
@@ -166,10 +199,18 @@ def main():
     lines += ["\t\t%s," % fmt(p) for _, p in health]
     lines += ["\t},", "\tWeapons = {"]
     lines += ["\t\t{ Weapon = \"%s\", Position = %s }," % (k, fmt(p)) for k, p in weapons]
+    lines += ["\t},", "\t-- Point and spot lights {position, colour 0-1, range, intensity}: FBX export drops them.", "\tLights = {"]
+    lines += ["\t\t{ Position = %s, Color = %s, Range = %s, Intensity = %s }," % (fmt(p), fmt(c), num(r), num(i)) for p, c, r, i in lights]
     lines += ["\t},", "}", ""]
-    open(OUT, "w", encoding="utf-8").write("\n".join(lines))
-    print("players %d, enemy spawns %d, boss spawns %d, health packs %d, weapons %d -> %s"
-          % (len(players), len(enemies), len(bosses), len(health), len(weapons), os.path.relpath(OUT, ROOT)))
+    out = os.path.join(LEVELS_OUT, name + "Layout.luau")
+    open(out, "w", encoding="utf-8").write("\n".join(lines))
+    print("%s: players %d, enemy spawns %d, boss spawns %d, health packs %d, weapons %d, lights %d -> %s"
+          % (name, len(players), len(enemies), len(bosses), len(health), len(weapons), len(lights), os.path.relpath(out, ROOT)))
+
+
+def main():
+    for name, (scene_rel, prefab_rel) in LEVELS.items():
+        extract(name, scene_rel, prefab_rel)
 
 
 if __name__ == "__main__":

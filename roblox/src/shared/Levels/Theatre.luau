@@ -5,10 +5,11 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local LevelGeometry = require(ReplicatedStorage.Shared.Levels.LevelGeometry)
+local Imported = require(ReplicatedStorage.Shared.Levels.Imported)
+local Layout = require(ReplicatedStorage.Shared.Levels.TheatreLayout)
 
 type Geometry = LevelGeometry.Geometry
 
-local S = LevelGeometry.S
 local WallTop = 10
 local BalconyLevel = 4 -- lobby balcony and upper circle floor
 local StageLevel = 1.2 -- stage and backstage floor
@@ -33,10 +34,6 @@ local Surfaces: { [string]: LevelGeometry.Surface } = {
 	wall = { Color = Color3.new(0.2, 0.17, 0.18), Material = Enum.Material.Brick },
 	wood = { Color = Color3.new(0.2, 0.11, 0.06), Material = Enum.Material.Wood },
 }
-
-local function m(x: number, y: number, z: number): { number }
-	return { x * S, y * S, z * S } -- metres to Unity units
-end
 
 local function Door(g: Geometry, from: number, to: number, floor: number?): LevelGeometry.Opening
 	return g:Door(from, to, floor)
@@ -242,34 +239,23 @@ local Theatre = {
 	Id = "theatre",
 	DisplayName = "Movie Theatre",
 	-- Positions are Unity world units (metres * S), the same space as ArenaLayout.
-	PlayerSpawns = { m(-3, 0, -20), m(3, 0, -20), m(-3, 0, -16), m(3, 0, -16) },
-	EnemySpawns = {
-		m(-6, 0, -29), m(6, 0, -29), -- lobby entrance
-		m(-14.5, BalconyLevel, -29), m(14.5, BalconyLevel, -29), -- lobby balcony
-		m(-18.5, 0, -28.5), m(-18.5, 0, 4), -- west corridor
-		m(18.5, 0, -28.5), m(18.5, 0, 4), -- east corridor
-		m(-14.5, BalconyLevel, -5), m(14.5, BalconyLevel, -5), -- upper circle
-		m(-19.5, StageLevel, 24.5), m(3, StageLevel, 25), -- backstage
-		m(-19.5, GalleryLevel, 25), m(19.5, GalleryLevel, 21.5), -- gallery
-	},
-	BossSpawns = {}, -- none in the Unity level: bosses use the regular spawn points
-	HealthPacks = {
-		m(12, 0, -22), -- lobby, under the east balcony
-		m(-18.5, 0, -12), -- west corridor
-		m(18.5, 0, 10), -- east corridor
-		m(0, BalconyLevel, -5), -- upper circle
-		m(0, StageLevel, 23), -- backstage
-	},
-	Weapons = {
-		{ Weapon = "SMB", Position = m(10, BalconyLevel, -28) }, -- lobby balcony
-		{ Weapon = "AB", Position = m(-10, BalconyLevel, -5) }, -- upper circle
-		{ Weapon = "Shotblaster", Position = m(-10, StageLevel, 23) }, -- backstage
-		{ Weapon = "Sniper", Position = m(-17.5, GalleryLevel, 21) }, -- dressing-room gallery
-	},
+	-- Spawn points and pickups from the Unity scene (MovieTheatreScene), which is newer than the builder script.
+	PlayerSpawns = Layout.PlayerSpawns,
+	EnemySpawns = Layout.EnemySpawns,
+	BossSpawns = Layout.BossSpawns,
+	HealthPacks = Layout.HealthPacks,
+	Weapons = Layout.Weapons,
 	Lighting = { Ambient = Color3.fromRGB(110, 100, 100), Brightness = 2, ClockTime = 15 },
 }
 
 function Theatre.Build(root: Instance)
+	-- The current Unity level, exported as FBX into ServerStorage, if it's there (see Imported.luau).
+	local imported = Imported.Find("TheatreMap", "theatre")
+	if imported then
+		Imported.Place(imported, root, Layout)
+		return
+	end
+	-- Otherwise the builder-script version (older: a few pickups may not sit on its floors).
 	local g = LevelGeometry.new(Surfaces, { wallTop = WallTop, wallThickness = 0.4, slabThickness = SlabThickness, doorHeight = 2.6, railHeight = RailHeight })
 	BuildShell(LevelGeometry.Group(root, "Shell"), g)
 	BuildLobby(LevelGeometry.Group(root, "Lobby"), g)
