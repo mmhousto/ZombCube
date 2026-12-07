@@ -1,6 +1,6 @@
 --!strict
 -- Levels exported from Unity as FBX and imported into Studio. Each one is a Model in ServerStorage:
---   Arena      "ArenaMap"        (roblox/assets/ArenaMap.rbxm, synced by Rojo)
+--   Arena      "ArenaMap"        (roblox/assets/ArenaMap.rbxm; see roblox/README.md)
 --   Spaceship  "SpaceshipMap"    (or any ServerStorage child with "spaceship" in its name)
 --   Theatre    "TheatreMap"      (or any ServerStorage child with "theatre" or "theater" in its name)
 -- When a level's model is there it's used for the geometry; otherwise the level builds its own.
