@@ -84,6 +84,8 @@ These need the Unity Editor or your Roblox account, so they couldn't be done fro
    - Spawn points, pickups, point lights and anchors come from the Unity scenes (`*Layout.luau`; regenerate with
      `python3 tools/extract_unity_layout.py` after changing a scene). The FBX loses lights, so they're re-added.
    - Unity minimap icons (`MinimapIconSqaure*`) are removed when a map loads.
+   - The Arena's plain box meshes (126 of them: ground, walls, blocks) are rebuilt as Roblox Parts after lining up,
+     because huge imported box meshes flicker and show through. Set `KeepMeshes = true` on a map to skip that.
    - After re-importing a map: anchor all its parts, *Save to File* over its `.rbxm` in `assets/`, and delete the
      copy the importer put in Workspace. The game removes level models left in Workspace and anchors loose parts
      there, printing what it did in Output.

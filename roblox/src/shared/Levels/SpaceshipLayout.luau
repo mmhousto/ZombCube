@@ -96,4 +96,7 @@ return {
 		{ Name = "Reactor Base", Position = { 21.722, 0.756, 35.889 } },
 		{ Name = "Reactor Catwalk Rail Aft", Position = { 34, 10.779, 19.078 } },
 	},
+	-- Plain box meshes {centre, size}: rebuilt as Parts when the level loads (Levels/Imported.luau).
+	Boxes = {
+	},
 }

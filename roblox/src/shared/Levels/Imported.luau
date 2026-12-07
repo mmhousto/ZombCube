@@ -31,6 +31,7 @@ export type Layout = {
 	Weapons: { { Weapon: string, Position: { number } } },
 	Lights: { LightSpec }?,
 	Anchors: { { Name: string, Position: { number } } }?,
+	Boxes: { { { number } } }?,
 }
 
 -- The level's model in ServerStorage: the exact name first, then any Model or Folder whose name
@@ -194,6 +195,58 @@ local function autoAlign(map: Model, layout: Layout, label: string)
 	end
 end
 
+-- Rebuilds the meshes that are plain boxes in Unity (the layout's Boxes) as Parts, once the map is
+-- lined up. Huge imported box meshes (the Arena's 750-stud walls) flicker and show through in
+-- Roblox; Parts render and collide exactly. Set KeepMeshes = true on the map to skip this.
+local function rebuildBoxes(map: Instance, layout: Layout): number
+	local boxes = layout.Boxes
+	if not boxes or #boxes == 0 then
+		return 0
+	end
+	local targets = {}
+	for _, b in boxes do
+		local c, z = b[1], b[2]
+		table.insert(targets, {
+			centre = Config.ToWorld(c[1], c[2], c[3]),
+			size = Vector3.new(Config.U(z[1]), Config.U(z[2]), Config.U(z[3])),
+		})
+	end
+	local rebuilt = 0
+	for _, d in map:GetDescendants() do
+		if d:IsA("MeshPart") then
+			local tolerance = 0.05 + 0.002 * math.max(d.Size.X, d.Size.Y, d.Size.Z)
+			for i, t in targets do
+				local dz = (d.Size - t.size):Abs()
+				if (d.Position - t.centre).Magnitude < tolerance and math.max(dz.X, dz.Y, dz.Z) < tolerance then
+					local part = Instance.new("Part")
+					part.Name = d.Name
+					part.Anchored = true
+					part.Size = t.size
+					part.CFrame = CFrame.new(t.centre)
+					part.Color = d.Color
+					part.Material = d.Material
+					part.MaterialVariant = d.MaterialVariant
+					part.Transparency = d.Transparency
+					part.Reflectance = d.Reflectance
+					part.CastShadow = d.CastShadow
+					part.CanCollide = d.CanCollide
+					part.TopSurface = Enum.SurfaceType.Smooth
+					part.BottomSurface = Enum.SurfaceType.Smooth
+					for name, value in d:GetAttributes() do
+						part:SetAttribute(name, value)
+					end
+					part.Parent = d.Parent
+					d:Destroy()
+					table.remove(targets, i)
+					rebuilt += 1
+					break
+				end
+			end
+		end
+	end
+	return rebuilt
+end
+
 -- Copies the level's model into the map root, anchored and aligned, with the scene's lights.
 function Imported.Place(source: Instance, root: Instance, layout: Layout)
 	local map = source:Clone()
@@ -217,6 +270,9 @@ function Imported.Place(source: Instance, root: Instance, layout: Layout)
 		if typeof(offset) == "Vector3" then
 			map:PivotTo(CFrame.new(offset) * map:GetPivot())
 		end
+	end
+	if source:GetAttribute("KeepMeshes") ~= true then
+		rebuildBoxes(map, layout)
 	end
 	map.Parent = root
 	Imported.AddLights(root, layout.Lights)

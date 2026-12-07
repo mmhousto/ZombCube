@@ -71,4 +71,7 @@ return {
 		{ Name = "Stage Back 2", Position = { -25.5, 1.133, 37.778 } },
 		{ Name = "West Inner 6", Position = { -30.222, 11.9, 21.722 } },
 	},
+	-- Plain box meshes {centre, size}: rebuilt as Parts when the level loads (Levels/Imported.luau).
+	Boxes = {
+	},
 }

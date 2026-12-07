@@ -9,6 +9,7 @@ writes roblox/src/shared/Levels/<Name>Layout.luau with, in Unity world units:
   - HealthPacks / Weapons: positions of the HealthPack and WeaponPickup prefab instances
   - Lights: point and spot lights, which an FBX export of the level drops
   - Anchors: centres of uniquely named meshes, to line the FBX import up with the markers
+  - Boxes: plain box meshes (BOX_LEVELS only), which the game rebuilds as Parts
 
 Run from the repository root:  python3 roblox/tools/extract_unity_layout.py
 Only the standard library is used; the Unity YAML is parsed with regular expressions.
@@ -22,6 +23,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 ASSETS = os.path.join(ROOT, "Assets")
 LEVELS_OUT = os.path.join(ROOT, "roblox", "src", "shared", "Levels")
 # name -> (scene, extra prefab placed at the origin with no rotation, or None)
+# Levels whose plain box meshes are rebuilt as Parts (the Arena's huge imported box meshes flicker
+# and show through in Roblox).
+BOX_LEVELS = {"Arena"}
 LEVELS = {
     "Arena": ("Scenes/GameScene.unity", "Prefabs/Maps/Environment.prefab"),
     "Spaceship": ("Scenes/Levels/Spaceship/SpaceshipScene.unity", None),
@@ -117,14 +121,28 @@ class Hierarchy:
             tid = parent
         return p
 
-    def mesh_centres(self):
-        """name -> world centre of the axis-aligned box around each ProBuilder mesh (what an FBX
-        export places a MeshPart at). Built-in cubes count too (vertices at +-0.5)."""
+    def boxes(self):
+        """Meshes that are plain axis-aligned boxes in world space (every vertex on a corner of
+        their bounding box), as (centre, size). The game rebuilds these as Parts."""
+        out = []
+        for _, verts, tid in self.meshes():
+            pts = [self.world_point(tid, v) for v in verts]
+            lo = [min(q[i] for q in pts) for i in range(3)]
+            hi = [max(q[i] for q in pts) for i in range(3)]
+            eps = 1e-3 * max(1.0, max(hi[i] - lo[i] for i in range(3)))
+            if all(min(abs(q[i] - lo[i]), abs(q[i] - hi[i])) < eps for q in pts for i in range(3)) \
+                    and min(hi[i] - lo[i] for i in range(3)) > eps:
+                out.append((tuple((lo[i] + hi[i]) / 2 for i in range(3)), tuple(hi[i] - lo[i] for i in range(3))))
+        return out
+
+    def meshes(self):
+        """(name, local vertices, transform id) for ProBuilder meshes and built-in cubes."""
         cube = [(x, y, z) for x in (-0.5, 0.5) for y in (-0.5, 0.5) for z in (-0.5, 0.5)]
-        out = {}
         for _, (t, body) in self.docs.items():
             gid = re.search(r"m_GameObject: \{fileID: (-?\d+)\}", body)
             if not gid or gid.group(1) not in self.tr_of_go:
+                continue
+            if (field(self.go[gid.group(1)], "m_IsActive") or "1").strip() == "0":
                 continue
             if t == "114" and "m_Positions:" in body:
                 section = body.split("m_Positions:", 1)[1].split("\n  m_", 1)[0]
@@ -134,14 +152,17 @@ class Hierarchy:
                 verts = cube
             else:
                 continue
-            if not verts:
-                continue
-            tid = self.tr_of_go[gid.group(1)]
+            if verts:
+                yield field(self.go[gid.group(1)], "m_Name") or "", verts, self.tr_of_go[gid.group(1)]
+
+    def mesh_centres(self):
+        """name -> world centres of the axis-aligned boxes around its meshes (where an FBX export
+        places each MeshPart)."""
+        out = {}
+        for name, verts, tid in self.meshes():
             pts = [self.world_point(tid, v) for v in verts]
-            lo = [min(q[i] for q in pts) for i in range(3)]
-            hi = [max(q[i] for q in pts) for i in range(3)]
-            name = field(self.go[gid.group(1)], "m_Name") or ""
-            out.setdefault(name, []).append(tuple((lo[i] + hi[i]) / 2 for i in range(3)))
+            centre = tuple((min(q[i] for q in pts) + max(q[i] for q in pts)) / 2 for i in range(3))
+            out.setdefault(name, []).append(centre)
         return out
 
     def lights(self):
@@ -235,6 +256,11 @@ def extract(name, scene_rel, prefab_rel):
         for n, v in h.mesh_centres().items():
             centres.setdefault(n, []).extend(v)
     anchors = pick_anchors(centres)
+    boxes = []
+    if name in BOX_LEVELS:
+        for h in hierarchies:
+            boxes.extend(h.boxes())
+        boxes.sort()
     lights.sort()
 
     enemies.sort()
@@ -260,11 +286,13 @@ def extract(name, scene_rel, prefab_rel):
     lines += ["\t\t{ Position = %s, Color = %s, Range = %s, Intensity = %s }," % (fmt(p), fmt(c), num(r), num(i)) for p, c, r, i in lights]
     lines += ["\t},", "\t-- Centres of uniquely named meshes, used to line up the FBX import (Levels/Imported.luau).", "\tAnchors = {"]
     lines += ["\t\t{ Name = \"%s\", Position = %s }," % (n, fmt(p)) for n, p in anchors]
+    lines += ["\t},", "\t-- Plain box meshes {centre, size}: rebuilt as Parts when the level loads (Levels/Imported.luau).", "\tBoxes = {"]
+    lines += ["\t\t{ %s, %s }," % (fmt(c), fmt(z)) for c, z in boxes]
     lines += ["\t},", "}", ""]
     out = os.path.join(LEVELS_OUT, name + "Layout.luau")
     open(out, "w", encoding="utf-8").write("\n".join(lines))
-    print("%s: players %d, enemy spawns %d, boss spawns %d, health packs %d, weapons %d, lights %d, anchors %d -> %s"
-          % (name, len(players), len(enemies), len(bosses), len(health), len(weapons), len(lights), len(anchors), os.path.relpath(out, ROOT)))
+    print("%s: players %d, enemy spawns %d, boss spawns %d, health packs %d, weapons %d, lights %d, anchors %d, boxes %d -> %s"
+          % (name, len(players), len(enemies), len(bosses), len(health), len(weapons), len(lights), len(anchors), len(boxes), os.path.relpath(out, ROOT)))
 
 
 def main():
