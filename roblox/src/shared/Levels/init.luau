@@ -16,6 +16,9 @@ export type Level = {
 	Weapons: { WeaponSpot },
 	Lighting: { Ambient: Color3, Brightness: number, ClockTime: number },
 	Build: (root: Instance) -> (),
+	-- The cubes go straight for the player over any wall (except NoClimb outer walls) instead of
+	-- walking routes: the Arena's doorways are too narrow for them.
+	ClimbWalls: boolean?,
 }
 
 local Levels = {}

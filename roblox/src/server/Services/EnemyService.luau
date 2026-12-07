@@ -7,7 +7,8 @@
 -- steps up low ledges such as stairs. It walks normal paths first; only when there's no walking
 -- route to the player (a "safe spot") does it take shortcuts, hopping onto ledges up to about its
 -- height and climbing anything taller. It never climbs a part with the attribute NoClimb (the
--- levels' outer walls, see Levels/Imported.luau).
+-- levels' outer walls, see Levels/Imported.luau). On levels with ClimbWalls (the Arena, whose
+-- doorways are too narrow for the cubes) it skips routes and goes straight over any wall.
 
 local PathfindingService = game:GetService("PathfindingService")
 local PhysicsService = game:GetService("PhysicsService")
@@ -49,6 +50,7 @@ local enemies: { [Model]: Enemy } = {}
 local partToEnemy: { [BasePart]: Enemy } = {}
 local folder: Folder
 local frozen = false
+local climbWalls = false
 local computingPaths = 0
 local MAX_PATH_JOBS = 6
 local THINK_INTERVAL = 0.25
@@ -313,6 +315,11 @@ function EnemyService.SetFrozen(value: boolean)
 	end
 end
 
+-- Whether the cubes go straight over walls on this level (Level.ClimbWalls) instead of routing.
+function EnemyService.SetClimbWalls(value: boolean)
+	climbWalls = value
+end
+
 function EnemyService.Folder(): Folder
 	return folder
 end
@@ -419,6 +426,12 @@ local function think(enemy: Enemy, players: { Player }, now: number)
 	end
 
 	local from = enemy.Root.Position
+	if climbWalls then
+		enemy.Path = nil
+		enemy.Shortcut = true
+		walkTo(enemy, target)
+		return
+	end
 	local hit = workspace:Raycast(from, target - from, losParams)
 	-- Straight at them when they're in sight and about level; anything higher needs a route.
 	if not hit and math.abs(target.Y - from.Y) < enemy.Root.Size.Y then

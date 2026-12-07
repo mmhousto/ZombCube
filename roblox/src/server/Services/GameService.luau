@@ -313,6 +313,7 @@ function GameService.StartGame(levelId: string)
 	EnemyService.ClearAll()
 
 	local level = MapService.Load(levelId)
+	EnemyService.SetClimbWalls(level.ClimbWalls == true)
 	PickupService.Load(level)
 
 	GameState.Wave = 1

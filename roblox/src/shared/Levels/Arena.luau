@@ -27,6 +27,7 @@ local Arena = {
 	HealthPacks = Layout.HealthPacks,
 	Weapons = Layout.Weapons,
 	Lighting = { Ambient = Color3.fromRGB(120, 120, 130), Brightness = 2, ClockTime = 14 },
+	ClimbWalls = true, -- the cubes are too big for its doorways
 }
 
 -- Unity-unit bounds of the playable area (all spawn points lie inside it).
