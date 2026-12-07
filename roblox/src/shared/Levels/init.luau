@@ -23,7 +23,7 @@ local Levels = {}
 Levels.List = {
 	require(ReplicatedStorage.Shared.Levels.Arena) :: Level,
 	require(ReplicatedStorage.Shared.Levels.Spaceship) :: Level,
-	-- TODO: Movie Theatre (port Assets/Editor/Levels/MovieTheatreLevelBuilder.cs like Spaceship).
+	require(ReplicatedStorage.Shared.Levels.Theatre) :: Level,
 }
 
 function Levels.Get(id: string): Level?
