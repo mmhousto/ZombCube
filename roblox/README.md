@@ -9,7 +9,7 @@ server owns the game state, and players' clients only send what they want to do.
 
 ## Getting it into Studio
 
-1. Install Rojo: `aftman install` (with [Aftman](https://github.com/LPGhatguy/aftman)), or install the Rojo Studio plugin plus CLI 7.4.
+1. Install Rojo: `aftman install` (with [Aftman](https://github.com/LPGhatguy/aftman)), or install the Rojo Studio plugin plus CLI 7.7.
 2. From this folder run `rojo serve`, open a new Baseplate in Studio, and click **Connect** in the Rojo plugin.
 3. Delete the Baseplate part and the default SpawnLocation (the game builds its own map).
 4. **Game Settings → Security → Enable Studio Access to API Services** (to test saving), then Play.
@@ -73,26 +73,27 @@ swap, hold **G** to cook a grenade and release to throw, hold **E** at a health 
 
 These need the Unity Editor or your Roblox account, so they couldn't be done from the code alone:
 
-1. **Arena alignment.** The imported **ServerStorage.ArenaMap** is used when it exists (its parts are
-   anchored on load, and any scripts inside are removed). To check it lines up with the Unity spawn points, set
-   the attribute `ShowMarkers` = true on ArenaMap and Play in Studio: green = player spawns, red = enemy spawns,
-   white = health packs, orange = weapons. They should sit on the floor and ledges. If they don't, set
-   these attributes on ArenaMap rather than moving the model by hand:
+1. **Arena alignment.** `assets/ArenaMap.rbxm` (your export, with every part anchored) is synced by Rojo into
+   **ServerStorage.ArenaMap**, and the game copies it into Workspace when the Arena loads. Don't keep a copy in
+   Workspace: it would fall (unanchored imports do) and sit under the real map, so the game removes one if it
+   finds it. After re-importing the map, anchor all its parts before saving it over `assets/ArenaMap.rbxm`.
+   To check it lines up with the Unity spawn points, set the attribute `ShowMarkers` = true on ArenaMap and Play
+   in Studio: green = player spawns, red = enemy spawns, white = health packs, orange = weapons. They should sit
+   on the floor and ledges. If they don't, set these attributes on ArenaMap rather than moving the model by hand:
    - `Scale` (number): the 3D Importer may convert metres to studs (about 3.57 studs per metre), while this
      code uses 1.5 studs per Unity unit, so try about `0.42` if the map looks too big.
    - `RotationY` (number, degrees): `180` if the FBX Exporter mirrored X where this code mirrors Z.
    - `Offset` (Vector3, studs): applied last.
 
-   The map lives only in your Studio place, so `rojo build` doesn't include it. To keep it in git, right-click
-   ArenaMap → *Save to File* as `roblox/assets/ArenaMap.rbxm` and push it; then it can be added to
-   `default.project.json`.
+   Attributes set in Studio are lost when Rojo re-syncs the file, so save ArenaMap back to
+   `assets/ArenaMap.rbxm` once it lines up.
 2. **Models, textures and sounds.** Blaster models are used once they're in
    `ReplicatedStorage.Assets.Blasters`, named `Pistol`, `SMB`, `AB`, `Shotblaster`, `Sniper`, with the pivot at the grip
    and the barrel facing the pivot's front (see `src/shared/Assets.luau`). They show in first person and at weapon
    pickups. Upload the enemy face sprites, blaster models (`Assets/Prefabs/Gun Prefab`),
    power-up icons, level textures (Sci-Fi Texture Pack) and audio (`Assets/Audio`) through the Studio Asset
-   Manager, then put the asset IDs in the code (enemy faces in `EnemyService.addFace`, surfaces in
-   `Spaceship.luau`; the Movie Theatre already matches, as its Unity materials are plain colours). **Check each third-party pack's licence first** (Sci-Fi Texture Pack, Lowylpoly, MATTS,
+   Manager, then put the asset IDs in the code (the enemy face is `Config.EnemyFace`; Sci-Fi textures go in
+   `TextureIds` at the top of `Spaceship.luau`; the Movie Theatre already matches, as its Unity materials are plain colours). **Check each third-party pack's licence first** (Sci-Fi Texture Pack, Lowylpoly, MATTS,
    JakesMagicalBox, StarterAssets): some asset-store licences don't allow re-uploading to another platform.
    Until then the game uses coloured parts and Roblox materials.
 3. **Main menu / cutscene, settings screen, stats screens** from Unity aren't ported yet; the game drops

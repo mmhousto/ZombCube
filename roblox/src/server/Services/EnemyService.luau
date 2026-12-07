@@ -73,28 +73,13 @@ local function weld(a: BasePart, b: BasePart)
 	w.Parent = a
 end
 
-local function addFace(root: BasePart)
-	-- The Unity cubes have a face sprite on the front. Set Config.Enemies[...].Face to an
-	-- uploaded rbxassetid to use the original art; until then a simple face is drawn.
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Front
-	gui.CanvasSize = Vector2.new(100, 100)
-	gui.LightInfluence = 1
-	for _, x in { 25, 60 } do
-		local eye = Instance.new("Frame")
-		eye.BackgroundColor3 = Color3.new(0, 0, 0)
-		eye.BorderSizePixel = 0
-		eye.Position = UDim2.fromOffset(x, 28)
-		eye.Size = UDim2.fromOffset(15, 18)
-		eye.Parent = gui
-	end
-	local mouth = Instance.new("Frame")
-	mouth.BackgroundColor3 = Color3.new(0, 0, 0)
-	mouth.BorderSizePixel = 0
-	mouth.Position = UDim2.fromOffset(25, 65)
-	mouth.Size = UDim2.fromOffset(50, 8)
-	mouth.Parent = gui
-	gui.Parent = root
+local function addFace(root: BasePart, def: any)
+	-- The Unity cubes have the face sprite on the front, which is the way the cube walks.
+	local decal = Instance.new("Decal")
+	decal.Name = "Face"
+	decal.Face = Enum.NormalId.Front
+	decal.Texture = def.Face or Config.EnemyFace
+	decal.Parent = root
 end
 
 function EnemyService.Spawn(kind: string, position: Vector3, armored: boolean?): Enemy?
@@ -109,7 +94,7 @@ function EnemyService.Spawn(kind: string, position: Vector3, armored: boolean?):
 	local cf = CFrame.new(position + Vector3.new(0, size / 2, 0))
 	local root = part("HumanoidRootPart", Vector3.one * size, def.Color, cf, model)
 	root.Material = Enum.Material.SmoothPlastic
-	addFace(root)
+	addFace(root, def)
 	model.PrimaryPart = root
 
 	local hum = Instance.new("Humanoid")

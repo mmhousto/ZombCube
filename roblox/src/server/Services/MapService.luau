@@ -23,6 +23,13 @@ function MapService.Load(levelId: string): Levels.Level
 	if old then
 		old:Destroy()
 	end
+	-- A copy of the Arena left in Workspace (from importing it there) would fall and sit under the
+	-- real map. The game loads ServerStorage.ArenaMap itself, so remove it for this play session.
+	local stray = workspace:FindFirstChild("ArenaMap")
+	if stray then
+		warn("Removing Workspace.ArenaMap for this session: the game loads ServerStorage.ArenaMap (assets/ArenaMap.rbxm).")
+		stray:Destroy()
+	end
 	local root = Instance.new("Model")
 	root.Name = "Map"
 	level.Build(root)

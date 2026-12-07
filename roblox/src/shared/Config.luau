@@ -133,6 +133,9 @@ export type EnemyDef = {
 	Color: Color3,
 }
 
+-- The enemy face sprite, uploaded to Roblox (an Image asset ID). A type can override it with Face.
+Config.EnemyFace = "rbxassetid://70965311875531"
+
 Config.Enemies = {
 	ZombCube = { Id = "ZombCube", Size = 3, Speed = 10, ContactDamage = 20, Color = Color3.fromRGB(90, 200, 70) },
 	FastCube = { Id = "FastCube", Size = 3, Speed = 16, ContactDamage = 20, Color = Color3.fromRGB(230, 60, 50) },

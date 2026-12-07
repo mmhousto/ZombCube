@@ -14,11 +14,25 @@ local HullTop = 10
 
 -- Materials/Levels/Spaceship/*.mat: base colour, Sci-Fi Texture Pack texture => Roblox material,
 -- emission => Neon. Upload the textures and switch these to SurfaceAppearance for the exact look.
+-- Sci-Fi Texture Pack 1 diffuse maps, uploaded to Roblox. Paste each image's asset ID here; 0 leaves
+-- that surface as a plain Roblox material.
+local TextureIds = {
+	Texture_1 = 0, -- Ship_Floor
+	Texture_3 = 0, -- Ship_Wall
+	Texture_4 = 0, -- Ship_Bulkhead, Ship_Console
+	Texture_5 = 0, -- Ship_Panel (also Ship_Light and Ship_Window, which glow, so stay untextured)
+}
+
+local function tex(name: string): string?
+	local id = TextureIds[name]
+	return if id and id ~= 0 then `rbxassetid://{id}` else nil
+end
+
 local Surfaces: { [string]: LevelGeometry.Surface } = {
-	Ship_Floor = { Color = Color3.fromRGB(70, 74, 82), Material = Enum.Material.DiamondPlate },
-	Ship_Wall = { Color = Color3.fromRGB(150, 160, 175), Material = Enum.Material.Metal },
-	Ship_Bulkhead = { Color = Color3.fromRGB(120, 130, 145), Material = Enum.Material.Metal },
-	Ship_Panel = { Color = Color3.fromRGB(165, 170, 178), Material = Enum.Material.Metal },
+	Ship_Floor = { Color = Color3.fromRGB(70, 74, 82), Material = Enum.Material.DiamondPlate, Texture = tex("Texture_1"), Tile = { 1 / 0.13, 1 / 0.13 } },
+	Ship_Wall = { Color = Color3.fromRGB(150, 160, 175), Material = Enum.Material.Metal, Texture = tex("Texture_3"), Tile = { 1 / 0.12, 1 / 0.17 } },
+	Ship_Bulkhead = { Color = Color3.fromRGB(120, 130, 145), Material = Enum.Material.Metal, Texture = tex("Texture_4"), Tile = { 1 / 0.15, 1 / 0.15 } },
+	Ship_Panel = { Color = Color3.fromRGB(165, 170, 178), Material = Enum.Material.Metal, Texture = tex("Texture_5"), Tile = { 1 / 0.2, 1 / 0.2 } },
 	Ship_Grate = { Color = Color3.fromRGB(110, 114, 120), Material = Enum.Material.DiamondPlate },
 	Ship_Console = { Color = Color3.fromRGB(0, 170, 220), Material = Enum.Material.Glass, Glow = true },
 	Ship_Core = { Color = Color3.fromRGB(255, 140, 26), Material = Enum.Material.Neon, Glow = true },

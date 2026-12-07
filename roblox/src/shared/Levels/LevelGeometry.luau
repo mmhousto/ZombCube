@@ -12,6 +12,8 @@ export type Surface = {
 	Material: Enum.Material,
 	Transparency: number?,
 	Glow: boolean?, -- emissive in Unity: rendered as Neon
+	Texture: string?, -- an uploaded image (rbxassetid://...), tiled over every face
+	Tile: { number }?, -- metres per texture repeat {u, v}: 1 / the Unity material's tiling
 }
 
 export type Opening = { from: number, to: number, bottom: number, top: number }
@@ -107,6 +109,17 @@ function LevelGeometry.Box(
 		part.Color = s.Color
 		part.Material = if s.Glow then Enum.Material.Neon else s.Material
 		part.Transparency = s.Transparency or 0
+		if s.Texture and not s.Glow then
+			local tile = s.Tile or { 4, 4 }
+			for _, face in Enum.NormalId:GetEnumItems() do
+				local t = Instance.new("Texture")
+				t.Texture = s.Texture
+				t.Face = face
+				t.StudsPerTileU = tile[1] * S * k
+				t.StudsPerTileV = tile[2] * S * k
+				t.Parent = part
+			end
+		end
 	end
 	-- Unity: props are not walkable for the enemy NavMesh; floors and walls are level structure.
 	part:SetAttribute("LevelKind", kind)
