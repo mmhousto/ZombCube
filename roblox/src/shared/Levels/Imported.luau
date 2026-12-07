@@ -13,6 +13,9 @@
 --   RotationY (number)  degrees about the world origin
 --   Offset (Vector3)    studs, applied last (also after automatic lining up)
 --   ShowMarkers (bool)  draw the spawn points and pickups as neon markers (Studio only)
+--
+-- The level's outer walls (parts reaching its outer edge) get the attribute NoClimb, which keeps
+-- the cubes from climbing them (EnemyService). Set NoClimb = true on any other part to do the same.
 
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -302,6 +305,37 @@ local function paintMeshes(map: Instance, layout: Layout, surfaceFor: SurfaceFor
 	return painted
 end
 
+-- Marks the parts that reach the level's outer edge, and stand taller than a step, as NoClimb.
+-- The edge comes from the layout's boxes, leaving out flat ones (floors) that run under the walls.
+local OUTER_MARGIN = 3 -- Unity units
+function Imported.MarkOuterWalls(map: Instance, layout: Layout): number
+	local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
+	for _, b in layout.Boxes or {} do
+		local c, z = b[1], b[2]
+		if z[2] >= 2 then
+			local centre = Config.ToWorld(c[1], c[2], c[3])
+			local half = Vector3.new(Config.U(z[1]), 0, Config.U(z[3])) / 2
+			lo, hi = lo:Min(centre - half), hi:Max(centre + half)
+		end
+	end
+	if lo.X == math.huge then
+		return 0
+	end
+	local margin = Config.U(OUTER_MARGIN)
+	local marked = 0
+	for _, d in map:GetDescendants() do
+		if d:IsA("BasePart") and d.Size.Y >= Config.U(2) then
+			local half = d.Size / 2
+			local a, b = d.Position - half, d.Position + half
+			if a.X <= lo.X + margin or b.X >= hi.X - margin or a.Z <= lo.Z + margin or b.Z >= hi.Z - margin then
+				d:SetAttribute("NoClimb", true)
+				marked += 1
+			end
+		end
+	end
+	return marked
+end
+
 -- Copies the level's model into the map root, anchored and aligned, with the scene's lights.
 function Imported.Place(source: Instance, root: Instance, layout: Layout, surfaceFor: SurfaceFor?)
 	local map = source:Clone()
@@ -330,6 +364,7 @@ function Imported.Place(source: Instance, root: Instance, layout: Layout, surfac
 		rebuildBoxes(map, layout, surfaceFor)
 	end
 	paintMeshes(map, layout, surfaceFor)
+	Imported.MarkOuterWalls(map, layout)
 	map.Parent = root
 	Imported.AddLights(root, layout.Lights)
 	if source:GetAttribute("ShowMarkers") == true and RunService:IsStudio() then

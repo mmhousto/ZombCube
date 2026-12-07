@@ -3,9 +3,11 @@
 -- NavMeshAgent: straight at them when nothing is in the way, otherwise along a computed path.
 -- Touching a player destroys the cube and deals its contact damage.
 --
--- Getting over things (a Roblox addition: a single-part Humanoid can't take steps): a cube steps
--- up low ledges such as stairs, hops onto anything up to about its height, and climbs anything
--- taller, so no ledge or roof is a safe spot from it.
+-- Getting over things (a Roblox addition: a single-part Humanoid can't take steps): a cube always
+-- steps up low ledges such as stairs. It walks normal paths first; only when there's no walking
+-- route to the player (a "safe spot") does it take shortcuts, hopping onto ledges up to about its
+-- height and climbing anything taller. It never climbs a part with the attribute NoClimb (the
+-- levels' outer walls, see Levels/Imported.luau).
 
 local PathfindingService = game:GetService("PathfindingService")
 local PhysicsService = game:GetService("PhysicsService")
@@ -35,6 +37,7 @@ export type Enemy = {
 	Computing: boolean,
 	NextAttack: number,
 	Climbing: boolean,
+	Shortcut: boolean, -- no walking route to the target: hop and climb
 	ClimbStart: number,
 	StuckSince: number?,
 }
@@ -139,6 +142,7 @@ function EnemyService.Spawn(kind: string, position: Vector3, armored: boolean?):
 		Computing = false,
 		NextAttack = 0,
 		Climbing = false,
+		Shortcut = false,
 		ClimbStart = 0,
 		StuckSince = nil,
 	}
@@ -336,8 +340,7 @@ local function requestPath(enemy: Enemy, target: Vector3)
 		local path = PathfindingService:CreatePath({
 			AgentRadius = size / 2,
 			AgentHeight = size,
-			AgentCanJump = true,
-			AgentCanClimb = true,
+			AgentCanJump = false,
 			WaypointSpacing = 6,
 		})
 		local ok = pcall(function()
@@ -345,15 +348,25 @@ local function requestPath(enemy: Enemy, target: Vector3)
 		end)
 		computingPaths -= 1
 		enemy.Computing = false
-		if ok and path.Status == Enum.PathStatus.Success and enemies[enemy.Model] then
+		if not enemies[enemy.Model] then
+			return
+		end
+		enemy.PathTarget = target
+		enemy.PathTime = os.clock()
+		if ok and path.Status == Enum.PathStatus.Success then
 			local points = {}
 			for _, wp in path:GetWaypoints() do
 				table.insert(points, wp.Position)
 			end
 			enemy.Path = points
 			enemy.PathIndex = math.min(2, #points)
-			enemy.PathTarget = target
-			enemy.PathTime = os.clock()
+			-- A path that stops short of the player means they're somewhere it can't walk to: follow
+			-- it as far as it goes, then take shortcuts.
+			local last = points[#points]
+			enemy.Shortcut = last == nil or (last - target).Magnitude > math.max(U(3), size)
+		else
+			enemy.Path = nil
+			enemy.Shortcut = true
 		end
 	end)
 end
@@ -399,15 +412,17 @@ local function think(enemy: Enemy, players: { Player }, now: number)
 
 	local from = enemy.Root.Position
 	local hit = workspace:Raycast(from, target - from, losParams)
-	if not hit then
+	-- Straight at them when they're in sight and about level; anything higher needs a route.
+	if not hit and math.abs(target.Y - from.Y) < enemy.Root.Size.Y then
 		enemy.Path = nil
+		enemy.Shortcut = false
 		enemy.Humanoid:MoveTo(target)
 		return
 	end
 
-	local stale = not enemy.Path
+	local stale = enemy.PathTime == 0
 		or now - enemy.PathTime > 2
-		or (enemy.PathTarget and (enemy.PathTarget - target).Magnitude > U(6))
+		or (enemy.PathTarget ~= nil and (enemy.PathTarget - target).Magnitude > U(6))
 	if stale then
 		requestPath(enemy, target)
 	end
@@ -461,7 +476,8 @@ local function negotiate(enemy: Enemy, now: number)
 		-- Keep climbing while the wall is still there, then step forward onto the top.
 		local chest = Vector3.new(root.Position.X, bottom + size * 0.5, root.Position.Z)
 		local wall = workspace:Raycast(chest, dir * look, losParams) or workspace:Raycast(foot, dir * look, losParams)
-		if wall and now - enemy.ClimbStart < MAX_CLIMB_TIME then
+		local climbable = wall ~= nil and wall.Instance:GetAttribute("NoClimb") ~= true
+		if climbable and enemy.Shortcut and now - enemy.ClimbStart < MAX_CLIMB_TIME then
 			root.AssemblyLinearVelocity = dir * U(2) + Vector3.new(0, math.max(hum.WalkSpeed, U(8)), 0)
 		else
 			enemy.Climbing = false
@@ -472,18 +488,21 @@ local function negotiate(enemy: Enemy, now: number)
 	if not blocked and not stuck then
 		return
 	end
+	local noClimb = blocked ~= nil and blocked.Instance:GetAttribute("NoClimb") == true
 	local grounded = hum.FloorMaterial ~= Enum.Material.Air
 	local ahead = (if blocked then blocked.Position else root.Position + dir * look) + dir * 0.2
 	local rise = ledgeHeight(ahead, bottom, size * 1.6)
-	if rise and rise > 0.05 and rise <= size * 0.45 and grounded then
+	if rise and rise > 0.05 and rise <= size * 0.45 and grounded and not noClimb then
 		-- A step (stairs, kerbs): lift onto it.
 		root.CFrame += Vector3.new(0, rise + 0.05, 0) + dir * 0.2
+	elseif not enemy.Shortcut or noClimb then
+		return -- a normal route goes around it (or it's an outer wall)
 	elseif rise and rise > 0.05 and grounded then
-		-- Up to about its own height: hop.
+		-- Shortcut, up to about its own height: hop.
 		hum.JumpPower = math.sqrt(2 * workspace.Gravity * (rise + 0.5))
 		hum.Jump = true
-	elseif blocked or stuck then
-		-- A wall or anything taller: climb it.
+	elseif blocked then
+		-- Shortcut, a wall or anything taller: climb it.
 		enemy.Climbing = true
 		enemy.ClimbStart = now
 		enemy.StuckSince = nil

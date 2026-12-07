@@ -68,6 +68,7 @@ local function wall(parent: Instance, name: string, a: Vector3, b: Vector3)
 	local lo, hi = a:Min(b), a:Max(b)
 	p.Size = hi - lo
 	p.Position = (lo + hi) / 2
+	p:SetAttribute("NoClimb", true) -- the cubes don't climb out of the arena
 	p.Parent = parent
 end
 
