@@ -158,6 +158,7 @@ local function buildViewmodel()
 	p.CanTouch = false
 	p.CastShadow = false
 	light.Parent = p
+	Assets.Pattern(p, blaster and blaster.Texture, 0.8)
 	p.Parent = workspace.CurrentCamera
 	viewmodel = p
 end

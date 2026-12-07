@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local AssetIds = require(ReplicatedStorage.Shared.AssetIds)
 local Levels = require(ReplicatedStorage.Shared.Levels)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local UI = require(script.Parent.UI)
@@ -31,7 +32,18 @@ function HudController.Start()
 	local score = UI.Label(gui, { Position = UDim2.new(0, 20, 0, 50), Size = UDim2.new(0, 300, 0, 36), TextXAlignment = Enum.TextXAlignment.Left })
 	local wave = UI.Label(gui, { Position = UDim2.new(0, 20, 0, 88), Size = UDim2.new(0, 300, 0, 30), TextXAlignment = Enum.TextXAlignment.Left })
 	local multiplier = UI.Label(gui, { Position = UDim2.new(0, 20, 0, 120), Size = UDim2.new(0, 300, 0, 26), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.Accent })
-	local powerups = UI.Label(gui, { Position = UDim2.new(0, 20, 0, 150), Size = UDim2.new(0, 300, 0, 80), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextScaled = false, TextSize = 18, TextWrapped = true })
+	-- Active power-ups: the Unity icon and seconds left, one row each.
+	local powerupRows = {}
+	for i, info in { { "TripleShotUntil", "TripleShot" }, { "FullAutoUntil", "FullyAuto" }, { "SpeedUntil", "SpeedBoost" } } do
+		local row = UI.Frame(gui, { Position = UDim2.new(0, 20, 0, 116 + i * 34), Size = UDim2.new(0, 160, 0, 30), BackgroundTransparency = 1, Visible = false })
+		local icon = Instance.new("ImageLabel")
+		icon.BackgroundTransparency = 1
+		icon.Size = UDim2.new(0, 30, 0, 30)
+		icon.Image = AssetIds.PowerupIcons[info[2]]
+		icon.Parent = row
+		local timer = UI.Label(row, { Position = UDim2.new(0, 38, 0, 0), Size = UDim2.new(1, -38, 1, 0), TextXAlignment = Enum.TextXAlignment.Left })
+		powerupRows[i] = { Attribute = info[1], Row = row, Timer = timer }
+	end
 
 	-- Bottom left: health bar.
 	local healthBack = UI.Frame(gui, { Position = UDim2.new(0, 20, 1, -50), Size = UDim2.new(0, 300, 0, 22), BackgroundColor3 = Color3.fromRGB(50, 10, 10) })
@@ -44,8 +56,12 @@ function HudController.Start()
 	local ammo = UI.Label(gui, { Position = UDim2.new(1, -320, 1, -82), Size = UDim2.new(0, 300, 0, 40), TextXAlignment = Enum.TextXAlignment.Right })
 	local nadeIcons = {}
 	for i = 1, Config.Grenade.MaxCount do
-		local icon = UI.Frame(gui, { Position = UDim2.new(1, -20 - i * 30, 1, -34), Size = UDim2.new(0, 22, 0, 22), BackgroundColor3 = Color3.fromRGB(70, 110, 60) })
-		UI.Corner(icon, 11)
+		local icon = Instance.new("ImageLabel")
+		icon.BackgroundTransparency = 1
+		icon.Position = UDim2.new(1, -20 - i * 30, 1, -36)
+		icon.Size = UDim2.new(0, 26, 0, 26)
+		icon.Image = AssetIds.PowerupIcons.MaxNades
+		icon.Parent = gui
 		nadeIcons[i] = icon
 	end
 	local charge = UI.Frame(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 30), Size = UDim2.new(0, 0, 0, 6), BackgroundColor3 = Color3.fromRGB(255, 200, 60), Visible = false })
@@ -72,9 +88,17 @@ function HudController.Start()
 	local overTimer = UI.Label(over, { Position = UDim2.new(0, 20, 0, 140), Size = UDim2.new(1, -40, 0, 28), TextColor3 = Color3.fromRGB(200, 200, 200) })
 	UI.Label(over, { Position = UDim2.new(0, 20, 0, 180), Size = UDim2.new(1, -40, 0, 26), Text = "Vote for the next level:" })
 	for i, level in Levels.List do
+		local picture = Instance.new("ImageLabel")
+		picture.BackgroundTransparency = 1
+		picture.ScaleType = Enum.ScaleType.Crop
+		picture.Position = UDim2.new((i - 1) / #Levels.List, 10, 0, 210)
+		picture.Size = UDim2.new(1 / #Levels.List, -20, 0, 70)
+		picture.Image = AssetIds.LevelImages[level.Id] or ""
+		picture.Parent = over
+		UI.Corner(picture, 6)
 		local b = UI.Button(over, {
-			Position = UDim2.new((i - 1) / #Levels.List, 10, 0, 220),
-			Size = UDim2.new(1 / #Levels.List, -20, 0, 50),
+			Position = UDim2.new((i - 1) / #Levels.List, 10, 0, 284),
+			Size = UDim2.new(1 / #Levels.List, -20, 0, 40),
 			Text = level.DisplayName,
 			Modal = true, -- frees the mouse from first-person lock while the screen is up
 		}, function()
@@ -108,14 +132,11 @@ function HudController.Start()
 		multiplier.Text = if mult > 1 then `x{mult} points` else ""
 
 		local now = workspace:GetServerTimeNow()
-		local lines = {}
-		for _, info in { { "TripleShotUntil", "Triple Shot" }, { "FullAutoUntil", "Fully Auto" }, { "SpeedUntil", "Speed Boost" } } do
-			local untilTime = player:GetAttribute(info[1]) or 0
-			if untilTime > now then
-				table.insert(lines, `{info[2]}: {math.ceil(untilTime - now)}s`)
-			end
+		for _, r in powerupRows do
+			local untilTime = player:GetAttribute(r.Attribute) or 0
+			r.Row.Visible = untilTime > now
+			r.Timer.Text = `{math.ceil(untilTime - now)}s`
 		end
-		powerups.Text = table.concat(lines, "\n")
 
 		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		local hp = if hum then math.clamp(hum.Health / hum.MaxHealth, 0, 1) else 0
@@ -134,7 +155,7 @@ function HudController.Start()
 		end
 		local nades = player:GetAttribute("Grenades") or 0
 		for i, icon in nadeIcons do
-			icon.BackgroundTransparency = if i <= nades then 0 else 0.8
+			icon.ImageTransparency = if i <= nades then 0 else 0.8
 		end
 		local c = WeaponController.GrenadeCharge()
 		charge.Visible = c ~= nil

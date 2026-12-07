@@ -2,8 +2,9 @@
 -- Generated from Assets/Resources/CosmeticDatabase.asset (same order, ids and prices).
 -- Index 1 here is index 0 in Unity. Each entry can be bought as a blaster colour or a skin;
 -- "Points" items cost banked points, "Coins" items cost coins (bought with Robux).
--- Patterned items (stripes, camo, ...) use Color until their textures are uploaded:
--- set Texture to an rbxassetid:// once the Unity texture is imported to Roblox.
+-- Patterned items (stripes, camo, ...) take their uploaded texture from AssetIds.CosmeticTextures.
+
+local AssetIds = require(script.Parent.AssetIds)
 
 export type Cosmetic = {
 	Id: string,
@@ -49,6 +50,7 @@ local Cosmetics: { Cosmetic } = {
 
 local byId: { [string]: Cosmetic } = {}
 for _, c in Cosmetics do
+	c.Texture = AssetIds.CosmeticTextures[c.Id]
 	byId[c.Id] = c
 end
 

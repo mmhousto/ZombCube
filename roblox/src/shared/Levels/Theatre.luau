@@ -252,7 +252,9 @@ function Theatre.Build(root: Instance)
 	-- The current Unity level, exported as FBX into ServerStorage, if it's there (see Imported.luau).
 	local imported = Imported.Find("TheatreMap", "theat")
 	if imported then
-		Imported.Place(imported, root, Layout)
+		Imported.Place(imported, root, Layout, function(material: string)
+			return Surfaces[string.lower((string.gsub(material, "^Theatre_", "")))] -- "Theatre_Wall" is wall
+		end)
 		return
 	end
 	-- Otherwise the builder-script version (older: a few pickups may not sit on its floors).

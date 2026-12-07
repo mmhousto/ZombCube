@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterPlayer = game:GetService("StarterPlayer")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Assets = require(ReplicatedStorage.Shared.Assets)
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local Levels = require(ReplicatedStorage.Shared.Levels)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -94,6 +95,13 @@ local function dressCharacter(player: Player, char: Model)
 		end
 		colors.Parent = char
 	end
+	-- Patterned skins (camo, stripes, ...) cover the body in the pattern.
+	local skinPattern = skin and skin.Texture
+	for _, part in char:GetChildren() do
+		if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" and part.Name ~= "Blaster" then
+			Assets.Pattern(part, skinPattern, 1)
+		end
+	end
 
 	-- A simple blaster in the right hand so other players see it (the first-person one is client-side).
 	local hand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
@@ -111,6 +119,7 @@ local function dressCharacter(player: Player, char: Model)
 		gun.CanQuery = false
 		gun.Massless = true
 		gun.CFrame = hand.CFrame * CFrame.new(0, -hand.Size.Y / 2, -0.6)
+		Assets.Pattern(gun, blaster and blaster.Texture, 0.8)
 		local weld = Instance.new("WeldConstraint")
 		weld.Part0 = hand
 		weld.Part1 = gun

@@ -17,9 +17,10 @@ local EVENTS = {
 	-- server -> client
 	"ProjectileSpawned", -- (id: number, origin: Vector3, velocity: Vector3, kind: string, gravity: number)
 	"ProjectileEnded", -- (id: number, position: Vector3?)
-	"Explosion", -- (position: Vector3, radius: number)
+	"Explosion", -- (position: Vector3, radius: number, kind: "Grenade" | "Boss")
 	"Notify", -- (text: string)
 	"WeaponFired", -- (player: Player, weaponId: string) for sounds
+	"Sound", -- (name: "HitHurt" | "Click" | "FriendlyFire", position: Vector3?) a one-shot sound
 }
 
 local FUNCTIONS = {

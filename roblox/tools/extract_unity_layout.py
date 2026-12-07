@@ -9,7 +9,7 @@ writes roblox/src/shared/Levels/<Name>Layout.luau with, in Unity world units:
   - HealthPacks / Weapons: positions of the HealthPack and WeaponPickup prefab instances
   - Lights: point and spot lights, which an FBX export of the level drops
   - Anchors: centres of uniquely named meshes, to line the FBX import up with the markers
-  - Boxes: plain box meshes (BOX_LEVELS only), which the game rebuilds as Parts
+  - Boxes: plain box meshes with their material, which the game rebuilds as Parts
 
 Run from the repository root:  python3 roblox/tools/extract_unity_layout.py
 Only the standard library is used; the Unity YAML is parsed with regular expressions.
@@ -23,9 +23,6 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 ASSETS = os.path.join(ROOT, "Assets")
 LEVELS_OUT = os.path.join(ROOT, "roblox", "src", "shared", "Levels")
 # name -> (scene, extra prefab placed at the origin with no rotation, or None)
-# Levels whose plain box meshes are rebuilt as Parts (the Arena's huge imported box meshes flicker
-# and show through in Roblox).
-BOX_LEVELS = {"Arena"}
 LEVELS = {
     "Arena": ("Scenes/GameScene.unity", "Prefabs/Maps/Environment.prefab"),
     "Spaceship": ("Scenes/Levels/Spaceship/SpaceshipScene.unity", None),
@@ -82,6 +79,12 @@ class Hierarchy:
 
     def __init__(self, docs):
         self.docs = docs
+        self.renderers = {}
+        for k, (t, b) in docs.items():
+            if t == "23":
+                m = re.search(r"m_GameObject: \{fileID: (-?\d+)\}", b)
+                if m:
+                    self.renderers.setdefault(m.group(1), []).append((k, (t, b)))
         self.go = {k: b for k, (t, b) in docs.items() if t == "1"}
         self.tr = {}
         self.tr_of_go = {}
@@ -125,14 +128,14 @@ class Hierarchy:
         """Meshes that are plain axis-aligned boxes in world space (every vertex on a corner of
         their bounding box), as (centre, size). The game rebuilds these as Parts."""
         out = []
-        for _, verts, tid in self.meshes():
+        for _, verts, tid, material in self.meshes():
             pts = [self.world_point(tid, v) for v in verts]
             lo = [min(q[i] for q in pts) for i in range(3)]
             hi = [max(q[i] for q in pts) for i in range(3)]
             eps = 1e-3 * max(1.0, max(hi[i] - lo[i] for i in range(3)))
             if all(min(abs(q[i] - lo[i]), abs(q[i] - hi[i])) < eps for q in pts for i in range(3)) \
                     and min(hi[i] - lo[i] for i in range(3)) > eps:
-                out.append((tuple((lo[i] + hi[i]) / 2 for i in range(3)), tuple(hi[i] - lo[i] for i in range(3))))
+                out.append((tuple((lo[i] + hi[i]) / 2 for i in range(3)), tuple(hi[i] - lo[i] for i in range(3)), material))
         return out
 
     def meshes(self):
@@ -153,13 +156,22 @@ class Hierarchy:
             else:
                 continue
             if verts:
-                yield field(self.go[gid.group(1)], "m_Name") or "", verts, self.tr_of_go[gid.group(1)]
+                yield (field(self.go[gid.group(1)], "m_Name") or "", verts, self.tr_of_go[gid.group(1)],
+                       self.material_of(gid.group(1)))
+
+    def material_of(self, gid):
+        """Name of the first material on a GameObject's MeshRenderer, or ""."""
+        for _, (t, body) in self.renderers.get(gid, []):
+            m = re.search(r"m_Materials:\n\s+- \{fileID: \d+, guid: ([0-9a-f]+)", body)
+            if m:
+                return material_names().get(m.group(1), "")
+        return ""
 
     def mesh_centres(self):
         """name -> world centres of the axis-aligned boxes around its meshes (where an FBX export
         places each MeshPart)."""
         out = {}
-        for name, verts, tid in self.meshes():
+        for name, verts, tid, _ in self.meshes():
             pts = [self.world_point(tid, v) for v in verts]
             centre = tuple((min(q[i] for q in pts) + max(q[i] for q in pts)) / 2 for i in range(3))
             out.setdefault(name, []).append(centre)
@@ -184,6 +196,23 @@ class Hierarchy:
             tid = self.tr_of_go.get(gid)
             if tid:
                 yield field(body, "m_Name") or "", field(body, "m_TagString") or "", self.world(tid)
+
+
+_MATERIALS = None
+
+
+def material_names():
+    """guid -> material name, for every .mat in the project."""
+    global _MATERIALS
+    if _MATERIALS is None:
+        _MATERIALS = {}
+        for dirpath, _, files in os.walk(ASSETS):
+            for f in files:
+                if f.endswith(".mat.meta"):
+                    m = re.search(r"guid: ([0-9a-f]+)", open(os.path.join(dirpath, f), encoding="utf-8").read())
+                    if m:
+                        _MATERIALS[m.group(1)] = f[:-len(".mat.meta")]
+    return _MATERIALS
 
 
 def guid_of(path):
@@ -257,10 +286,9 @@ def extract(name, scene_rel, prefab_rel):
             centres.setdefault(n, []).extend(v)
     anchors = pick_anchors(centres)
     boxes = []
-    if name in BOX_LEVELS:
-        for h in hierarchies:
-            boxes.extend(h.boxes())
-        boxes.sort()
+    for h in hierarchies:
+        boxes.extend(h.boxes())
+    boxes.sort()
     lights.sort()
 
     enemies.sort()
@@ -286,8 +314,8 @@ def extract(name, scene_rel, prefab_rel):
     lines += ["\t\t{ Position = %s, Color = %s, Range = %s, Intensity = %s }," % (fmt(p), fmt(c), num(r), num(i)) for p, c, r, i in lights]
     lines += ["\t},", "\t-- Centres of uniquely named meshes, used to line up the FBX import (Levels/Imported.luau).", "\tAnchors = {"]
     lines += ["\t\t{ Name = \"%s\", Position = %s }," % (n, fmt(p)) for n, p in anchors]
-    lines += ["\t},", "\t-- Plain box meshes {centre, size}: rebuilt as Parts when the level loads (Levels/Imported.luau).", "\tBoxes = {"]
-    lines += ["\t\t{ %s, %s }," % (fmt(c), fmt(z)) for c, z in boxes]
+    lines += ["\t},", "\t-- Plain box meshes {centre, size, Unity material}: rebuilt as Parts when the level loads.", "\tBoxes = {"]
+    lines += ["\t\t{ %s, %s, \"%s\" }," % (fmt(c), fmt(z), m) for c, z, m in boxes]
     lines += ["\t},", "}", ""]
     out = os.path.join(LEVELS_OUT, name + "Layout.luau")
     open(out, "w", encoding="utf-8").write("\n".join(lines))

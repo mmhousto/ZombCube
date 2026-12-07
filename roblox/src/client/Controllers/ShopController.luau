@@ -74,6 +74,14 @@ function ShopController.Start()
 		UI.Corner(card, 8)
 		local swatch = UI.Frame(card, { Position = UDim2.new(0, 10, 0, 10), Size = UDim2.new(0, 40, 0, 40), BackgroundColor3 = item.Color })
 		UI.Corner(swatch, 6)
+		if item.Texture then
+			local pattern = Instance.new("ImageLabel")
+			pattern.BackgroundTransparency = 1
+			pattern.Size = UDim2.fromScale(1, 1)
+			pattern.Image = item.Texture
+			pattern.Parent = swatch
+			UI.Corner(pattern, 6)
+		end
 		UI.Label(card, { Position = UDim2.new(0, 58, 0, 10), Size = UDim2.new(1, -66, 0, 24), Text = item.Name, TextXAlignment = Enum.TextXAlignment.Left })
 		UI.Label(card, {
 			Position = UDim2.new(0, 58, 0, 34),

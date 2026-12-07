@@ -106,25 +106,31 @@ function LevelGeometry.Box(
 
 	local s = self.surfaces[surface]
 	if s then
-		part.Color = s.Color
-		part.Material = if s.Glow then Enum.Material.Neon else s.Material
-		part.Transparency = s.Transparency or 0
-		if s.Texture and not s.Glow then
-			local tile = s.Tile or { 4, 4 }
-			for _, face in Enum.NormalId:GetEnumItems() do
-				local t = Instance.new("Texture")
-				t.Texture = s.Texture
-				t.Face = face
-				t.StudsPerTileU = tile[1] * S * k
-				t.StudsPerTileV = tile[2] * S * k
-				t.Parent = part
-			end
-		end
+		LevelGeometry.ApplySurface(part, s)
 	end
 	-- Unity: props are not walkable for the enemy NavMesh; floors and walls are level structure.
 	part:SetAttribute("LevelKind", kind)
 	part.Parent = parent
 	return part
+end
+
+-- Gives a part a level surface: colour, material, transparency and a tiled texture.
+function LevelGeometry.ApplySurface(part: BasePart, s: Surface)
+	local S, k = LevelGeometry.S, Config.WORLD_SCALE
+	part.Color = s.Color
+	part.Material = if s.Glow then Enum.Material.Neon else s.Material
+	part.Transparency = s.Transparency or 0
+	if s.Texture and not s.Glow then
+		local tile = s.Tile or { 4, 4 }
+		for _, face in Enum.NormalId:GetEnumItems() do
+			local t = Instance.new("Texture")
+			t.Texture = s.Texture
+			t.Face = face
+			t.StudsPerTileU = tile[1] * S * k
+			t.StudsPerTileV = tile[2] * S * k
+			t.Parent = part
+		end
+	end
 end
 
 -- A floor slab whose top is at `level`.

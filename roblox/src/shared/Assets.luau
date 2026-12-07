@@ -46,4 +46,65 @@ function Assets.Blaster(weaponId: string, tint: Color3?): Model?
 	return model
 end
 
+-- Power-up models in ReplicatedStorage.Assets (the Unity prefab names), by power-up kind.
+local POWERUP_MODELS = {
+	TripleShot = "TripleShotPowerup",
+	FullyAuto = "FullyAutoPowerup",
+	MaxNades = "GrenadePowerUp",
+	SpeedBoost = "SpeedBoostPowerup",
+	x2 = "x2Powerup",
+	x3 = "x3Powerup",
+}
+
+-- A copy of a power-up's model, scaled so its longest side is `size` studs, or nil if there's no
+-- model with parts in it (SpeedBoost is a sprite in Unity; x2 and x3 aren't uploaded).
+function Assets.Powerup(kind: string, size: number): Model?
+	local root = ReplicatedStorage:FindFirstChild("Assets")
+	local name = POWERUP_MODELS[kind]
+	local source = root and name and root:FindFirstChild(name)
+	if not source or not source:IsA("Model") or not source:FindFirstChildWhichIsA("BasePart", true) then
+		return nil
+	end
+	local model = source:Clone()
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+		elseif d:IsA("BaseScript") or d:IsA("ModuleScript") then
+			d:Destroy()
+		end
+	end
+	local extents = model:GetExtentsSize()
+	local longest = math.max(extents.X, extents.Y, extents.Z)
+	if longest > 0 then
+		model:ScaleTo(model:GetScale() * size / longest)
+	end
+	return model
+end
+
+-- Covers a part with a patterned cosmetic's texture (Unity: the cosmetic material's texture).
+-- Removes an earlier pattern first; textureId nil just removes it.
+function Assets.Pattern(part: BasePart, textureId: string?, studsPerTile: number?)
+	for _, child in part:GetChildren() do
+		if child:IsA("Texture") and child.Name == "Pattern" then
+			child:Destroy()
+		end
+	end
+	if not textureId then
+		return
+	end
+	local tile = studsPerTile or 1
+	for _, face in Enum.NormalId:GetEnumItems() do
+		local t = Instance.new("Texture")
+		t.Name = "Pattern"
+		t.Texture = textureId
+		t.Face = face
+		t.StudsPerTileU = tile
+		t.StudsPerTileV = tile
+		t.Parent = part
+	end
+end
+
 return Assets

@@ -48,14 +48,39 @@ local function infiniteAmmo(run: GameState.Run): boolean
 	return #run.FullAutoEnds > 0 -- HandlePowerups.FullAutoActive
 end
 
+local soundEvent = Remotes.Event("Sound")
+local lastHitSound: { [Player]: number } = {}
+local lastFriendlyFire: { [Player]: number } = {}
+local HIT_SOUND_GAP = 0.06 -- seconds between one player's hit sounds (shotgun pellets land together)
+local FRIENDLY_FIRE_GAP = 2
+
 -- What one player projectile does when it hits something.
 local function makeOnHit(shooter: Player, pierce: boolean, maxHits: number)
 	local hits = 0
-	local function onHit(result: RaycastResult, _position: Vector3): Projectiles.HitResponse
+	local hitPlayer = false
+	local function onHit(result: RaycastResult, position: Vector3): Projectiles.HitResponse
 		local hitPart = result.Instance :: BasePart
+		-- Projectile.CheckHitPlayer: hitting another player plays a "don't shoot me" line to the
+		-- shooter. Shots do no damage to players and fly on through them.
+		local model = hitPart:FindFirstAncestorOfClass("Model")
+		local victim = model and Players:GetPlayerFromCharacter(model)
+		if victim then
+			local now = os.clock()
+			if victim ~= shooter and not hitPlayer and now - (lastFriendlyFire[shooter] or 0) >= FRIENDLY_FIRE_GAP then
+				lastFriendlyFire[shooter] = now
+				soundEvent:FireClient(shooter, "FriendlyFire")
+			end
+			hitPlayer = true
+			return "Pierce"
+		end
 		local outcome, enemy = EnemyService.HitByProjectile(hitPart, shooter)
 		if outcome == "None" then
 			return "Bounce"
+		end
+		local now = os.clock()
+		if now - (lastHitSound[shooter] or 0) >= HIT_SOUND_GAP then
+			lastHitSound[shooter] = now
+			soundEvent:FireAllClients("HitHurt", position)
 		end
 		hits += 1
 		if outcome == "Killed" and enemy then -- shields and armor don't drop power-ups
@@ -83,7 +108,8 @@ local function launch(player: Player, weapon: Config.WeaponDef, origin: Vector3,
 			Gravity = Config.Projectile.Gravity,
 			Lifetime = Config.Projectile.Lifetime,
 			Kind = kind,
-			Ignore = { PickupService.Folder() },
+			Ignore = { PickupService.Folder(), player.Character :: Instance },
+			HitCharacters = true, -- to notice teammates (friendly-fire line); onHit lets them through
 			OnHit = onHit,
 		})
 	end
@@ -188,7 +214,7 @@ end
 -- Grenade.Explode: kills regular cubes in the blast radius and hurts players in three rings.
 local function explode(player: Player, position: Vector3)
 	local g = Config.Grenade
-	Remotes.Event("Explosion"):FireAllClients(position, U(g.BlastRadius))
+	Remotes.Event("Explosion"):FireAllClients(position, U(g.BlastRadius), "Grenade")
 	for _, enemy in EnemyService.InRadius(position, U(g.BlastRadius)) do
 		EnemyService.Kill(enemy, player)
 	end
@@ -226,6 +252,7 @@ local function throwGrenade(player: Player, origin: any, direction: any, charge:
 	run.NextGrenade = now + g.FireRate
 	run.Grenades -= 1
 	GameState.Sync(player)
+	soundEvent:FireAllClients("Click", from) -- LaunchGrenade.fireSound
 
 	local power = math.clamp(charge, 0, g.MaxCharge)
 	local speed = U(g.LaunchVelocity + power * g.ChargePerSecond)
@@ -250,6 +277,10 @@ local function throwGrenade(player: Player, origin: any, direction: any, charge:
 end
 
 function CombatService.Start()
+	Players.PlayerRemoving:Connect(function(player)
+		lastHitSound[player] = nil
+		lastFriendlyFire[player] = nil
+	end)
 	Remotes.Event("Fire").OnServerEvent:Connect(fire)
 	Remotes.Event("Reload").OnServerEvent:Connect(CombatService.Reload)
 	Remotes.Event("Swap").OnServerEvent:Connect(swap)

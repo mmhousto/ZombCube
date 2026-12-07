@@ -18,10 +18,10 @@ local HullTop = 10
 -- Sci-Fi Texture Pack 1 diffuse maps, uploaded to Roblox. Paste each image's asset ID here; 0 leaves
 -- that surface as a plain Roblox material.
 local TextureIds = {
-	Texture_1 = 0, -- Ship_Floor
-	Texture_3 = 0, -- Ship_Wall
-	Texture_4 = 0, -- Ship_Bulkhead, Ship_Console
-	Texture_5 = 0, -- Ship_Panel (also Ship_Light and Ship_Window, which glow, so stay untextured)
+	Texture_1 = 96305351067332, -- Ship_Floor
+	Texture_3 = 138754615648567, -- Ship_Wall
+	Texture_4 = 0, -- Ship_Bulkhead, Ship_Console: Texture_4_Diffuse isn't uploaded yet
+	Texture_5 = 93493323203544, -- Ship_Panel (also Ship_Light and Ship_Window, which glow, so stay untextured)
 }
 
 local function tex(name: string): string?
@@ -256,7 +256,9 @@ function Spaceship.Build(root: Instance)
 	-- The current Unity level, exported as FBX into ServerStorage, if it's there (see Imported.luau).
 	local imported = Imported.Find("SpaceshipMap", "spaceship")
 	if imported then
-		Imported.Place(imported, root, Layout)
+		Imported.Place(imported, root, Layout, function(material: string)
+			return Surfaces[(string.gsub(material, " %d+$", ""))] -- "Ship_Bulkhead 1" is Ship_Bulkhead
+		end)
 		return
 	end
 	-- Otherwise the builder-script version (older: a few pickups may not sit on its floors).

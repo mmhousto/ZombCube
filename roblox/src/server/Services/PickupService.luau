@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Assets = require(ReplicatedStorage.Shared.Assets)
+local AssetIds = require(ReplicatedStorage.Shared.AssetIds)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local GameState = require(script.Parent.GameState)
@@ -197,7 +198,22 @@ end
 
 -- Power-ups ------------------------------------------------------------------------------
 
-type Drop = { Part: BasePart, Kind: string, Born: number }
+type Drop = { Part: BasePart, Kind: string, Born: number, Model: Model?, Shown: { [BasePart]: number }? }
+
+-- Shows a drop at a transparency (FlashingDestroy blinks it); a model keeps its own transparencies.
+local function setDropAlpha(d: Drop, alpha: number)
+	if d.Model and d.Shown then
+		for part, base in d.Shown do
+			part.Transparency = base + (1 - base) * alpha
+		end
+	elseif not d.Model and d.Part:GetAttribute("Icon") == nil then
+		d.Part.Transparency = alpha
+	end
+	local icon = d.Part:FindFirstChild("Icon")
+	if icon and icon:IsA("BillboardGui") then
+		(icon:FindFirstChildOfClass("ImageLabel") :: ImageLabel).ImageTransparency = alpha
+	end
+end
 local drops: { Drop } = {}
 
 local function applySpeed(player: Player, run: GameState.Run)
@@ -284,12 +300,40 @@ function PickupService.MaybeDrop(position: Vector3)
 	local y = if down then down.Position.Y else position.Y
 	local p = marker("Powerup " .. kind, Vector3.one * U(1), style.Color, Vector3.new(position.X, y + U(Config.Powerups.PickupHeight), position.Z))
 	p.Shape = Enum.PartType.Ball
-	label(p, style.Label, style.Color)
+	-- The Unity look: the power-up's model, else its icon (SpeedBoost is a sprite), else a labelled ball.
+	local model = Assets.Powerup(kind, U(1.5))
+	local shown: { [BasePart]: number }? = nil
+	if model then
+		p.Transparency = 1
+		model:PivotTo(p.CFrame)
+		model.Parent = p
+		shown = {}
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") then
+				(shown :: { [BasePart]: number })[d] = d.Transparency
+			end
+		end
+	elseif AssetIds.PowerupIcons[kind] then
+		p.Transparency = 1
+		p:SetAttribute("Icon", true)
+		local gui = Instance.new("BillboardGui")
+		gui.Name = "Icon"
+		gui.Size = UDim2.fromScale(U(1.5), U(1.5))
+		gui.LightInfluence = 0
+		local image = Instance.new("ImageLabel")
+		image.BackgroundTransparency = 1
+		image.Size = UDim2.fromScale(1, 1)
+		image.Image = AssetIds.PowerupIcons[kind]
+		image.Parent = gui
+		gui.Parent = p
+	else
+		label(p, style.Label, style.Color)
+	end
 	local light = Instance.new("PointLight")
 	light.Color = style.Color
 	light.Range = 10
 	light.Parent = p
-	table.insert(drops, { Part = p, Kind = kind, Born = os.clock() })
+	table.insert(drops, { Part = p, Kind = kind, Born = os.clock(), Model = model, Shown = shown })
 end
 
 function PickupService.Reset()
@@ -337,9 +381,12 @@ function PickupService.Start()
 			end
 			-- FlashingDestroy: blink every 0.25 s for the last 5 s.
 			if age >= Config.Powerups.FlashAfter then
-				d.Part.Transparency = if math.floor(age / 0.25) % 2 == 0 then 0 else 0.8
+				setDropAlpha(d, if math.floor(age / 0.25) % 2 == 0 then 0 else 0.8)
 			end
 			d.Part.CFrame = CFrame.new(d.Part.Position) * CFrame.Angles(0, age * 2, 0)
+			if d.Model then
+				d.Model:PivotTo(d.Part.CFrame)
+			end
 			for _, player in Players:GetPlayers() do
 				local run = runOf(player)
 				local root = GameState.RootPart(player)

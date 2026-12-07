@@ -90,21 +90,23 @@ These need the Unity Editor or your Roblox account, so they couldn't be done fro
    - Spawn points, pickups, point lights and anchors come from the Unity scenes (`*Layout.luau`; regenerate with
      `python3 tools/extract_unity_layout.py` after changing a scene). The FBX loses lights, so they're re-added.
    - Unity minimap icons (`MinimapIconSqaure*`) are removed when a map loads.
-   - The Arena's plain box meshes (126 of them: ground, walls, blocks) are rebuilt as Roblox Parts after lining up,
-     because huge imported box meshes flicker and show through. Set `KeepMeshes = true` on a map to skip that.
+   - Plain box meshes (126 in the Arena, 239 in the Spaceship, 335 in the Theatre) are rebuilt as Roblox Parts after
+     lining up, because huge imported box meshes flicker and show through, and the FBX carries no textures. Spaceship
+     and Theatre boxes get their Unity material's colour, Roblox material and texture. `KeepMeshes = true` skips it.
    - After re-importing a map: anchor all its parts, move it to ServerStorage, *Save to File* over its `.rbxm` in
      `assets/`, and delete any copy left in Workspace. The game removes level models left in Workspace and anchors loose parts
      there, printing what it did in Output.
 
-2. **Models, textures and sounds.** Blaster models are used once they're in
-   `ReplicatedStorage.Assets.Blasters`, named `Pistol`, `SMB`, `AB`, `Shotblaster`, `Sniper`, with the pivot at the grip
-   and the barrel facing the pivot's front (see `src/shared/Assets.luau`). They show in first person and at weapon
-   pickups. Upload the enemy face sprites, blaster models (`Assets/Prefabs/Gun Prefab`),
-   power-up icons, level textures (Sci-Fi Texture Pack) and audio (`Assets/Audio`) through the Studio Asset
-   Manager, then put the asset IDs in the code (the enemy face is `Config.EnemyFace`; Sci-Fi textures go in
-   `TextureIds` at the top of `Spaceship.luau`; the Movie Theatre already matches, as its Unity materials are plain colours). **Check each third-party pack's licence first** (Sci-Fi Texture Pack, Lowylpoly, MATTS,
-   JakesMagicalBox, StarterAssets): some asset-store licences don't allow re-uploading to another platform.
-   Until then the game uses coloured parts and Roblox materials.
+2. **Models, textures and sounds.** The uploaded assets are a folder in the place, `ReplicatedStorage.Assets`
+   (a copy is in `assets/Assets.rbxm`; it isn't live-synced, as it holds MeshParts). Their asset IDs are in
+   `src/shared/AssetIds.luau`: sounds (weapon fire with the Unity pitches, grenade click and explosion, hit,
+   zombie groans, friendly-fire lines, UI click), power-up icons, level pictures for the vote, the enemy face,
+   the patterned cosmetics' textures, and the Sci-Fi textures (in `Spaceship.luau`). Power-up drops use the models
+   in that folder (`TripleShotPowerup`, `FullyAutoPowerup`, `GrenadePowerUp`), else their icon.
+   Still missing: blaster models (`ReplicatedStorage.Assets.Blasters`, see `src/shared/Assets.luau`),
+   `Texture_4_Diffuse` (Spaceship bulkheads and consoles), and the x2/x3 power-up looks (their Unity prefabs
+   aren't in the repo, so they're labelled balls). **Check each third-party pack's licence** (Sci-Fi Texture Pack,
+   Lowylpoly, MATTS, JakesMagicalBox, StarterAssets): some asset-store licences don't allow re-uploading.
 3. **Main menu / cutscene, settings screen, stats screens** from Unity aren't ported yet; the game drops
    players straight into the current match, with the store on **B**.
 

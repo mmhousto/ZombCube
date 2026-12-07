@@ -19,6 +19,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local LevelGeometry = require(ReplicatedStorage.Shared.Levels.LevelGeometry)
 
 local Imported = {}
 
@@ -31,8 +32,12 @@ export type Layout = {
 	Weapons: { { Weapon: string, Position: { number } } },
 	Lights: { LightSpec }?,
 	Anchors: { { Name: string, Position: { number } } }?,
-	Boxes: { { { number } } }?,
+	Boxes: { { any } }?, -- { centre, size, Unity material name }
 }
+
+-- Maps a Unity material name to the level's surface (colour, material, texture), or nil to keep
+-- the imported part's colour.
+export type SurfaceFor = (material: string) -> LevelGeometry.Surface?
 
 -- The level's model in ServerStorage: the exact name first, then any Model or Folder whose name
 -- contains the keyword (case ignored).
@@ -197,8 +202,9 @@ end
 
 -- Rebuilds the meshes that are plain boxes in Unity (the layout's Boxes) as Parts, once the map is
 -- lined up. Huge imported box meshes (the Arena's 750-stud walls) flicker and show through in
--- Roblox; Parts render and collide exactly. Set KeepMeshes = true on the map to skip this.
-local function rebuildBoxes(map: Instance, layout: Layout): number
+-- Roblox; Parts render and collide exactly, and take the level's textures (the FBX has none).
+-- Set KeepMeshes = true on the map to skip this.
+local function rebuildBoxes(map: Instance, layout: Layout, surfaceFor: SurfaceFor?): number
 	local boxes = layout.Boxes
 	if not boxes or #boxes == 0 then
 		return 0
@@ -209,6 +215,7 @@ local function rebuildBoxes(map: Instance, layout: Layout): number
 		table.insert(targets, {
 			centre = Config.ToWorld(c[1], c[2], c[3]),
 			size = Vector3.new(Config.U(z[1]), Config.U(z[2]), Config.U(z[3])),
+			material = b[3] or "",
 		})
 	end
 	local rebuilt = 0
@@ -235,7 +242,14 @@ local function rebuildBoxes(map: Instance, layout: Layout): number
 					for name, value in d:GetAttributes() do
 						part:SetAttribute(name, value)
 					end
+					local surface = surfaceFor and surfaceFor(t.material)
+					if surface then
+						LevelGeometry.ApplySurface(part, surface)
+					end
 					part.Parent = d.Parent
+					for _, child in d:GetChildren() do
+						child.Parent = part -- imports can nest meshes under a mesh; keep them
+					end
 					d:Destroy()
 					table.remove(targets, i)
 					rebuilt += 1
@@ -248,7 +262,7 @@ local function rebuildBoxes(map: Instance, layout: Layout): number
 end
 
 -- Copies the level's model into the map root, anchored and aligned, with the scene's lights.
-function Imported.Place(source: Instance, root: Instance, layout: Layout)
+function Imported.Place(source: Instance, root: Instance, layout: Layout, surfaceFor: SurfaceFor?)
 	local map = source:Clone()
 	local fixed = Imported.Sanitize(map)
 	if fixed > 0 then
@@ -272,7 +286,7 @@ function Imported.Place(source: Instance, root: Instance, layout: Layout)
 		end
 	end
 	if source:GetAttribute("KeepMeshes") ~= true then
-		rebuildBoxes(map, layout)
+		rebuildBoxes(map, layout, surfaceFor)
 	end
 	map.Parent = root
 	Imported.AddLights(root, layout.Lights)

@@ -360,7 +360,7 @@ local function bossAttack(enemy: Enemy, target: BasePart)
 		Ignore = { folder },
 		OnHit = function(_, position)
 			-- BossProjectile.Explode: 20 damage to every player within 8 units.
-			Remotes.Event("Explosion"):FireAllClients(position, U(Config.Boss.BlastRadius))
+			Remotes.Event("Explosion"):FireAllClients(position, U(Config.Boss.BlastRadius), "Boss")
 			for _, p in GameState.ActivePlayers() do
 				local r = GameState.RootPart(p)
 				if r and (r.Position - position).Magnitude <= U(Config.Boss.BlastRadius) then
