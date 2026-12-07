@@ -32,12 +32,15 @@ export type Layout = {
 	Weapons: { { Weapon: string, Position: { number } } },
 	Lights: { LightSpec }?,
 	Anchors: { { Name: string, Position: { number } } }?,
-	Boxes: { { any } }?, -- { centre, size, Unity material name }
+	Boxes: { { any } }?, -- { centre, size, Unity material name, built-in cube? }
+	Meshes: { { any } }?, -- { centre, size, Unity material name } of the other meshes
+	Materials: { [string]: { Texture: string, Color: { number }, Tiling: { number } } }?,
 }
 
 -- Maps a Unity material name to the level's surface (colour, material, texture), or nil to keep
--- the imported part's colour.
-export type SurfaceFor = (material: string) -> LevelGeometry.Surface?
+-- the imported part's colour. `builtin` is true for Unity's built-in cube (its UVs run 0-1 on
+-- every face, so its texture repeats per face rather than per unit).
+export type SurfaceFor = (material: string, builtin: boolean) -> LevelGeometry.Surface?
 
 -- The level's model in ServerStorage: the exact name first, then any Model or Folder whose name
 -- contains the keyword (case ignored).
@@ -216,6 +219,7 @@ local function rebuildBoxes(map: Instance, layout: Layout, surfaceFor: SurfaceFo
 			centre = Config.ToWorld(c[1], c[2], c[3]),
 			size = Vector3.new(Config.U(z[1]), Config.U(z[2]), Config.U(z[3])),
 			material = b[3] or "",
+			builtin = b[4] == true,
 		})
 	end
 	local rebuilt = 0
@@ -242,7 +246,7 @@ local function rebuildBoxes(map: Instance, layout: Layout, surfaceFor: SurfaceFo
 					for name, value in d:GetAttributes() do
 						part:SetAttribute(name, value)
 					end
-					local surface = surfaceFor and surfaceFor(t.material)
+					local surface = surfaceFor and surfaceFor(t.material, t.builtin)
 					if surface then
 						LevelGeometry.ApplySurface(part, surface)
 					end
@@ -259,6 +263,50 @@ local function rebuildBoxes(map: Instance, layout: Layout, surfaceFor: SurfaceFo
 		end
 	end
 	return rebuilt
+end
+
+-- Colours the imported MeshParts that aren't boxes (the layout's Meshes) with their Unity material:
+-- the part at each mesh's centre. A MeshPart can't tint a texture, so a tinted material gives its
+-- colour alone; an untinted one also gets its texture (laid out by the mesh's own UVs).
+local function paintMeshes(map: Instance, layout: Layout, surfaceFor: SurfaceFor?): number
+	local meshes = layout.Meshes
+	if not surfaceFor or not meshes or #meshes == 0 then
+		return 0
+	end
+	local parts: { MeshPart } = {}
+	for _, d in map:GetDescendants() do
+		if d:IsA("MeshPart") then
+			table.insert(parts, d)
+		end
+	end
+	local painted = 0
+	for _, m in meshes do
+		local c, z = m[1], m[2]
+		local centre = Config.ToWorld(c[1], c[2], c[3])
+		local tolerance = 0.05 + 0.002 * Config.U(math.max(z[1], z[2], z[3]))
+		local best, bestDistance = nil, tolerance
+		for i, part in parts do
+			local distance = (part.Position - centre).Magnitude
+			if distance < bestDistance then
+				best, bestDistance = i, distance
+			end
+		end
+		local surface = best and surfaceFor(m[3] or "", false)
+		if best and surface then
+			local part = table.remove(parts, best) :: MeshPart
+			part.Color = if surface.TextureColor then surface.TextureColor else surface.Color
+			part.Material = if surface.Glow then Enum.Material.Neon else surface.Material
+			part.Transparency = surface.Transparency or 0
+			if surface.Texture and not surface.TextureColor and not surface.Glow then
+				local texture = surface.Texture
+				pcall(function()
+					part.TextureID = texture
+				end)
+			end
+			painted += 1
+		end
+	end
+	return painted
 end
 
 -- Copies the level's model into the map root, anchored and aligned, with the scene's lights.
@@ -288,6 +336,7 @@ function Imported.Place(source: Instance, root: Instance, layout: Layout, surfac
 	if source:GetAttribute("KeepMeshes") ~= true then
 		rebuildBoxes(map, layout, surfaceFor)
 	end
+	paintMeshes(map, layout, surfaceFor)
 	map.Parent = root
 	Imported.AddLights(root, layout.Lights)
 	if source:GetAttribute("ShowMarkers") == true and RunService:IsStudio() then

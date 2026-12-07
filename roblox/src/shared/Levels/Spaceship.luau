@@ -20,7 +20,7 @@ local HullTop = 10
 local TextureIds = {
 	Texture_1 = 96305351067332, -- Ship_Floor
 	Texture_3 = 138754615648567, -- Ship_Wall
-	Texture_4 = 0, -- Ship_Bulkhead, Ship_Console: Texture_4_Diffuse isn't uploaded yet
+	Texture_4 = 74641860483577, -- Ship_Bulkhead, Ship_Console
 	Texture_5 = 93493323203544, -- Ship_Panel (also Ship_Light and Ship_Window, which glow, so stay untextured)
 }
 

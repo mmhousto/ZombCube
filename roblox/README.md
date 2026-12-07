@@ -93,6 +93,10 @@ These need the Unity Editor or your Roblox account, so they couldn't be done fro
    - Plain box meshes (126 in the Arena, 239 in the Spaceship, 335 in the Theatre) are rebuilt as Roblox Parts after
      lining up, because huge imported box meshes flicker and show through, and the FBX carries no textures. Spaceship
      and Theatre boxes get their Unity material's colour, Roblox material and texture. `KeepMeshes = true` skips it.
+   - The Arena always uses the Sci-Fi texture pack: in Unity each object's `MaterialForLevel` picked its material by
+     pack, and the extractor takes the second (Sci-Fi) one. Coloured materials (`Texture_2_Blue`, ...) tint the
+     texture on the rebuilt Parts. The other meshes (stairs, arches, pipes, ...) are coloured where the import put them;
+     a MeshPart can't tint a texture, so the coloured ones show their colour without the texture.
    - After re-importing a map: anchor all its parts, move it to ServerStorage, *Save to File* over its `.rbxm` in
      `assets/`, and delete any copy left in Workspace. The game removes level models left in Workspace and anchors loose parts
      there, printing what it did in Output.
@@ -101,11 +105,9 @@ These need the Unity Editor or your Roblox account, so they couldn't be done fro
    (a copy is in `assets/Assets.rbxm`; it isn't live-synced, as it holds MeshParts). Their asset IDs are in
    `src/shared/AssetIds.luau`: sounds (weapon fire with the Unity pitches, grenade click and explosion, hit,
    zombie groans, friendly-fire lines, UI click), power-up icons, level pictures for the vote, the enemy face,
-   the patterned cosmetics' textures, and the Sci-Fi textures (in `Spaceship.luau`). Power-up drops use the models
+   the patterned cosmetics' textures, and the Sci-Fi texture pack's diffuse maps. Power-up drops use the models
    in that folder (`TripleShotPowerup`, `FullyAutoPowerup`, `GrenadePowerUp`), else their icon.
-   Still missing: blaster models (`ReplicatedStorage.Assets.Blasters`, see `src/shared/Assets.luau`),
-   `Texture_4_Diffuse` (Spaceship bulkheads and consoles), and the x2/x3 power-up looks (their Unity prefabs
-   aren't in the repo, so they're labelled balls). **Check each third-party pack's licence** (Sci-Fi Texture Pack,
+   Blasters are `ReplicatedStorage.Assets.Blasters` (see `src/shared/Assets.luau`); x2/x3 drops show their text. **Check each third-party pack's licence** (Sci-Fi Texture Pack,
    Lowylpoly, MATTS, JakesMagicalBox, StarterAssets): some asset-store licences don't allow re-uploading.
 3. **Main menu / cutscene, settings screen, stats screens** from Unity aren't ported yet; the game drops
    players straight into the current match, with the store on **B**.

@@ -14,6 +14,9 @@ export type Surface = {
 	Glow: boolean?, -- emissive in Unity: rendered as Neon
 	Texture: string?, -- an uploaded image (rbxassetid://...), tiled over every face
 	Tile: { number }?, -- metres per texture repeat {u, v}: 1 / the Unity material's tiling
+	TileUnits: { number }?, -- or Unity units per repeat {u, v} (imported levels)
+	Repeats: { number }?, -- or repeats across each face {u, v} (Unity's built-in cube: UVs 0-1 per face)
+	TextureColor: Color3?, -- tints the texture (Unity: the material colour times its base map)
 }
 
 export type Opening = { from: number, to: number, bottom: number, top: number }
@@ -122,12 +125,31 @@ function LevelGeometry.ApplySurface(part: BasePart, s: Surface)
 	part.Transparency = s.Transparency or 0
 	if s.Texture and not s.Glow then
 		local tile = s.Tile or { 4, 4 }
+		local studsU, studsV = tile[1] * S * k, tile[2] * S * k
+		if s.TileUnits then
+			studsU, studsV = Config.U(s.TileUnits[1]), Config.U(s.TileUnits[2])
+		end
+		local size = part.Size
 		for _, face in Enum.NormalId:GetEnumItems() do
 			local t = Instance.new("Texture")
 			t.Texture = s.Texture
 			t.Face = face
-			t.StudsPerTileU = tile[1] * S * k
-			t.StudsPerTileV = tile[2] * S * k
+			t.StudsPerTileU = studsU
+			t.StudsPerTileV = studsV
+			if s.Repeats then
+				-- The face's width and height: X/Z on top and bottom, Z/Y on the sides, X/Y front and back.
+				local w, h = size.X, size.Y
+				if face == Enum.NormalId.Top or face == Enum.NormalId.Bottom then
+					h = size.Z
+				elseif face == Enum.NormalId.Left or face == Enum.NormalId.Right then
+					w = size.Z
+				end
+				t.StudsPerTileU = w / math.max(s.Repeats[1], 1e-3)
+				t.StudsPerTileV = h / math.max(s.Repeats[2], 1e-3)
+			end
+			if s.TextureColor then
+				t.Color3 = s.TextureColor
+			end
 			t.Parent = part
 		end
 	end

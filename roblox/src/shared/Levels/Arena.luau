@@ -5,10 +5,16 @@
 -- Its geometry is the ProBuilder meshes of Assets/Prefabs/Maps/Environment.prefab, exported with
 -- the FBX Exporter and imported into Studio: roblox/assets/ArenaMap.rbxm, inserted into
 -- ServerStorage as "ArenaMap". Without it, a stand-in floor and walls of the same size are built.
+--
+-- Surfaces: each Unity object had a MaterialForLevel component that picked its material by texture
+-- pack. The Roblox port always uses the Sci-Fi pack (the second material in its list); the layout
+-- holds those materials. A coloured material (Texture_2_Blue, ...) tints its base map.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local AssetIds = require(ReplicatedStorage.Shared.AssetIds)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Imported = require(ReplicatedStorage.Shared.Levels.Imported)
+local LevelGeometry = require(ReplicatedStorage.Shared.Levels.LevelGeometry)
 local Layout = require(ReplicatedStorage.Shared.Levels.ArenaLayout)
 
 local Arena = {
@@ -24,6 +30,32 @@ local Arena = {
 
 -- Unity-unit bounds of the playable area (all spawn points lie inside it).
 local MIN_X, MAX_X, MIN_Z, MAX_Z = -230, 230, -235, 238
+
+-- The Sci-Fi surface of a Unity material, from the layout's Materials.
+local function surfaceFor(material: string, builtin: boolean): LevelGeometry.Surface?
+	local info = Layout.Materials and Layout.Materials[material]
+	if not info then
+		return nil
+	end
+	local texture = info.Texture
+	if texture == "" then
+		-- Texture_2's base map isn't in the Unity project, but its upload is: Texture_N_Diffuse.
+		local n = string.match(material, "^Texture_(%d)")
+		texture = if n then `Texture_{n}_Diffuse` else ""
+	end
+	local color = Color3.new(info.Color[1], info.Color[2], info.Color[3])
+	local white = info.Color[1] > 0.99 and info.Color[2] > 0.99 and info.Color[3] > 0.99
+	local tu, tv = math.max(info.Tiling[1], 1e-3), math.max(info.Tiling[2], 1e-3)
+	return {
+		Color = color,
+		Material = Enum.Material.SmoothPlastic,
+		Texture = AssetIds.SciFiTextures[texture],
+		TextureColor = if white then nil else color,
+		-- ProBuilder lays textures out at one repeat per unit; the built-in cube once per face.
+		TileUnits = if builtin then nil else { 1 / tu, 1 / tv },
+		Repeats = if builtin then { tu, tv } else nil,
+	}
+end
 
 local function wall(parent: Instance, name: string, a: Vector3, b: Vector3)
 	local p = Instance.new("Part")
@@ -41,7 +73,7 @@ end
 function Arena.Build(root: Instance)
 	local imported = Imported.Find("ArenaMap", "arena")
 	if imported then
-		Imported.Place(imported, root, Layout)
+		Imported.Place(imported, root, Layout, surfaceFor)
 		return
 	end
 

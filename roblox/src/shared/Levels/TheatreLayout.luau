@@ -71,7 +71,8 @@ return {
 		{ Name = "Stage Back 2", Position = { -25.5, 1.133, 37.778 } },
 		{ Name = "West Inner 6", Position = { -30.222, 11.9, 21.722 } },
 	},
-	-- Plain box meshes {centre, size, Unity material}: rebuilt as Parts when the level loads.
+	-- Plain box meshes {centre, size, Unity material, built-in cube (UVs 0-1 per face)}: rebuilt
+	-- as Parts when the level loads.
 	Boxes = {
 		{ { -39.667, 9.444, -3.778 }, { 0.756, 18.889, 105.778 }, "Theatre_Wall" },
 		{ { -39.194, 2.267, -18.889 }, { 0.189, 4.533, 3.022 }, "Theatre_Debris" },
@@ -408,5 +409,28 @@ return {
 		{ { 39.194, 3.4, -53.833 }, { 0.189, 3.022, 4.533 }, "Theatre_Wood" },
 		{ { 39.194, 3.4, 7.556 }, { 0.189, 3.022, 4.533 }, "Theatre_Wood" },
 		{ { 39.667, 9.444, -3.778 }, { 0.756, 18.889, 105.778 }, "Theatre_Wall" },
+	},
+	-- Other meshes {centre, size, Unity material}: the imported MeshPart there is coloured.
+	Meshes = {
+		{ { -34.944, 0.019, -9.444 }, { 4.533, 0.038, 90.667 }, "Theatre_Carpet" },
+		{ { 0, 0.019, -39.667 }, { 60.444, 0.038, 34 }, "Theatre_Marble" },
+		{ { 0, 0.019, 0 }, { 5.667, 0.038, 41.556 }, "Theatre_Carpet" },
+		{ { 0, 0.019, 19.644 }, { 60.444, 0.038, 3.778 }, "Theatre_Carpet" },
+		{ { 34.944, 0.019, -9.444 }, { 4.533, 0.038, 90.667 }, "Theatre_Carpet" },
+	},
+	-- Unity materials {base texture, colour 0-1, tiling}.
+	Materials = {
+		["Theatre_Carpet"] = { Texture = "", Color = { 0.42, 0.04, 0.06 }, Tiling = { 1, 1 } },
+		["Theatre_Curtain"] = { Texture = "", Color = { 0.35, 0.02, 0.05 }, Tiling = { 1, 1 } },
+		["Theatre_Debris"] = { Texture = "", Color = { 0.27, 0.24, 0.22 }, Tiling = { 1, 1 } },
+		["Theatre_Floor"] = { Texture = "", Color = { 0.38, 0.24, 0.13 }, Tiling = { 1, 1 } },
+		["Theatre_Marble"] = { Texture = "", Color = { 0.78, 0.74, 0.68 }, Tiling = { 1, 1 } },
+		["Theatre_Plaster"] = { Texture = "", Color = { 0.55, 0.46, 0.4 }, Tiling = { 1, 1 } },
+		["Theatre_Screen"] = { Texture = "", Color = { 0.92, 0.92, 0.88 }, Tiling = { 1, 1 } },
+		["Theatre_Seat"] = { Texture = "", Color = { 0.55, 0.05, 0.09 }, Tiling = { 1, 1 } },
+		["Theatre_Stage"] = { Texture = "", Color = { 0.28, 0.16, 0.08 }, Tiling = { 1, 1 } },
+		["Theatre_Trim"] = { Texture = "", Color = { 0.85, 0.65, 0.2 }, Tiling = { 1, 1 } },
+		["Theatre_Wall"] = { Texture = "", Color = { 0.2, 0.17, 0.18 }, Tiling = { 1, 1 } },
+		["Theatre_Wood"] = { Texture = "", Color = { 0.2, 0.11, 0.06 }, Tiling = { 1, 1 } },
 	},
 }

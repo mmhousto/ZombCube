@@ -96,7 +96,8 @@ return {
 		{ Name = "Reactor Base", Position = { 21.722, 0.756, 35.889 } },
 		{ Name = "Reactor Catwalk Rail Aft", Position = { 34, 10.779, 19.078 } },
 	},
-	-- Plain box meshes {centre, size, Unity material}: rebuilt as Parts when the level loads.
+	-- Plain box meshes {centre, size, Unity material, built-in cube (UVs 0-1 per face)}: rebuilt
+	-- as Parts when the level loads.
 	Boxes = {
 		{ { -37.778, 9.444, 5.667 }, { 0.944, 18.889, 147.333 }, "Ship_Wall" },
 		{ { -37.306, 9.444, -22.667 }, { 0.944, 18.889, 0.944 }, "Ship_Bulkhead" },
@@ -337,5 +338,27 @@ return {
 		{ { 37.022, 5.289, -1.889 }, { 0.756, 0.756, 41.556 }, "Ship_TrimOrange" },
 		{ { 37.306, 9.444, -22.667 }, { 0.944, 18.889, 0.944 }, "Ship_Bulkhead" },
 		{ { 37.778, 9.444, 5.667 }, { 0.944, 18.889, 147.333 }, "Ship_Wall" },
+	},
+	-- Other meshes {centre, size, Unity material}: the imported MeshPart there is coloured.
+	Meshes = {
+		{ { 0, 0.019, 15.111 }, { 3.778, 0.038, 75.556 }, "Ship_Grate" },
+		{ { 33.907, 13.233, -2.109 }, { 7.682, 13.222, 42.059 }, "Ship_Bulkhead 1" },
+	},
+	-- Unity materials {base texture, colour 0-1, tiling}.
+	Materials = {
+		["Ship_Bulkhead"] = { Texture = "Texture_4_Diffuse", Color = { 1, 1, 1 }, Tiling = { 0.15, 0.15 } },
+		["Ship_Bulkhead 1"] = { Texture = "Texture_4_Diffuse", Color = { 1, 1, 1 }, Tiling = { 0.15, 0.15 } },
+		["Ship_Console"] = { Texture = "Texture_4_Diffuse", Color = { 1, 1, 1 }, Tiling = { 0.5, 0.5 } },
+		["Ship_Core"] = { Texture = "", Color = { 1, 0.55, 0.1 }, Tiling = { 0.25, 0.25 } },
+		["Ship_Floor"] = { Texture = "Texture_1_Diffuse", Color = { 1, 1, 1 }, Tiling = { 0.13, 0.13 } },
+		["Ship_Grate"] = { Texture = "", Color = { 1, 1, 1 }, Tiling = { 0.25, 0.25 } },
+		["Ship_Light"] = { Texture = "Texture_5_Diffuse", Color = { 0.9, 0.97, 1 }, Tiling = { 0.5, 0.5 } },
+		["Ship_Panel"] = { Texture = "Texture_5_Diffuse", Color = { 1, 1, 1 }, Tiling = { 0.2, 0.2 } },
+		["Ship_TrimBlue"] = { Texture = "", Color = { 0, 0.427, 1 }, Tiling = { 0.25, 0.25 } },
+		["Ship_TrimOrange"] = { Texture = "", Color = { 1, 0.451, 0 }, Tiling = { 0.25, 0.25 } },
+		["Ship_TrimRed"] = { Texture = "", Color = { 1, 0, 0 }, Tiling = { 0.25, 0.25 } },
+		["Ship_TrimYellow"] = { Texture = "", Color = { 0.996, 0.996, 0.063 }, Tiling = { 0.25, 0.25 } },
+		["Ship_Wall"] = { Texture = "Texture_3_Diffuse", Color = { 1, 1, 1 }, Tiling = { 0.12, 0.17 } },
+		["Ship_Window"] = { Texture = "Texture_5_Diffuse", Color = { 0.02, 0.03, 0.08 }, Tiling = { 0.15, 0.15 } },
 	},
 }

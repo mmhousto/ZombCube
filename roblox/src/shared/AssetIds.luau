@@ -71,6 +71,15 @@ AssetIds.CosmeticTextures = {
 	camo_neon = id(120824208387175),
 }
 
+-- Sci-Fi Texture Pack 1 diffuse maps (Assets/Sci-Fi Texture Pack 1/Textures), by file name.
+AssetIds.SciFiTextures = {
+	Texture_1_Diffuse = id(96305351067332),
+	Texture_2_Diffuse = id(127466245774529),
+	Texture_3_Diffuse = id(138754615648567),
+	Texture_4_Diffuse = id(74641860483577),
+	Texture_5_Diffuse = id(93493323203544),
+}
+
 AssetIds.EnemyFace = id(70965311875531) -- ZombCube.png
 
 -- Particle textures. firesheet2.png (Assets/MATTS) is the projectile trail (Assets/Items/Trail.prefab);
