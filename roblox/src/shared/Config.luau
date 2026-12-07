@@ -136,12 +136,13 @@ export type EnemyDef = {
 -- The enemy face sprite, uploaded to Roblox (an Image asset ID). A type can override it with Face.
 Config.EnemyFace = require(script.Parent.AssetIds).EnemyFace
 
+-- Sizes are 80% of Unity's (3 and 1), so the cubes fit between objects and through doorways.
 Config.Enemies = {
-	ZombCube = { Id = "ZombCube", Size = 3, Speed = 10, ContactDamage = 20, Color = Color3.fromRGB(90, 200, 70) },
-	FastCube = { Id = "FastCube", Size = 3, Speed = 16, ContactDamage = 20, Color = Color3.fromRGB(230, 60, 50) },
-	DupeCube = { Id = "DupeCube", Size = 3, Speed = 10, ContactDamage = 20, Color = Color3.fromRGB(150, 70, 220) },
-	DupedCube = { Id = "DupedCube", Size = 1, Speed = 14, ContactDamage = 5, Color = Color3.fromRGB(190, 120, 255) },
-	ShieldedCube = { Id = "ShieldedCube", Size = 3, Speed = 10, ContactDamage = 25, Color = Color3.fromRGB(60, 120, 230) },
+	ZombCube = { Id = "ZombCube", Size = 2.4, Speed = 10, ContactDamage = 20, Color = Color3.fromRGB(230, 60, 50) },
+	FastCube = { Id = "FastCube", Size = 2.4, Speed = 16, ContactDamage = 20, Color = Color3.fromRGB(90, 200, 70) },
+	DupeCube = { Id = "DupeCube", Size = 2.4, Speed = 10, ContactDamage = 20, Color = Color3.fromRGB(150, 70, 220) },
+	DupedCube = { Id = "DupedCube", Size = 0.8, Speed = 14, ContactDamage = 5, Color = Color3.fromRGB(190, 120, 255) },
+	ShieldedCube = { Id = "ShieldedCube", Size = 2.4, Speed = 10, ContactDamage = 25, Color = Color3.fromRGB(60, 120, 230) },
 	BossCube = { Id = "BossCube", Size = 13 * (3.4 / 1.8), Speed = 5, ContactDamage = 0, Color = Color3.fromRGB(40, 40, 40) },
 } :: { [string]: EnemyDef }
 

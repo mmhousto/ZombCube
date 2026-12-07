@@ -383,6 +383,24 @@ function Imported.MarkOuterWalls(map: Instance, layout: Layout): number
 	return marked
 end
 
+-- Gives the imported parts named `partName` (under `root`) a surface of their own, replacing what
+-- their material gave them. Returns how many it changed.
+function Imported.Restyle(root: Instance, partName: string, surface: LevelGeometry.Surface): number
+	local changed = 0
+	for _, d in root:GetDescendants() do
+		if d:IsA("BasePart") and d.Name == partName then
+			for _, child in d:GetChildren() do
+				if child:IsA("Texture") then
+					child:Destroy()
+				end
+			end
+			LevelGeometry.ApplySurface(d, surface)
+			changed += 1
+		end
+	end
+	return changed
+end
+
 -- Copies the level's model into the map root, anchored and aligned, with the scene's lights.
 function Imported.Place(source: Instance, root: Instance, layout: Layout, surfaceFor: SurfaceFor?)
 	local map = source:Clone()

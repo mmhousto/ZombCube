@@ -54,6 +54,7 @@ local climbWalls = false
 local computingPaths = 0
 local MAX_PATH_JOBS = 6
 local THINK_INTERVAL = 0.25
+local FACE_SCALE = 0.7 -- the face sprite's share of the cube's front
 local MAX_CLIMB_TIME = 8 -- seconds up one wall before letting go (and trying again)
 
 local bossDied = Instance.new("BindableEvent")
@@ -88,12 +89,23 @@ local function weld(a: BasePart, b: BasePart)
 end
 
 local function addFace(root: BasePart, def: any)
-	-- The Unity cubes have the face sprite on the front, which is the way the cube walks.
-	local decal = Instance.new("Decal")
-	decal.Name = "Face"
-	decal.Face = Enum.NormalId.Front
-	decal.Texture = def.Face or Config.EnemyFace
-	decal.Parent = root
+	-- The Unity cubes have the face sprite on the front, which is the way the cube walks. It covers
+	-- the middle of the face, with a border of the cube's colour around it.
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Face"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 50
+	gui.LightInfluence = 1
+	gui.Parent = root
+	local image = Instance.new("ImageLabel")
+	image.Name = "Image"
+	image.BackgroundTransparency = 1
+	image.AnchorPoint = Vector2.new(0.5, 0.5)
+	image.Position = UDim2.fromScale(0.5, 0.5)
+	image.Size = UDim2.fromScale(FACE_SCALE, FACE_SCALE)
+	image.Image = def.Face or Config.EnemyFace
+	image.Parent = gui
 end
 
 function EnemyService.Spawn(kind: string, position: Vector3, armored: boolean?): Enemy?

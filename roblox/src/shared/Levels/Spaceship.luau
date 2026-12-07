@@ -259,6 +259,8 @@ function Spaceship.Build(root: Instance)
 		Imported.Place(imported, root, Layout, function(material: string)
 			return Surfaces[(string.gsub(material, " %d+$", ""))] -- "Ship_Bulkhead 1" is Ship_Bulkhead
 		end)
+		-- The middle hallway's runner (a grate in Unity) uses the floors' texture.
+		Imported.Restyle(root, "Corridor Runner", Surfaces.Ship_Floor)
 		return
 	end
 	-- Otherwise the builder-script version (older: a few pickups may not sit on its floors).
