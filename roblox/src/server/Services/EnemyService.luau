@@ -2,6 +2,10 @@
 -- The cubes (EnemyAI.cs and its subclasses, BossCube.cs). Each chases the closest player like a
 -- NavMeshAgent: straight at them when nothing is in the way, otherwise along a computed path.
 -- Touching a player destroys the cube and deals its contact damage.
+--
+-- Getting over things (a Roblox addition: a single-part Humanoid can't take steps): a cube steps
+-- up low ledges such as stairs, hops onto anything up to about its height, and climbs anything
+-- taller, so no ledge or roof is a safe spot from it.
 
 local PathfindingService = game:GetService("PathfindingService")
 local PhysicsService = game:GetService("PhysicsService")
@@ -30,6 +34,9 @@ export type Enemy = {
 	PathTime: number,
 	Computing: boolean,
 	NextAttack: number,
+	Climbing: boolean,
+	ClimbStart: number,
+	StuckSince: number?,
 }
 
 local EnemyService = {}
@@ -41,6 +48,7 @@ local frozen = false
 local computingPaths = 0
 local MAX_PATH_JOBS = 6
 local THINK_INTERVAL = 0.25
+local MAX_CLIMB_TIME = 8 -- seconds up one wall before letting go (and trying again)
 
 local bossDied = Instance.new("BindableEvent")
 EnemyService.BossDied = bossDied.Event -- (killer: Player?)
@@ -130,6 +138,9 @@ function EnemyService.Spawn(kind: string, position: Vector3, armored: boolean?):
 		PathTime = 0,
 		Computing = false,
 		NextAttack = 0,
+		Climbing = false,
+		ClimbStart = 0,
+		StuckSince = nil,
 	}
 
 	if armored then
@@ -325,7 +336,8 @@ local function requestPath(enemy: Enemy, target: Vector3)
 		local path = PathfindingService:CreatePath({
 			AgentRadius = size / 2,
 			AgentHeight = size,
-			AgentCanJump = false,
+			AgentCanJump = true,
+			AgentCanClimb = true,
 			WaypointSpacing = 6,
 		})
 		local ok = pcall(function()
@@ -412,6 +424,72 @@ local function think(enemy: Enemy, players: { Player }, now: number)
 	end
 end
 
+-- How far up the top of whatever is just ahead (at `ahead`) is, from `bottom`; nil if there's
+-- nothing to stand on within `reach`.
+local function ledgeHeight(ahead: Vector3, bottom: number, reach: number): number?
+	local top = Vector3.new(ahead.X, bottom + reach, ahead.Z)
+	local down = workspace:Raycast(top, Vector3.new(0, -reach, 0), losParams)
+	return if down then down.Position.Y - bottom else nil
+end
+
+-- Steps up, hops or climbs over whatever blocks a moving cube. Runs every frame for each cube.
+local function negotiate(enemy: Enemy, now: number)
+	local hum, root = enemy.Humanoid, enemy.Root
+	local size = root.Size.Y
+	local dir = Vector3.new(hum.MoveDirection.X, 0, hum.MoveDirection.Z)
+	if dir.Magnitude < 0.1 then -- not trying to go anywhere
+		enemy.Climbing = false
+		enemy.StuckSince = nil
+		return
+	end
+	dir = dir.Unit
+	local half = size / 2
+	local bottom = root.Position.Y - half - hum.HipHeight
+	local look = half + U(0.6)
+	-- Something in the way at foot height?
+	local foot = Vector3.new(root.Position.X, bottom + 0.3, root.Position.Z)
+	local blocked = workspace:Raycast(foot, dir * look, losParams)
+	local speed = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude
+	if speed < hum.WalkSpeed * 0.2 then
+		enemy.StuckSince = enemy.StuckSince or now
+	else
+		enemy.StuckSince = nil
+	end
+	local stuck = enemy.StuckSince ~= nil and now - enemy.StuckSince > 0.5
+
+	if enemy.Climbing then
+		-- Keep climbing while the wall is still there, then step forward onto the top.
+		local chest = Vector3.new(root.Position.X, bottom + size * 0.5, root.Position.Z)
+		local wall = workspace:Raycast(chest, dir * look, losParams) or workspace:Raycast(foot, dir * look, losParams)
+		if wall and now - enemy.ClimbStart < MAX_CLIMB_TIME then
+			root.AssemblyLinearVelocity = dir * U(2) + Vector3.new(0, math.max(hum.WalkSpeed, U(8)), 0)
+		else
+			enemy.Climbing = false
+			root.AssemblyLinearVelocity = dir * hum.WalkSpeed + Vector3.new(0, U(2), 0)
+		end
+		return
+	end
+	if not blocked and not stuck then
+		return
+	end
+	local grounded = hum.FloorMaterial ~= Enum.Material.Air
+	local ahead = (if blocked then blocked.Position else root.Position + dir * look) + dir * 0.2
+	local rise = ledgeHeight(ahead, bottom, size * 1.6)
+	if rise and rise > 0.05 and rise <= size * 0.45 and grounded then
+		-- A step (stairs, kerbs): lift onto it.
+		root.CFrame += Vector3.new(0, rise + 0.05, 0) + dir * 0.2
+	elseif rise and rise > 0.05 and grounded then
+		-- Up to about its own height: hop.
+		hum.JumpPower = math.sqrt(2 * workspace.Gravity * (rise + 0.5))
+		hum.Jump = true
+	elseif blocked or stuck then
+		-- A wall or anything taller: climb it.
+		enemy.Climbing = true
+		enemy.ClimbStart = now
+		enemy.StuckSince = nil
+	end
+end
+
 -- Contact: OnTriggerEnter with a player destroys the cube and damages the player.
 local function checkContact(enemy: Enemy, players: { Player }): boolean
 	if enemy.Def.ContactDamage <= 0 then
@@ -475,9 +553,12 @@ function EnemyService.Start()
 			table.insert(list, enemy)
 		end
 		for _, enemy in list do
-			if enemies[enemy.Model] and not checkContact(enemy, players) and now >= enemy.NextThink then
-				enemy.NextThink = now + THINK_INTERVAL
-				think(enemy, players, now)
+			if enemies[enemy.Model] and not checkContact(enemy, players) then
+				if now >= enemy.NextThink then
+					enemy.NextThink = now + THINK_INTERVAL
+					think(enemy, players, now)
+				end
+				negotiate(enemy, now)
 			end
 		end
 	end)

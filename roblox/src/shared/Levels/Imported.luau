@@ -38,9 +38,11 @@ export type Layout = {
 }
 
 -- Maps a Unity material name to the level's surface (colour, material, texture), or nil to keep
--- the imported part's colour. `builtin` is true for Unity's built-in cube (its UVs run 0-1 on
--- every face, so its texture repeats per face rather than per unit).
-export type SurfaceFor = (material: string, builtin: boolean) -> LevelGeometry.Surface?
+-- the imported part's colour. `kind` is what it's for: a rebuilt "Box", Unity's built-in "Cube" (its
+-- UVs run 0-1 on every face, so its texture repeats per face rather than per unit), or an imported
+-- "Mesh".
+export type SurfaceKind = "Box" | "Cube" | "Mesh"
+export type SurfaceFor = (material: string, kind: SurfaceKind) -> LevelGeometry.Surface?
 
 -- The level's model in ServerStorage: the exact name first, then any Model or Folder whose name
 -- contains the keyword (case ignored).
@@ -246,7 +248,7 @@ local function rebuildBoxes(map: Instance, layout: Layout, surfaceFor: SurfaceFo
 					for name, value in d:GetAttributes() do
 						part:SetAttribute(name, value)
 					end
-					local surface = surfaceFor and surfaceFor(t.material, t.builtin)
+					local surface = surfaceFor and surfaceFor(t.material, if t.builtin then "Cube" else "Box")
 					if surface then
 						LevelGeometry.ApplySurface(part, surface)
 					end
@@ -265,9 +267,9 @@ local function rebuildBoxes(map: Instance, layout: Layout, surfaceFor: SurfaceFo
 	return rebuilt
 end
 
--- Colours the imported MeshParts that aren't boxes (the layout's Meshes) with their Unity material:
--- the part at each mesh's centre. A MeshPart can't tint a texture, so a tinted material gives its
--- colour alone; an untinted one also gets its texture (laid out by the mesh's own UVs).
+-- Gives the imported MeshParts that aren't boxes (the layout's Meshes) their Unity material: the
+-- part at each mesh's centre. Its texture goes on as Textures, which Roblox projects onto the mesh
+-- from each side, so they can be tinted like the boxes' (a MeshPart's own TextureID can't be).
 local function paintMeshes(map: Instance, layout: Layout, surfaceFor: SurfaceFor?): number
 	local meshes = layout.Meshes
 	if not surfaceFor or not meshes or #meshes == 0 then
@@ -291,18 +293,9 @@ local function paintMeshes(map: Instance, layout: Layout, surfaceFor: SurfaceFor
 				best, bestDistance = i, distance
 			end
 		end
-		local surface = best and surfaceFor(m[3] or "", false)
+		local surface = best and surfaceFor(m[3] or "", "Mesh")
 		if best and surface then
-			local part = table.remove(parts, best) :: MeshPart
-			part.Color = if surface.TextureColor then surface.TextureColor else surface.Color
-			part.Material = if surface.Glow then Enum.Material.Neon else surface.Material
-			part.Transparency = surface.Transparency or 0
-			if surface.Texture and not surface.TextureColor and not surface.Glow then
-				local texture = surface.Texture
-				pcall(function()
-					part.TextureID = texture
-				end)
-			end
+			LevelGeometry.ApplySurface(table.remove(parts, best) :: MeshPart, surface)
 			painted += 1
 		end
 	end

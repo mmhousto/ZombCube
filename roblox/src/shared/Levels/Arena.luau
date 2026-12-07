@@ -8,7 +8,8 @@
 --
 -- Surfaces: each Unity object had a MaterialForLevel component that picked its material by texture
 -- pack. The Roblox port always uses the Sci-Fi pack (the second material in its list); the layout
--- holds those materials. A coloured material (Texture_2_Blue, ...) tints its base map.
+-- holds those materials. A coloured material (Texture_2_Blue, ...) tints its base map. The meshes
+-- that aren't boxes (stairs, arches, pipes, doors, ...) all use Texture_2 in their material's colour.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local AssetIds = require(ReplicatedStorage.Shared.AssetIds)
@@ -32,12 +33,12 @@ local Arena = {
 local MIN_X, MAX_X, MIN_Z, MAX_Z = -230, 230, -235, 238
 
 -- The Sci-Fi surface of a Unity material, from the layout's Materials.
-local function surfaceFor(material: string, builtin: boolean): LevelGeometry.Surface?
+local function surfaceFor(material: string, kind: Imported.SurfaceKind): LevelGeometry.Surface?
 	local info = Layout.Materials and Layout.Materials[material]
 	if not info then
 		return nil
 	end
-	local texture = info.Texture
+	local texture = if kind == "Mesh" then "Texture_2_Diffuse" else info.Texture
 	if texture == "" then
 		-- Texture_2's base map isn't in the Unity project, but its upload is: Texture_N_Diffuse.
 		local n = string.match(material, "^Texture_(%d)")
@@ -52,8 +53,8 @@ local function surfaceFor(material: string, builtin: boolean): LevelGeometry.Sur
 		Texture = AssetIds.SciFiTextures[texture],
 		TextureColor = if white then nil else color,
 		-- ProBuilder lays textures out at one repeat per unit; the built-in cube once per face.
-		TileUnits = if builtin then nil else { 1 / tu, 1 / tv },
-		Repeats = if builtin then { tu, tv } else nil,
+		TileUnits = if kind == "Cube" then nil elseif kind == "Mesh" then { 1, 1 } else { 1 / tu, 1 / tv },
+		Repeats = if kind == "Cube" then { tu, tv } else nil,
 	}
 end
 

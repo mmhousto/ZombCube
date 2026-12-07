@@ -95,8 +95,8 @@ These need the Unity Editor or your Roblox account, so they couldn't be done fro
      and Theatre boxes get their Unity material's colour, Roblox material and texture. `KeepMeshes = true` skips it.
    - The Arena always uses the Sci-Fi texture pack: in Unity each object's `MaterialForLevel` picked its material by
      pack, and the extractor takes the second (Sci-Fi) one. Coloured materials (`Texture_2_Blue`, ...) tint the
-     texture on the rebuilt Parts. The other meshes (stairs, arches, pipes, ...) are coloured where the import put them;
-     a MeshPart can't tint a texture, so the coloured ones show their colour without the texture.
+     texture on the rebuilt Parts. The other meshes (stairs, arches, pipes, doors, ...) get Texture_2 in their material's
+     colour, as Textures that Roblox projects onto each mesh from its six sides.
    - After re-importing a map: anchor all its parts, move it to ServerStorage, *Save to File* over its `.rbxm` in
      `assets/`, and delete any copy left in Workspace. The game removes level models left in Workspace and anchors loose parts
      there, printing what it did in Output.
