@@ -73,4 +73,10 @@ AssetIds.CosmeticTextures = {
 
 AssetIds.EnemyFace = id(70965311875531) -- ZombCube.png
 
+-- Particle textures. firesheet2.png (Assets/MATTS) is the projectile trail (Assets/Items/Trail.prefab);
+-- its first four flames sit roughly in the sheet's quarters, so it plays as a 2x2 flipbook.
+AssetIds.Particles = {
+	Fire = id(135641182525345),
+}
+
 return AssetIds

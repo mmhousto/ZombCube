@@ -82,10 +82,58 @@ end
 
 -- Characters ---------------------------------------------------------------------------
 
+-- The current weapon's blaster in the right hand, so other players see it (the first-person one
+-- is client-side). The imported model if there is one (Shared/Assets), else a block.
+local function holdBlaster(player: Player, char: Model)
+	local profile = DataService.Get(player)
+	local blaster = Cosmetics.Get(profile and profile.Blaster or Cosmetics.Default)
+	local tint = if blaster then blaster.Color else Color3.new(1, 1, 1)
+	local pattern = blaster and blaster.Texture
+	local hand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
+	local old = char:FindFirstChild("Blaster")
+	if old then
+		old:Destroy()
+	end
+	if not hand or not hand:IsA("BasePart") then
+		return
+	end
+	local grip = hand.CFrame * CFrame.new(0, -hand.Size.Y / 2, 0)
+	local model = Assets.Blaster(player:GetAttribute("Weapon") or "Pistol", tint, pattern)
+	if model then
+		model.Name = "Blaster"
+		model:PivotTo(grip)
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Anchored = false
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = hand
+				weld.Part1 = d
+				weld.Parent = d
+			end
+		end
+		model.Parent = char
+		return
+	end
+	local gun = Instance.new("Part")
+	gun.Name = "Blaster"
+	gun.Size = Vector3.new(0.4, 0.6, 1.6)
+	gun.Color = tint
+	gun.Material = Enum.Material.SmoothPlastic
+	gun.CanCollide = false
+	gun.CanQuery = false
+	gun.Massless = true
+	gun.CFrame = grip * CFrame.new(0, 0, -0.6)
+	Assets.Pattern(gun, pattern, 0.8)
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = hand
+	weld.Part1 = gun
+	weld.Parent = gun
+	gun.Parent = char
+end
+
 local function dressCharacter(player: Player, char: Model)
 	local profile = DataService.Get(player)
 	local skin = Cosmetics.Get(profile and profile.Skin or Cosmetics.Default)
-	local blaster = Cosmetics.Get(profile and profile.Blaster or Cosmetics.Default)
 
 	-- The Unity player is a cube-headed capsule in the skin material; here the skin colours the body.
 	if skin and skin.Id ~= Cosmetics.Default then
@@ -103,29 +151,7 @@ local function dressCharacter(player: Player, char: Model)
 		end
 	end
 
-	-- A simple blaster in the right hand so other players see it (the first-person one is client-side).
-	local hand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
-	local old = char:FindFirstChild("Blaster")
-	if old then
-		old:Destroy()
-	end
-	if hand and hand:IsA("BasePart") then
-		local gun = Instance.new("Part")
-		gun.Name = "Blaster"
-		gun.Size = Vector3.new(0.4, 0.6, 1.6)
-		gun.Color = if blaster then blaster.Color else Color3.new(1, 1, 1)
-		gun.Material = Enum.Material.SmoothPlastic
-		gun.CanCollide = false
-		gun.CanQuery = false
-		gun.Massless = true
-		gun.CFrame = hand.CFrame * CFrame.new(0, -hand.Size.Y / 2, -0.6)
-		Assets.Pattern(gun, blaster and blaster.Texture, 0.8)
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0 = hand
-		weld.Part1 = gun
-		weld.Parent = gun
-		gun.Parent = char
-	end
+	holdBlaster(player, char)
 end
 
 local function onDown(player: Player)
@@ -456,6 +482,19 @@ function GameService.Start()
 	EnemyService.BossGone:Connect(function()
 		MapService.LiftRoof(false)
 	end)
+
+	-- Swapping weapons swaps the blaster in the hand.
+	local function watchWeapon(player: Player)
+		player:GetAttributeChangedSignal("Weapon"):Connect(function()
+			if player.Character then
+				holdBlaster(player, player.Character)
+			end
+		end)
+	end
+	Players.PlayerAdded:Connect(watchWeapon)
+	for _, player in Players:GetPlayers() do
+		watchWeapon(player)
+	end
 
 	StoreService.EquippedChanged:Connect(function(player)
 		if player.Character then

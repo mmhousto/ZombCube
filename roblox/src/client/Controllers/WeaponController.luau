@@ -139,9 +139,11 @@ local function buildViewmodel()
 	muzzleLight = light
 
 	-- The imported model for the current weapon if there is one (see Shared/Assets), else a block.
-	local model = Assets.Blaster(player:GetAttribute("Weapon") or "Pistol", tint)
+	local model = Assets.Blaster(player:GetAttribute("Weapon") or "Pistol", tint, blaster and blaster.Texture)
 	if model then
-		light.Parent = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+		light.Parent = model:FindFirstChild("Inner Muzzle", true)
+			or model:FindFirstChild("Muzzle", true)
+			or model:FindFirstChildWhichIsA("BasePart", true)
 		model.Name = "Viewmodel"
 		model.Parent = workspace.CurrentCamera
 		viewmodel = model

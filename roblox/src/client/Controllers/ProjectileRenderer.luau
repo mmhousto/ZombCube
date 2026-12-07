@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Debris = game:GetService("Debris")
 
+local AssetIds = require(ReplicatedStorage.Shared.AssetIds)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
@@ -21,7 +22,43 @@ local STYLE: { [string]: { Size: number, Color: Color3 } } = {
 	Boss = { Size = U(3), Color = Color3.fromRGB(200, 40, 40) },
 }
 
-type Shown = { part: BasePart, pos: Vector3, vel: Vector3, gravity: number, bounciness: number, params: RaycastParams, born: number }
+-- The fire trail every projectile but the grenade has in Unity (Trail.prefab): 15 particles per
+-- unit travelled, living 1.5 s, 0.3 units across, one pass through the flipbook. Capped per frame
+-- so fast shots don't flood the screen.
+local TRAIL_PER_STUD = 15 / U(1)
+local TRAIL_MAX_PER_FRAME = 3
+local TRAIL_LIFETIME = 1.5
+
+local function addTrail(part: BasePart, kind: string, size: number): ParticleEmitter
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Trail"
+	e.Texture = AssetIds.Particles.Fire
+	e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid2x2
+	e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+	e.Rate = 0 -- emitted by distance in the render loop
+	e.Lifetime = NumberRange.new(TRAIL_LIFETIME)
+	e.Speed = NumberRange.new(U(1.1))
+	e.SpreadAngle = Vector2.new(45, 45)
+	e.Size = NumberSequence.new(if kind == "Boss" then size else U(0.3))
+	e.Transparency = NumberSequence.new(0, 1)
+	e.LightEmission = 1
+	e.Rotation = NumberRange.new(0, 360)
+	e.EmissionDirection = Enum.NormalId.Back
+	e.Parent = part
+	return e
+end
+
+type Shown = {
+	part: BasePart,
+	pos: Vector3,
+	vel: Vector3,
+	gravity: number,
+	bounciness: number,
+	params: RaycastParams,
+	born: number,
+	trail: ParticleEmitter?,
+	owed: number,
+}
 local shown: { [number]: Shown } = {}
 
 local function onSpawned(id: number, origin: Vector3, velocity: Vector3, kind: string, gravity: number, bounciness: number)
@@ -62,14 +99,30 @@ local function onSpawned(id: number, origin: Vector3, velocity: Vector3, kind: s
 		end
 	end
 	params.FilterDescendantsInstances = ignore
-	shown[id] = { part = p, pos = origin, vel = velocity, gravity = gravity, bounciness = bounciness or 1, params = params, born = os.clock() }
+	shown[id] = {
+		part = p,
+		pos = origin,
+		vel = velocity,
+		gravity = gravity,
+		bounciness = bounciness or 1,
+		params = params,
+		born = os.clock(),
+		trail = if kind == "Grenade" then nil else addTrail(p, kind, style.Size),
+		owed = 0,
+	}
 end
 
 local function onEnded(id: number, _position: Vector3?)
 	local s = shown[id]
 	if s then
-		s.part:Destroy()
 		shown[id] = nil
+		if s.trail then
+			-- Let the trail's particles finish fading.
+			s.part.Transparency = 1
+			Debris:AddItem(s.part, TRAIL_LIFETIME)
+		else
+			s.part:Destroy()
+		end
 	end
 end
 
@@ -111,7 +164,15 @@ function ProjectileRenderer.Start()
 				s.pos += move
 				s.vel = vel
 			end
-			s.part.Position = s.pos
+			s.part.CFrame = CFrame.lookAt(s.pos, s.pos + (if s.vel.Magnitude > 1e-3 then s.vel else Vector3.zAxis))
+			if s.trail then
+				s.owed += move.Magnitude * TRAIL_PER_STUD
+				local n = math.min(math.floor(s.owed), TRAIL_MAX_PER_FRAME)
+				if n > 0 then
+					s.trail:Emit(n)
+				end
+				s.owed -= math.floor(s.owed)
+			end
 		end
 	end)
 end

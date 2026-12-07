@@ -1,33 +1,48 @@
 --!strict
--- Optional imported models. The game works without them (it falls back to coloured parts), and
--- uses them once they're in the place:
+-- Imported models in ReplicatedStorage.Assets (a copy is roblox/assets/Assets.rbxm). The game
+-- works without them (it falls back to coloured parts):
 --
 --   ReplicatedStorage
---     Assets               (Folder)
---       Blasters           (Folder)
---         Pistol, SMB, AB, Shotblaster, Sniper   (Models, named by Config.WeaponOrder)
+--     Assets                 (Folder)
+--       Blasters             (Folder)
+--         Pistol, SMB, AB, Shotblaster, Sniper   (Folders or Models of the imported parts)
+--       TripleShotPowerup, FullyAutoPowerup, GrenadePowerUp   (power-up models)
 --
--- Set each blaster model's pivot (Model → Edit Pivot in Studio) at the grip, with the barrel
--- pointing along the pivot's front (-Z, the blue arrow's opposite). Parts with a Tint attribute
--- set to true take the colour of the player's equipped blaster cosmetic.
+-- Imports lose their colours, so each part gets its Unity material (BlasterLook, generated from
+-- the prefabs); DefaultBlaster parts take the player's blaster cosmetic. A blaster is built with
+-- its pivot at the grip and its barrel facing the pivot's front (-Z), at Unity size. Set the
+-- attribute KeepPivot = true on a blaster Model to keep a pivot and size you set in Studio.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BlasterLook = require(script.Parent.BlasterLook)
+local Config = require(script.Parent.Config)
+
 local Assets = {}
+
+-- The 3D Importer brought the blasters in at 100 studs per Unity unit (the pistol is 60 studs).
+local IMPORT_STUDS_PER_UNIT = 100
 
 local function folder(name: string): Instance?
 	local root = ReplicatedStorage:FindFirstChild("Assets")
 	return root and root:FindFirstChild(name)
 end
 
--- Returns a fresh copy of the blaster model for a weapon, set up as a non-colliding visual, or nil.
-function Assets.Blaster(weaponId: string, tint: Color3?): Model?
-	local blasters = folder("Blasters")
-	local source = blasters and blasters:FindFirstChild(weaponId)
-	if not source or not source:IsA("Model") then
+-- Copies a Model, or the parts in a Folder, into a new Model of plain, non-colliding visuals.
+local function copyAsModel(source: Instance): Model?
+	if not source:FindFirstChildWhichIsA("BasePart", true) then
 		return nil
 	end
-	local model = source:Clone()
+	local model: Model
+	if source:IsA("Model") then
+		model = source:Clone()
+	else
+		model = Instance.new("Model")
+		model.Name = source.Name
+		for _, child in source:GetChildren() do
+			child:Clone().Parent = model
+		end
+	end
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = true
@@ -36,51 +51,90 @@ function Assets.Blaster(weaponId: string, tint: Color3?): Model?
 			d.CanTouch = false
 			d.CastShadow = false
 			d.Massless = true
-			if tint and d:GetAttribute("Tint") == true then
-				d.Color = tint
-			end
-		elseif d:IsA("Script") or d:IsA("LocalScript") then
+		elseif d:IsA("BaseScript") or d:IsA("ModuleScript") then
 			d:Destroy() -- imported models carry no behaviour; never run scripts that came with one
 		end
 	end
 	return model
 end
 
--- Power-up models in ReplicatedStorage.Assets (the Unity prefab names), by power-up kind.
-local POWERUP_MODELS = {
-	TripleShot = "TripleShotPowerup",
-	FullyAuto = "FullyAutoPowerup",
-	MaxNades = "GrenadePowerUp",
-	SpeedBoost = "SpeedBoostPowerup",
-	x2 = "x2Powerup",
-	x3 = "x3Powerup",
-}
-
--- A copy of a power-up's model, scaled so its longest side is `size` studs, or nil if there's no
--- model with parts in it (SpeedBoost is a sprite in Unity; x2 and x3 aren't uploaded).
-function Assets.Powerup(kind: string, size: number): Model?
-	local root = ReplicatedStorage:FindFirstChild("Assets")
-	local name = POWERUP_MODELS[kind]
-	local source = root and name and root:FindFirstChild(name)
-	if not source or not source:IsA("Model") or not source:FindFirstChildWhichIsA("BasePart", true) then
-		return nil
-	end
-	local model = source:Clone()
+-- Colours each part with its Unity material. DefaultBlaster parts take `tint` and `pattern`.
+local function applyLook(model: Model, look: string, tint: Color3?, pattern: string?)
+	local parts = BlasterLook.Parts[look] or {}
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
-			d.Anchored = true
-			d.CanCollide = false
-			d.CanQuery = false
-			d.CanTouch = false
-		elseif d:IsA("BaseScript") or d:IsA("ModuleScript") then
-			d:Destroy()
+			local name = string.gsub(d.Name, "_%d+$", "") -- the importer's "Trigger_1" is "Trigger"
+			local material = parts[name]
+				or (if string.match(name, "^Projectile") then "ProjectilePowerup" else "DefaultBlaster")
+			local m = BlasterLook.Materials[material] or BlasterLook.Materials.DefaultBlaster
+			d.Color = if material == "DefaultBlaster" and tint then tint else Color3.new(m[1], m[2], m[3])
+			d.Transparency = 1 - m[4]
+			d.Material = if m[5] then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			if material == "DefaultBlaster" then
+				Assets.Pattern(d, pattern, 0.4)
+			end
 		end
+	end
+end
+
+local function centreOf(model: Model, prefix: string): Vector3?
+	local sum, n = Vector3.zero, 0
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and string.sub(d.Name, 1, #prefix) == prefix then
+			sum += d.Position
+			n += 1
+		end
+	end
+	return if n > 0 then sum / n else nil
+end
+
+-- A fresh copy of a weapon's blaster model, coloured, with its pivot at the grip, or nil.
+function Assets.Blaster(weaponId: string, tint: Color3?, pattern: string?): Model?
+	local blasters = folder("Blasters")
+	local source = blasters and blasters:FindFirstChild(weaponId)
+	local model = source and copyAsModel(source)
+	if not model or not source then
+		return nil
+	end
+	if source:GetAttribute("KeepPivot") ~= true then
+		local box, size = model:GetBoundingBox()
+		local centre = box.Position
+		local grip = centreOf(model, "Grip") or centreOf(model, "Trigger") or centre
+		local muzzle = centreOf(model, "Inner Muzzle") or centreOf(model, "Muzzle")
+		-- The barrel runs along Z; face it toward -Z (the pivot's front).
+		local turn = if muzzle and muzzle.Z > grip.Z then CFrame.Angles(0, math.pi, 0) else CFrame.identity
+		model.WorldPivot = CFrame.new(grip) * turn
+		if size.Magnitude > 0 then
+			model:ScaleTo(model:GetScale() * Config.U(1) / IMPORT_STUDS_PER_UNIT)
+		end
+	end
+	applyLook(model, weaponId, tint, pattern) -- after scaling, so the pattern's tile size holds
+	return model
+end
+
+-- Power-up models in ReplicatedStorage.Assets (the Unity prefab names), by power-up kind, and the
+-- part materials they use.
+local POWERUP_MODELS = {
+	TripleShot = { Model = "TripleShotPowerup", Look = "Pistol" },
+	FullyAuto = { Model = "FullyAutoPowerup", Look = "Pistol" },
+	MaxNades = { Model = "GrenadePowerUp", Look = "GrenadePowerUp" },
+}
+
+-- A copy of a power-up's model, scaled so its longest side is `size` studs, or nil. SpeedBoost
+-- (a sprite in Unity), x2 and x3 have no model: the pickup shows their icon or text instead.
+function Assets.Powerup(kind: string, size: number): Model?
+	local info = POWERUP_MODELS[kind]
+	local source = info and folder(info.Model)
+	local model = source and copyAsModel(source)
+	if not model or not info then
+		return nil
 	end
 	local extents = model:GetExtentsSize()
 	local longest = math.max(extents.X, extents.Y, extents.Z)
 	if longest > 0 then
 		model:ScaleTo(model:GetScale() * size / longest)
 	end
+	applyLook(model, info.Look, Color3.new(1, 1, 1), nil)
 	return model
 end
 

@@ -213,6 +213,12 @@ local function setDropAlpha(d: Drop, alpha: number)
 	if icon and icon:IsA("BillboardGui") then
 		(icon:FindFirstChildOfClass("ImageLabel") :: ImageLabel).ImageTransparency = alpha
 	end
+	local text = d.Part:FindFirstChild("Label")
+	if text and text:IsA("BillboardGui") then
+		local t = text:FindFirstChildOfClass("TextLabel") :: TextLabel
+		t.TextTransparency = alpha
+		t.TextStrokeTransparency = math.max(alpha, 0.3)
+	end
 end
 local drops: { Drop } = {}
 
@@ -327,7 +333,10 @@ function PickupService.MaybeDrop(position: Vector3)
 		image.Parent = gui
 		gui.Parent = p
 	else
-		label(p, style.Label, style.Color)
+		-- x2 / x3: just the text, as in Unity.
+		p.Transparency = 1
+		p:SetAttribute("Icon", true)
+		label(p, style.Label, style.Color).Name = "Label"
 	end
 	local light = Instance.new("PointLight")
 	light.Color = style.Color
