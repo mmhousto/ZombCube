@@ -97,6 +97,9 @@ These need the Unity Editor or your Roblox account, so they couldn't be done fro
      pack, and the extractor takes the second (Sci-Fi) one. Coloured materials (`Texture_2_Blue`, ...) tint the
      texture on the rebuilt Parts. The other meshes (stairs, arches, pipes, doors, ...) get Texture_2 in their material's
      colour, as Textures that Roblox projects onto each mesh from its six sides.
+   - Stairs: the importer gives each staircase mesh a simplified collision shape (a solid block), and a script
+     can't change it. The game turns the stairs mesh's collision off and covers it with an invisible ramp
+     (`StairRamps`), which players and cubes walk up. The ramps come from the Unity "Stairs" meshes (the layout's `Stairs`).
    - After re-importing a map: anchor all its parts, move it to ServerStorage, *Save to File* over its `.rbxm` in
      `assets/`, and delete any copy left in Workspace. The game removes level models left in Workspace and anchors loose parts
      there, printing what it did in Output.

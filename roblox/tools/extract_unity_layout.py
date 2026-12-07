@@ -144,6 +144,30 @@ class Hierarchy:
         colours the imported MeshPart at that centre (imports lose their colours)."""
         return [(c, z, m) for c, z, m, _, box in self.mesh_bounds() if not box and m]
 
+    def stairs(self):
+        """ProBuilder stairs (meshes named "Stairs...") as (centre, size, down): `down` is the
+        horizontal unit direction toward the bottom step. The game covers each with an invisible
+        ramp, as the imported mesh's collision isn't stepped."""
+        out = []
+        for name, verts, tid, _ in self.meshes():
+            if not name.startswith("Stairs"):
+                continue
+            pts = [self.world_point(tid, v) for v in verts]
+            lo = [min(q[i] for q in pts) for i in range(3)]
+            hi = [max(q[i] for q in pts) for i in range(3)]
+            levels = sorted({round(q[1], 3) for q in pts})
+            if len(levels) < 3:
+                continue
+
+            def centre_at(y):
+                sel = [q for q in pts if abs(q[1] - y) < 1e-3]
+                return [sum(q[i] for q in sel) / len(sel) for i in range(3)]
+            first, top = centre_at(levels[1]), centre_at(levels[-1])
+            dx, dz = first[0] - top[0], first[2] - top[2]
+            down = (1 if dx > 0 else -1, 0, 0) if abs(dx) >= abs(dz) else (0, 0, 1 if dz > 0 else -1)
+            out.append((tuple((lo[i] + hi[i]) / 2 for i in range(3)), tuple(hi[i] - lo[i] for i in range(3)), down))
+        return out
+
     def mesh_bounds(self):
         """(centre, size, material, built-in cube, is a plain box) of every mesh's world bounds."""
         out = []
@@ -352,6 +376,10 @@ def extract(name, scene_rel, prefab_rel):
     for h in hierarchies:
         meshes.extend(h.other_meshes())
     meshes.sort()
+    stairs = []
+    for h in hierarchies:
+        stairs.extend(h.stairs())
+    stairs.sort()
     used = sorted({m for _, _, m, _ in boxes if m} | {m for _, _, m in meshes})
     lights.sort()
 
@@ -382,6 +410,8 @@ def extract(name, scene_rel, prefab_rel):
     lines += ["\t\t{ %s, %s, \"%s\"%s }," % (fmt(c), fmt(z), m, ", true" if b else "") for c, z, m, b in boxes]
     lines += ["\t},", "\t-- Other meshes {centre, size, Unity material}: the imported MeshPart there is coloured.", "\tMeshes = {"]
     lines += ["\t\t{ %s, %s, \"%s\" }," % (fmt(c), fmt(z), m) for c, z, m in meshes]
+    lines += ["\t},", "\t-- Stairs {centre, size, direction down the steps}: covered by an invisible ramp to walk on.", "\tStairs = {"]
+    lines += ["\t\t{ %s, %s, %s }," % (fmt(c), fmt(z), fmt(d)) for c, z, d in stairs]
     lines += ["\t},", "\t-- Unity materials {base texture, colour 0-1, tiling}.", "\tMaterials = {"]
     for m in used:
         tex, col, tiling = material_info(m)
@@ -441,7 +471,7 @@ def extract_blasters():
         lines.append("\t\t%s = {" % weapon)
         for name in sorted(by_name):
             mats = by_name[name]
-            mat = max(set(mats), key=mats.count)
+            mat = max(sorted(set(mats)), key=lambda m: (mats.count(m), m == "DefaultBlaster"))  # ties: the tintable one
             used.add(mat)
             lines.append("\t\t\t[\"%s\"] = \"%s\"," % (name, mat))
         lines.append("\t\t},")

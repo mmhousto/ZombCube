@@ -38,6 +38,7 @@ export type Enemy = {
 	NextAttack: number,
 	Climbing: boolean,
 	Shortcut: boolean, -- no walking route to the target: hop and climb
+	Goal: Vector3?, -- where it's walking to (Humanoid.MoveDirection isn't set for MoveTo)
 	ClimbStart: number,
 	StuckSince: number?,
 }
@@ -143,6 +144,7 @@ function EnemyService.Spawn(kind: string, position: Vector3, armored: boolean?):
 		NextAttack = 0,
 		Climbing = false,
 		Shortcut = false,
+		Goal = nil,
 		ClimbStart = 0,
 		StuckSince = nil,
 	}
@@ -397,9 +399,15 @@ local function bossAttack(enemy: Enemy, target: BasePart)
 	})
 end
 
+local function walkTo(enemy: Enemy, point: Vector3)
+	enemy.Goal = point
+	enemy.Humanoid:MoveTo(point)
+end
+
 local function think(enemy: Enemy, players: { Player }, now: number)
 	local _, targetRoot = closestPlayer(enemy.Root.Position, players)
 	if not targetRoot then
+		enemy.Goal = nil
 		enemy.Humanoid:Move(Vector3.zero)
 		return
 	end
@@ -416,7 +424,7 @@ local function think(enemy: Enemy, players: { Player }, now: number)
 	if not hit and math.abs(target.Y - from.Y) < enemy.Root.Size.Y then
 		enemy.Path = nil
 		enemy.Shortcut = false
-		enemy.Humanoid:MoveTo(target)
+		walkTo(enemy, target)
 		return
 	end
 
@@ -433,9 +441,9 @@ local function think(enemy: Enemy, players: { Player }, now: number)
 			enemy.PathIndex += 1
 			wp = path[enemy.PathIndex] or target
 		end
-		enemy.Humanoid:MoveTo(wp)
+		walkTo(enemy, wp)
 	else
-		enemy.Humanoid:MoveTo(target)
+		walkTo(enemy, target)
 	end
 end
 
@@ -451,8 +459,9 @@ end
 local function negotiate(enemy: Enemy, now: number)
 	local hum, root = enemy.Humanoid, enemy.Root
 	local size = root.Size.Y
-	local dir = Vector3.new(hum.MoveDirection.X, 0, hum.MoveDirection.Z)
-	if dir.Magnitude < 0.1 then -- not trying to go anywhere
+	local goal = enemy.Goal
+	local dir = if goal then Vector3.new(goal.X - root.Position.X, 0, goal.Z - root.Position.Z) else Vector3.zero
+	if dir.Magnitude < 0.5 then -- not trying to go anywhere
 		enemy.Climbing = false
 		enemy.StuckSince = nil
 		return
@@ -464,6 +473,9 @@ local function negotiate(enemy: Enemy, now: number)
 	-- Something in the way at foot height?
 	local foot = Vector3.new(root.Position.X, bottom + 0.3, root.Position.Z)
 	local blocked = workspace:Raycast(foot, dir * look, losParams)
+	if blocked and blocked.Normal.Y > 0.7 then
+		blocked = nil -- a slope it can walk up (stair ramps, ...)
+	end
 	local speed = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude
 	if speed < hum.WalkSpeed * 0.2 then
 		enemy.StuckSince = enemy.StuckSince or now

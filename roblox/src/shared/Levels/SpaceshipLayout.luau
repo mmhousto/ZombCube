@@ -344,6 +344,9 @@ return {
 		{ { 0, 0.019, 15.111 }, { 3.778, 0.038, 75.556 }, "Ship_Grate" },
 		{ { 33.907, 13.233, -2.109 }, { 7.682, 13.222, 42.059 }, "Ship_Bulkhead 1" },
 	},
+	-- Stairs {centre, size, direction down the steps}: covered by an invisible ramp to walk on.
+	Stairs = {
+	},
 	-- Unity materials {base texture, colour 0-1, tiling}.
 	Materials = {
 		["Ship_Bulkhead"] = { Texture = "Texture_4_Diffuse", Color = { 1, 1, 1 }, Tiling = { 0.15, 0.15 } },

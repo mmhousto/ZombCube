@@ -37,6 +37,7 @@ export type Layout = {
 	Anchors: { { Name: string, Position: { number } } }?,
 	Boxes: { { any } }?, -- { centre, size, Unity material name, built-in cube? }
 	Meshes: { { any } }?, -- { centre, size, Unity material name } of the other meshes
+	Stairs: { { any } }?, -- { centre, size, direction down the steps }
 	Materials: { [string]: { Texture: string, Color: { number }, Tiling: { number } } }?,
 }
 
@@ -305,6 +306,52 @@ local function paintMeshes(map: Instance, layout: Layout, surfaceFor: SurfaceFor
 	return painted
 end
 
+-- Covers each staircase with an invisible ramp, and takes collision off the imported stairs mesh.
+-- The importer gives a mesh a simplified collision shape (stairs come out as a solid block that
+-- nothing can step onto) and a script can't change it; a ramp is walkable by players and cubes.
+local function addStairRamps(map: Instance, root: Instance, layout: Layout): number
+	local stairs = layout.Stairs
+	if not stairs or #stairs == 0 then
+		return 0
+	end
+	local meshes: { MeshPart } = {}
+	for _, d in map:GetDescendants() do
+		if d:IsA("MeshPart") then
+			table.insert(meshes, d)
+		end
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "StairRamps"
+	for i, st in stairs do
+		local c, z, down = st[1], st[2], st[3]
+		local centre = Config.ToWorld(c[1], c[2], c[3])
+		local tolerance = 0.05 + 0.002 * Config.U(math.max(z[1], z[2], z[3]))
+		for k, mesh in meshes do
+			if (mesh.Position - centre).Magnitude < tolerance then
+				mesh.CanCollide = false
+				mesh.CanQuery = false -- the ramp stands in for it (raycasts, projectiles)
+				table.remove(meshes, k)
+				break
+			end
+		end
+		local alongX = down[1] ~= 0
+		local run = Config.U(if alongX then z[1] else z[3])
+		local width = Config.U(if alongX then z[3] else z[1])
+		local ramp = Instance.new("WedgePart")
+		ramp.Name = "Stairs Ramp " .. i
+		ramp.Anchored = true
+		ramp.Transparency = 1
+		ramp.CastShadow = false
+		ramp.Size = Vector3.new(width, Config.U(z[2]), run)
+		-- A wedge's low edge is its front (-Z) face: face it down the steps.
+		local downWorld = Vector3.new(down[1], 0, -down[3])
+		ramp.CFrame = CFrame.lookAt(centre, centre + downWorld)
+		ramp.Parent = folder
+	end
+	folder.Parent = root
+	return #stairs
+end
+
 -- Marks the parts that reach the level's outer edge, and stand taller than a step, as NoClimb.
 -- The edge comes from the layout's boxes, leaving out flat ones (floors) that run under the walls.
 local OUTER_MARGIN = 3 -- Unity units
@@ -365,6 +412,7 @@ function Imported.Place(source: Instance, root: Instance, layout: Layout, surfac
 	end
 	paintMeshes(map, layout, surfaceFor)
 	Imported.MarkOuterWalls(map, layout)
+	addStairRamps(map, root, layout)
 	map.Parent = root
 	Imported.AddLights(root, layout.Lights)
 	if source:GetAttribute("ShowMarkers") == true and RunService:IsStudio() then

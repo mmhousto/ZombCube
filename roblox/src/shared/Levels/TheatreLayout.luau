@@ -418,6 +418,9 @@ return {
 		{ { 0, 0.019, 19.644 }, { 60.444, 0.038, 3.778 }, "Theatre_Carpet" },
 		{ { 34.944, 0.019, -9.444 }, { 4.533, 0.038, 90.667 }, "Theatre_Carpet" },
 	},
+	-- Stairs {centre, size, direction down the steps}: covered by an invisible ramp to walk on.
+	Stairs = {
+	},
 	-- Unity materials {base texture, colour 0-1, tiling}.
 	Materials = {
 		["Theatre_Carpet"] = { Texture = "", Color = { 0.42, 0.04, 0.06 }, Tiling = { 1, 1 } },
