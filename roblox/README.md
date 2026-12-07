@@ -73,12 +73,23 @@ swap, hold **G** to cook a grenade and release to throw, hold **E** at a health 
 
 These need the Unity Editor or your Roblox account, so they couldn't be done from the code alone:
 
-1. **Arena geometry.** It's ProBuilder meshes in `Assets/Prefabs/Maps/Environment.prefab`. In Unity, install
-   the **FBX Exporter** package, right-click the Environment prefab → *Export To FBX*, import the FBX in Studio
-   (**Avatar/3D Importer**), and put the model in **ServerStorage** named **ArenaMap**, positioned to match the
-   markers. Until then a stand-in floor with the real spawn points is built. Check alignment: Unity's
-   FBX Exporter and this code may flip a different axis (`Config.ToWorld` flips Z).
-2. **Models, textures and sounds.** Upload the enemy face sprites, blaster models (`Assets/Prefabs/Gun Prefab`),
+1. **Arena alignment.** The imported **ServerStorage.ArenaMap** is used when it exists (its parts are
+   anchored on load, and any scripts inside are removed). To check it lines up with the Unity spawn points, set
+   the attribute `ShowMarkers` = true on ArenaMap and Play in Studio: green = player spawns, red = enemy spawns,
+   white = health packs, orange = weapons. They should sit on the floor and ledges. If they don't, set
+   these attributes on ArenaMap rather than moving the model by hand:
+   - `Scale` (number): the 3D Importer may convert metres to studs (about 3.57 studs per metre), while this
+     code uses 1.5 studs per Unity unit, so try about `0.42` if the map looks too big.
+   - `RotationY` (number, degrees): `180` if the FBX Exporter mirrored X where this code mirrors Z.
+   - `Offset` (Vector3, studs): applied last.
+
+   The map lives only in your Studio place, so `rojo build` doesn't include it. To keep it in git, right-click
+   ArenaMap → *Save to File* as `roblox/assets/ArenaMap.rbxm` and push it; then it can be added to
+   `default.project.json`.
+2. **Models, textures and sounds.** Blaster models are used once they're in
+   `ReplicatedStorage.Assets.Blasters`, named `Pistol`, `SMB`, `AB`, `Shotblaster`, `Sniper`, with the pivot at the grip
+   and the barrel facing the pivot's front (see `src/shared/Assets.luau`). They show in first person and at weapon
+   pickups. Upload the enemy face sprites, blaster models (`Assets/Prefabs/Gun Prefab`),
    power-up icons, level textures (Sci-Fi Texture Pack) and audio (`Assets/Audio`) through the Studio Asset
    Manager, then put the asset IDs in the code (enemy faces in `EnemyService.addFace`, surfaces in
    `Spaceship.luau`; the Movie Theatre already matches, as its Unity materials are plain colours). **Check each third-party pack's licence first** (Sci-Fi Texture Pack, Lowylpoly, MATTS,

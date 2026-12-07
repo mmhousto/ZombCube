@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Assets = require(ReplicatedStorage.Shared.Assets)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local GameState = require(script.Parent.GameState)
@@ -143,6 +144,13 @@ local function addWeaponPickup(weaponId: string, unityPos: { number })
 	local def = Config.Weapons[weaponId]
 	local part = marker("WeaponPickup " .. weaponId, Vector3.new(U(1.6), U(0.8), U(0.4)), Color3.fromRGB(255, 170, 0), itemPosition(unityPos))
 	label(part, def.Name, Color3.fromRGB(255, 220, 120))
+	-- Show the imported blaster model (Shared/Assets) in place of the orange block, if there is one.
+	local model = Assets.Blaster(weaponId)
+	if model then
+		part.Transparency = 1
+		model:PivotTo(part.CFrame)
+		model.Parent = part
+	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = `{def.Name} [Cost: {Config.WeaponPickupCost}]`
 	prompt.ObjectText = "Weapon"
@@ -154,7 +162,10 @@ local function addWeaponPickup(weaponId: string, unityPos: { number })
 	local usable = true
 	local function setUsable(v: boolean)
 		usable = v
-		part.Transparency = if v then 0 else 1
+		part.Transparency = if v and not model then 0 else 1
+		if model then
+			model.Parent = if v then part else nil
+		end
 		prompt.Enabled = v
 		local gui = part:FindFirstChildOfClass("BillboardGui")
 		if gui then

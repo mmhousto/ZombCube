@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local Assets = require(ReplicatedStorage.Shared.Assets)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -20,8 +21,9 @@ local WeaponController = {}
 local firing = false
 local nextFire = 0
 local grenadeHeldSince: number? = nil
-local viewmodel: Part? = nil
+local viewmodel: PVInstance? = nil
 local muzzleLight: PointLight? = nil
+local viewmodelHidden: boolean? = nil
 
 local fireEvent = Remotes.Event("Fire")
 local reloadEvent = Remotes.Event("Reload")
@@ -124,27 +126,51 @@ end
 local function buildViewmodel()
 	if viewmodel then
 		viewmodel:Destroy()
+		viewmodel = nil
 	end
+	viewmodelHidden = nil
 	local blaster = Cosmetics.Get(player:GetAttribute("Blaster") or Cosmetics.Default)
+	local tint = if blaster then blaster.Color else Color3.new(1, 1, 1)
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 220, 120)
+	light.Range = 8
+	light.Brightness = 3
+	light.Enabled = false
+	muzzleLight = light
+
+	-- The imported model for the current weapon if there is one (see Shared/Assets), else a block.
+	local model = Assets.Blaster(player:GetAttribute("Weapon") or "Pistol", tint)
+	if model then
+		light.Parent = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+		model.Name = "Viewmodel"
+		model.Parent = workspace.CurrentCamera
+		viewmodel = model
+		return
+	end
 	local p = Instance.new("Part")
 	p.Name = "Viewmodel"
 	p.Size = Vector3.new(0.35, 0.45, 1.6)
-	p.Color = if blaster then blaster.Color else Color3.new(1, 1, 1)
+	p.Color = tint
 	p.Material = Enum.Material.SmoothPlastic
 	p.Anchored = true
 	p.CanCollide = false
 	p.CanQuery = false
 	p.CanTouch = false
 	p.CastShadow = false
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(255, 220, 120)
-	light.Range = 8
-	light.Brightness = 3
-	light.Enabled = false
 	light.Parent = p
-	muzzleLight = light
 	p.Parent = workspace.CurrentCamera
 	viewmodel = p
+end
+
+local function setHidden(vm: PVInstance, hidden: boolean)
+	if vm:IsA("BasePart") then
+		vm.LocalTransparencyModifier = if hidden then 1 else 0
+	end
+	for _, d in vm:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.LocalTransparencyModifier = if hidden then 1 else 0
+		end
+	end
 end
 
 function WeaponController.Start()
@@ -184,6 +210,7 @@ function WeaponController.Start()
 
 	buildViewmodel()
 	player:GetAttributeChangedSignal("Blaster"):Connect(buildViewmodel)
+	player:GetAttributeChangedSignal("Weapon"):Connect(buildViewmodel)
 
 	RunService.RenderStepped:Connect(function()
 		if firing and canAct() then
@@ -196,10 +223,13 @@ function WeaponController.Start()
 			local cam = workspace.CurrentCamera
 			vm.Parent = cam
 			local hidden = not canAct() or player.Character == nil
-			vm.Transparency = if hidden then 1 else 0
+			if hidden ~= viewmodelHidden then
+				viewmodelHidden = hidden
+				setHidden(vm, hidden)
+			end
 			-- Kick back a little right after a shot.
 			local kick = math.clamp((nextFire - os.clock()) * 0.6, 0, 0.25)
-			vm.CFrame = cam.CFrame * CFrame.new(0.9, -0.8, -1.8 + kick)
+			vm:PivotTo(cam.CFrame * CFrame.new(0.9, -0.8, -1.8 + kick))
 		end
 	end)
 end

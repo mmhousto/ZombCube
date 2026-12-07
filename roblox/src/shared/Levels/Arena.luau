@@ -8,6 +8,7 @@
 -- and boundary walls of the same size are built so the level is playable.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Layout = require(ReplicatedStorage.Shared.Levels.ArenaLayout)
@@ -39,11 +40,67 @@ local function wall(parent: Instance, name: string, a: Vector3, b: Vector3)
 	p.Parent = parent
 end
 
+-- Neon markers at every point that must line up with the imported map: green player spawns,
+-- red enemy spawns, white health packs, orange weapons.
+local function showMarkers(root: Instance)
+	local markers = Instance.new("Folder")
+	markers.Name = "AlignmentMarkers"
+	local function add(list: { { number } }, color: Color3)
+		for _, p in list do
+			local m = Instance.new("Part")
+			m.Anchored = true
+			m.CanCollide = false
+			m.CanQuery = false
+			m.CanTouch = false
+			m.Material = Enum.Material.Neon
+			m.Color = color
+			m.Size = Vector3.new(1, 6, 1)
+			m.Position = Config.ToWorld(p[1], p[2], p[3]) + Vector3.new(0, 3, 0)
+			m.Parent = markers
+		end
+	end
+	add(Layout.PlayerSpawns, Color3.fromRGB(0, 255, 0))
+	add(Layout.EnemySpawns, Color3.fromRGB(255, 0, 0))
+	add(Layout.HealthPacks, Color3.fromRGB(255, 255, 255))
+	local weapons = {}
+	for _, w in Layout.Weapons do
+		table.insert(weapons, w.Position)
+	end
+	add(weapons, Color3.fromRGB(255, 150, 0))
+	markers.Parent = root
+end
+
 function Arena.Build(root: Instance)
 	local imported = ServerStorage:FindFirstChild("ArenaMap")
 	if imported then
 		local map = imported:Clone()
+		for _, d in map:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Anchored = true -- imported meshes come in unanchored and would fall apart
+			elseif d:IsA("Script") or d:IsA("LocalScript") then
+				d:Destroy() -- the map is geometry only; never run scripts that came with an import
+			end
+		end
+		-- Alignment with the Unity spawn points (set these attributes on ServerStorage.ArenaMap):
+		--   Scale (number)      Model:ScaleTo factor, e.g. to undo the importer's metre→stud scale
+		--   RotationY (number)  degrees about the world origin; 180 if the exporter mirrored X, not Z
+		--   Offset (Vector3)    studs, applied last
+		--   ShowMarkers (bool)  draw the spawn points and pickups as neon markers (Studio only)
+		if map:IsA("Model") then
+			local scale = map:GetAttribute("Scale")
+			if type(scale) == "number" and scale > 0 and scale ~= 1 then
+				map:ScaleTo(map:GetScale() * scale)
+			end
+			local rotation = map:GetAttribute("RotationY")
+			local offset = map:GetAttribute("Offset")
+			local turn = CFrame.Angles(0, math.rad(if type(rotation) == "number" then rotation else 0), 0)
+			local move = if typeof(offset) == "Vector3" then offset else Vector3.zero
+			map:PivotTo(CFrame.new(move) * turn * map:GetPivot())
+		end
 		map.Parent = root
+		if imported:GetAttribute("ShowMarkers") == true and RunService:IsStudio() then
+			showMarkers(root)
+		end
 		return
 	end
 
