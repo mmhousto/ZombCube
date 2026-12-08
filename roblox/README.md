@@ -118,6 +118,9 @@ These need the Unity Editor or your Roblox account, so they couldn't be done fro
    player list shows each player's Score and Cubes this game. To make achievements Roblox badges, create a badge
    per achievement on the Creator Hub and put its ID in `BadgeId`; players who already earned one get the badge
    when they next join. Leaderboards and saving need Studio API access (Game Settings > Security) to test in Studio.
+   A game counts as Solo only if the player was alone in it from start to finish; otherwise it counts for that
+   game's co-op mode. Players vote Chill or Hard for the next game on the game-over screen (ties keep the mode;
+   the first game uses `Config.Coop.Chill`).
 4. **Main menu / cutscene, settings screen** from Unity aren't ported yet; the game drops
    players straight into the current match, with the store on **B**.
 

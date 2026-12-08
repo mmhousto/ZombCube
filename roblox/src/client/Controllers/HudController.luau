@@ -81,7 +81,7 @@ function HudController.Start()
 	UI.Label(bossBack, { Position = UDim2.new(0, 0, 0, -22), Size = UDim2.new(1, 0, 0, 20), Text = "BOSS CUBE" })
 
 	-- Game over screen.
-	local over = UI.Frame(gui, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 520, 0, 340), BackgroundTransparency = 0.1, Visible = false })
+	local over = UI.Frame(gui, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 520, 0, 430), BackgroundTransparency = 0.1, Visible = false })
 	UI.Corner(over, 12)
 	UI.Label(over, { Position = UDim2.new(0, 0, 0, 16), Size = UDim2.new(1, 0, 0, 50), Text = "GAME OVER", TextColor3 = Color3.fromRGB(230, 60, 60) })
 	local overStats = UI.Label(over, { Position = UDim2.new(0, 20, 0, 76), Size = UDim2.new(1, -40, 0, 60) })
@@ -106,6 +106,20 @@ function HudController.Start()
 		end)
 		b.Name = level.Id
 	end
+	-- Next game's mode: Chill (downed players come back next wave) or Hard (one down ends it).
+	local modeLabel = UI.Label(over, { Position = UDim2.new(0, 20, 0, 334), Size = UDim2.new(1, -40, 0, 26), Text = "Next game:" })
+	local modes = { { true, "Chill", Color3.fromRGB(90, 170, 230) }, { false, "Hard", Color3.fromRGB(220, 70, 60) } }
+	for i, m in modes do
+		UI.Button(over, {
+			Position = UDim2.new((i - 1) / 2, 10, 0, 366),
+			Size = UDim2.new(0.5, -20, 0, 44),
+			Text = m[2],
+			BackgroundColor3 = m[3],
+			Modal = true,
+		}, function()
+			Remotes.Event("VoteMode"):FireServer(m[1])
+		end)
+	end
 
 	-- Boss defeated: keep going or end the game (GameManager.PauseForContinue).
 	local bossPause = UI.Frame(gui, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 480, 0, 200), BackgroundTransparency = 0.1, Visible = false })
@@ -127,7 +141,7 @@ function HudController.Start()
 	RunService.RenderStepped:Connect(function()
 		local phase = global("Phase")
 		score.Text = "Score: " .. tostring(player:GetAttribute("Score") or 0)
-		wave.Text = "Wave: " .. tostring(global("Wave") or 1)
+		wave.Text = `Wave: {global("Wave") or 1}` .. if global("Chill") == false then " (Hard)" else " (Chill)"
 		local mult = global("Multiplier") or 1
 		multiplier.Text = if mult > 1 then `x{mult} points` else ""
 
@@ -174,6 +188,9 @@ function HudController.Start()
 		if over.Visible then
 			overStats.Text = `Wave {global("Wave") or 1} on {global("Level") or ""}\nPoints are banked for the store.`
 			overTimer.Text = `Next game in {t}...`
+			local vote = player:GetAttribute("ModeVote")
+			modeLabel.Text = `This game: {if global("Chill") == false then "Hard" else "Chill"}. Next game:`
+				.. (if vote then ` (you voted {vote})` else "")
 		end
 		bossPause.Visible = phase == "BossPause"
 		crosshair.Visible = not over.Visible and not bossPause.Visible and not WeaponController.MenuOpen

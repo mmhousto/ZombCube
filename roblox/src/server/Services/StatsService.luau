@@ -78,10 +78,6 @@ function StatsService.Check(player: Player)
 	end
 end
 
--- A game started for this player: solo or with others.
-function StatsService.GameStarted(player: Player)
-	StatsService.Unlock(player, if #Players:GetPlayers() <= 1 then "lets_play" else "lets_play_together")
-end
 
 -- Leaderboards --------------------------------------------------------------------------------
 
@@ -124,7 +120,8 @@ local function submit(player: Player, key: string, value: number)
 end
 
 -- A game ended for this player (GameState.BankRun): submit their bests and check achievements.
-function StatsService.GameEnded(player: Player, waveKey: string, improved: boolean)
+-- solo: they were alone for the whole game.
+function StatsService.GameEnded(player: Player, waveKey: string, improved: boolean, solo: boolean)
 	local profile = DataService.Get(player)
 	if not profile then
 		return
@@ -134,7 +131,7 @@ function StatsService.GameEnded(player: Player, waveKey: string, improved: boole
 	end
 	submit(player, "stat/CubesEliminated", profile.Stats.CubesEliminated)
 	submit(player, "stat/TotalPointsEarned", profile.Stats.TotalPointsEarned)
-	StatsService.GameStarted(player) -- in case the profile wasn't loaded when the game began
+	StatsService.Unlock(player, if solo then "lets_play" else "lets_play_together")
 	StatsService.Check(player)
 end
 

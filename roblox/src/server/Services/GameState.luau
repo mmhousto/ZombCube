@@ -27,6 +27,7 @@ export type Run = {
 	TripleShotUntil: number,
 	ShotsFired: number,
 	CubesEliminated: number,
+	Alone: boolean, -- no one else has been in this game: it counts as Solo
 }
 
 local GameState = {
@@ -34,6 +35,7 @@ local GameState = {
 	Wave = 1,
 	PointsPerHit = Config.Powerups.BasePoints, -- Projectile.pointsToAdd (shared by the team)
 	LevelId = "arena",
+	Chill = Config.Coop.Chill, -- this game's mode: Chill, or Hard (voted for at game over)
 	Runs = {} :: { [Player]: Run },
 	MapRoot = nil :: Model?,
 }
@@ -111,11 +113,11 @@ function GameState.NewRun(player: Player): Run
 		TripleShotUntil = 0,
 		ShotsFired = 0,
 		CubesEliminated = 0,
+		Alone = #Players:GetPlayers() <= 1,
 	}
 	GameState.Runs[player] = run
 	GameState.Sync(player)
 	player:SetAttribute("RunCubes", 0)
-	StatsService.GameStarted(player)
 	return run
 end
 
@@ -206,14 +208,13 @@ function GameState.BankRun(player: Player, skipSave: boolean?)
 	end
 	profile.Points += run.Points
 	profile.Stats.ProjectilesFired += run.ShotsFired
-	local mode = if Config.Coop.Chill then "CoopChill" else "Coop"
-	if #Players:GetPlayers() <= 1 then
-		mode = "Solo"
-	end
+	-- Solo only if they were alone for the whole game; otherwise this game's co-op mode.
+	local solo = run.Alone and #Players:GetPlayers() <= 1
+	local mode = if solo then "Solo" elseif GameState.Chill then "CoopChill" else "Coop"
 	local key = GameState.LevelId .. "/" .. mode
 	local improved = GameState.Wave > (profile.BestWaves[key] or 0)
 	profile.BestWaves[key] = math.max(profile.BestWaves[key] or 0, GameState.Wave)
-	StatsService.GameEnded(player, key, improved)
+	StatsService.GameEnded(player, key, improved, solo)
 	run.Points = 0
 	run.ShotsFired = 0
 	DataService.Replicate(player)

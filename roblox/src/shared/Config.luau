@@ -160,7 +160,8 @@ Config.Boss = {
 }
 
 -- Co-op rules (GameManager.chillCoop). Chill: downed players respawn next wave, game ends
--- when everyone is down. Hardcore: the first player down ends the game.
+-- when everyone is down. Hard: the first player down ends the game. Chill is the first game's
+-- mode; after that, players vote for each next game on the game-over screen.
 Config.Coop = {
 	Chill = true,
 	GameOverScreenSeconds = 12,

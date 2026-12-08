@@ -31,6 +31,7 @@ local gameToken = 0 -- bumps on every new game so old loops stop
 local slots: { [Player]: number } = {}
 local levelVotes: { [Player]: string } = {}
 local bossVotes: { [Player]: boolean } = {}
+local modeVotes: { [Player]: boolean } = {} -- true: Chill, false: Hard
 
 local function setPhase(phase: string)
 	GameState.Phase = phase
@@ -162,7 +163,7 @@ local function onDown(player: Player)
 	run.Down = true
 	GameState.Sync(player)
 	-- Hardcore co-op: anyone down ends the game. Chill: only when everyone is down.
-	if not Config.Coop.Chill or #GameState.ActivePlayers() == 0 then
+	if not GameState.Chill or #GameState.ActivePlayers() == 0 then
 		GameService.GameOver()
 	end
 end
@@ -316,6 +317,10 @@ function GameService.StartGame(levelId: string)
 	EnemyService.SetClimbWalls(level.ClimbWalls == true)
 	PickupService.Load(level)
 
+	GameState.SetGlobal("Chill", GameState.Chill)
+	for _, p in Players:GetPlayers() do
+		p:SetAttribute("ModeVote", nil)
+	end
 	GameState.Wave = 1
 	GameState.PointsPerHit = Config.Powerups.BasePoints
 	GameState.SetGlobal("Wave", 1)
@@ -355,6 +360,7 @@ function GameService.GameOver()
 	end
 
 	table.clear(levelVotes)
+	table.clear(modeVotes)
 	for t = Config.Coop.GameOverScreenSeconds, 1, -1 do
 		GameState.SetGlobal("Countdown", t)
 		task.wait(1)
@@ -371,6 +377,18 @@ function GameService.GameOver()
 		if tally[id] > bestVotes then
 			best, bestVotes = id, tally[id]
 		end
+	end
+	-- Chill or Hard: the majority of votes; a tie (or no votes) keeps this game's mode.
+	local chill, hard = 0, 0
+	for _, v in modeVotes do
+		if v then
+			chill += 1
+		else
+			hard += 1
+		end
+	end
+	if chill ~= hard then
+		GameState.Chill = chill > hard
 	end
 	if #Players:GetPlayers() > 0 then
 		GameService.StartGame(best)
@@ -421,6 +439,12 @@ end
 
 local function onPlayerAdded(player: Player)
 	player.CameraMode = Enum.CameraMode.LockFirstPerson
+	-- Someone joined: nobody already playing this game is playing it alone any more.
+	for other, run in GameState.Runs do
+		if other ~= player then
+			run.Alone = false
+		end
+	end
 	DataService.WaitFor(player, 30)
 	if not player:IsDescendantOf(Players) then
 		return
@@ -444,6 +468,7 @@ local function onPlayerRemoving(player: Player)
 	slots[player] = nil
 	levelVotes[player] = nil
 	bossVotes[player] = nil
+	modeVotes[player] = nil
 	task.defer(function()
 		if #Players:GetPlayers() == 0 then
 			gameToken += 1
@@ -506,6 +531,12 @@ function GameService.Start()
 	Remotes.Event("VoteLevel").OnServerEvent:Connect(function(player, id)
 		if GameState.Phase == "GameOver" and type(id) == "string" and Levels.Get(id) then
 			levelVotes[player] = id
+		end
+	end)
+	Remotes.Event("VoteMode").OnServerEvent:Connect(function(player, chill)
+		if GameState.Phase == "GameOver" and type(chill) == "boolean" then
+			modeVotes[player] = chill
+			player:SetAttribute("ModeVote", if chill then "Chill" else "Hard")
 		end
 	end)
 	Remotes.Event("BossContinue").OnServerEvent:Connect(function(player, keep)

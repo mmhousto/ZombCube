@@ -14,6 +14,7 @@ local EVENTS = {
 	"ThrowGrenade", -- (origin: Vector3, direction: Vector3, charge: number)
 	"BossContinue", -- (keepPlaying: boolean) vote after a boss dies
 	"VoteLevel", -- (levelId: string) vote for the next level on the game-over screen
+	"VoteMode", -- (chill: boolean) vote for the next game's mode (Chill or Hard) on the game-over screen
 	"ClaimHit", -- (projectileId: number, part: BasePart) the shooter's client saw its shot hit a cube
 	-- server -> client
 	"ProjectileSpawned", -- (id, origin, velocity, kind, gravity, bounciness, ownerUserId: number (0: none))
