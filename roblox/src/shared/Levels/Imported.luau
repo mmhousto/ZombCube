@@ -432,15 +432,24 @@ function Imported.Restyle(root: Instance, partName: string, surface: LevelGeomet
 	return changed
 end
 
--- Removes the named children of the imported part `parentName` (warns about any not found).
-function Imported.RemoveChildren(root: Instance, parentName: string, childNames: { string })
+-- Hides the named children of the imported part `parentName` but keeps them solid: blockers that
+-- in Unity have their mesh renderer off and only a collider (warns about any not found).
+function Imported.HideChildren(root: Instance, parentName: string, childNames: { string })
 	local parent = root:FindFirstChild(parentName, true)
 	for _, name in childNames do
 		local child = parent and parent:FindFirstChild(name)
-		if child then
-			child:Destroy()
+		if child and child:IsA("BasePart") then
+			child.Transparency = 1
+			child.CastShadow = false
+			child.CanCollide = true
+			child.CanQuery = true
+			for _, d in child:GetChildren() do
+				if d:IsA("Decal") or d:IsA("Texture") or d:IsA("SurfaceAppearance") then
+					d:Destroy()
+				end
+			end
 		else
-			warn(`Imported.RemoveChildren: no "{name}" under "{parentName}" in the level.`)
+			warn(`Imported.HideChildren: no part "{name}" under "{parentName}" in the level.`)
 		end
 	end
 end
