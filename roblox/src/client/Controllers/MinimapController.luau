@@ -2,8 +2,8 @@
 -- The minimap (Unity: MinimapCamera.prefab, MiniMapBorder, MinimapIcon/MinimapIconSqaure). Unity's
 -- was an orthographic camera above the player, turning with them, 40 units across, that saw only
 -- the level's minimap squares and a dot on each player and cube. Here it's drawn in 2D: the
--- level's shapes (ReplicatedStorage.MinimapShapes, from MapService), your arrow in the middle,
--- teammates and cubes as dots, with the map turning so you always face up.
+-- level's shapes in their in-game colours (ReplicatedStorage.MinimapShapes, from MapService),
+-- your arrow in the middle, teammates and cubes as dots, with the map turning so you always face up.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -30,20 +30,52 @@ local function global(name: string): any
 	return ReplicatedStorage:GetAttribute(name)
 end
 
+-- Shapes and dots are flat parts in a ViewportFrame seen from straight above: a ViewportFrame
+-- only ever draws inside its own (rounded) frame, so nothing spills over the screen.
+local FOV = 10 -- degrees; narrow so the view is nearly flat
+local HEIGHT = (VIEW / 2) / math.tan(math.rad(FOV / 2))
+local SHAPE_THICKNESS = 0.2
+local LAYERS = 20
+local LAYER_GAP = 0.12 -- studs; depth precision at HEIGHT is about 0.07
+local DOT_Y = LAYERS * LAYER_GAP + 1
+
+local function flatPart(color: Color3): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Color = color
+	return p
+end
+
+local function hexColor(value: any): Color3
+	if type(value) == "string" and string.match(value, "^%x%x%x%x%x%x$") then
+		return Color3.fromHex(value)
+	end
+	return SHAPE
+end
+
 function MinimapController.Start()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "ZombCubeMinimap"
 	gui.ResetOnSpawn = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	-- A CanvasGroup clips its (rotated) contents to the round frame.
-	local map = Instance.new("CanvasGroup")
+	local map = Instance.new("ViewportFrame")
 	map.Name = "Minimap"
 	map.AnchorPoint = Vector2.new(0, 1)
 	map.Position = UDim2.new(0, 20, 1, -84)
 	map.Size = UDim2.fromOffset(SIZE, SIZE)
 	map.BackgroundColor3 = BACKGROUND
 	map.BorderSizePixel = 0
+	-- Flat, even light, so each part shows its own colour.
+	map.Ambient = Color3.new(1, 1, 1)
+	map.LightColor = Color3.new(0, 0, 0)
 	map.Parent = gui
 	local round = Instance.new("UICorner")
 	round.CornerRadius = UDim.new(0.5, 0)
@@ -53,25 +85,16 @@ function MinimapController.Start()
 	border.Thickness = 3
 	border.Parent = map
 
-	-- pivot: at the centre, turned with the camera. world: under it, moved so you're at the centre.
-	local pivot = Instance.new("Frame")
-	pivot.Name = "Pivot"
-	pivot.AnchorPoint = Vector2.new(0.5, 0.5)
-	pivot.Position = UDim2.fromScale(0.5, 0.5)
-	pivot.Size = UDim2.fromOffset(0, 0)
-	pivot.BackgroundTransparency = 1
-	pivot.Parent = map
-	local world = Instance.new("Frame")
-	world.Name = "World"
-	world.Size = UDim2.fromOffset(0, 0)
-	world.BackgroundTransparency = 1
-	world.Parent = pivot
-	local shapes = Instance.new("Folder")
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = FOV
+	camera.Parent = map
+	map.CurrentCamera = camera
+	local shapes = Instance.new("Model")
 	shapes.Name = "Shapes"
-	shapes.Parent = world
-	local dots = Instance.new("Folder")
+	shapes.Parent = map
+	local dots = Instance.new("Model")
 	dots.Name = "Dots"
-	dots.Parent = world
+	dots.Parent = map
 
 	UI.Label(map, {
 		Name = "You",
@@ -93,17 +116,23 @@ function MinimapController.Start()
 		if not ok or type(list) ~= "table" then
 			return
 		end
+		local valid = {}
 		for _, s in list do
-			if type(s) == "table" and #s >= 5 then
-				local f = Instance.new("Frame")
-				f.AnchorPoint = Vector2.new(0.5, 0.5)
-				f.Position = UDim2.fromOffset(s[1] * SCALE, s[2] * SCALE)
-				f.Size = UDim2.fromOffset(math.max(1, s[3] * SCALE), math.max(1, s[4] * SCALE))
-				f.Rotation = -s[5]
-				f.BackgroundColor3 = SHAPE
-				f.BorderSizePixel = 0
-				f.Parent = shapes
+			if type(s) == "table" and #s >= 5 and type(s[1]) == "number" and type(s[2]) == "number"
+				and type(s[3]) == "number" and type(s[4]) == "number" and type(s[5]) == "number" then
+				table.insert(valid, s)
 			end
+		end
+		-- Bigger shapes underneath, smaller on top, in a few layers far enough apart not to flicker.
+		table.sort(valid, function(a, b)
+			return a[3] * a[4] > b[3] * b[4]
+		end)
+		for i, s in valid do
+			local part = flatPart(hexColor(s[6]))
+			part.Size = Vector3.new(math.max(0.05, s[3]), SHAPE_THICKNESS, math.max(0.05, s[4]))
+			local layer = math.floor((i - 1) / #valid * LAYERS)
+			part.CFrame = CFrame.new(s[1], layer * LAYER_GAP, s[2]) * CFrame.Angles(0, math.rad(s[5]), 0)
+			part.Parent = shapes
 		end
 	end
 
@@ -123,23 +152,22 @@ function MinimapController.Start()
 		end
 	end)
 
-	-- Dots for teammates and cubes, reused frame to frame.
-	local pool: { Frame } = {}
-	local function dot(i: number, position: Vector3, size: number, color: Color3)
-		local f = pool[i]
-		if not f then
-			f = Instance.new("Frame")
-			f.AnchorPoint = Vector2.new(0.5, 0.5)
-			f.BorderSizePixel = 0
-			f.ZIndex = 2
-			UI.Corner(f, 99)
-			f.Parent = dots
-			pool[i] = f
+	-- Dots for teammates and cubes, reused frame to frame. Sizes are in pixels on the minimap.
+	local pool: { Part } = {}
+	local function dot(i: number, position: Vector3, pixels: number, color: Color3)
+		local p = pool[i]
+		if not p then
+			p = flatPart(color)
+			p.Shape = Enum.PartType.Cylinder
+			p.Parent = dots
+			pool[i] = p
 		end
-		f.Visible = true
-		f.Position = UDim2.fromOffset(position.X * SCALE, position.Z * SCALE)
-		f.Size = UDim2.fromOffset(size, size)
-		f.BackgroundColor3 = color
+		local d = pixels / SCALE
+		p.Transparency = 0
+		p.Size = Vector3.new(SHAPE_THICKNESS, d, d)
+		-- A cylinder's axis is its X: stand it on end so it shows as a circle from above.
+		p.CFrame = CFrame.new(position.X, DOT_Y, position.Z) * CFrame.Angles(0, 0, math.rad(90))
+		p.Color = color
 	end
 
 	RunService.RenderStepped:Connect(function()
@@ -150,12 +178,13 @@ function MinimapController.Start()
 			return
 		end
 		local here = root.Position
-		world.Position = UDim2.fromOffset(-here.X * SCALE, -here.Z * SCALE)
-		-- Turn the map so the way the camera faces is up (Unity's minimap camera turned with you).
+		-- Straight down on you, turned so the way the camera faces is up (Unity's minimap camera turned with you).
 		local look = workspace.CurrentCamera.CFrame.LookVector
-		if Vector2.new(look.X, look.Z).Magnitude > 1e-3 then
-			pivot.Rotation = -math.deg(math.atan2(look.X, -look.Z))
+		local forward = Vector3.new(look.X, 0, look.Z)
+		if forward.Magnitude < 1e-3 then
+			forward = camera.CFrame.UpVector
 		end
+		camera.CFrame = CFrame.lookAt(Vector3.new(here.X, HEIGHT, here.Z), Vector3.new(here.X, 0, here.Z), forward.Unit)
 
 		local n = 0
 		for _, other in Players:GetPlayers() do
@@ -176,7 +205,7 @@ function MinimapController.Start()
 			end
 		end
 		for i = n + 1, #pool do
-			pool[i].Visible = false
+			pool[i].Transparency = 1
 		end
 	end)
 end

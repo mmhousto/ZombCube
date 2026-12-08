@@ -50,26 +50,85 @@ function MapService.CleanWorkspace()
 end
 
 -- The minimap's shapes for clients: the Unity minimap squares of an imported level (Imported.Place),
--- or else the footprints of the level's solid parts taller than a step. A StringValue in
--- ReplicatedStorage, so every client has the whole map whatever streams in.
+-- or else the footprints of the level's solid parts taller than a step. Each is
+-- { x, z, width, depth, yawDegrees, "rrggbb" }, the colour being the one the level shows there in
+-- game (a textured part's tint, as LevelGeometry.ApplySurface sets it, else its colour). A
+-- StringValue in ReplicatedStorage, so every client has the whole map whatever streams in.
 local MAX_SHAPES = 1500
-local function publishMinimap(root: Instance)
-	local json = root:GetAttribute("MinimapShapes")
-	if type(json) ~= "string" then
-		local shapes = {}
-		local function r(n: number): number
-			return math.floor(n * 10 + 0.5) / 10
+local DEFAULT_SHAPE_COLOR = "cdd2dc"
+
+local function round1(n: number): number
+	return math.floor(n * 10 + 0.5) / 10
+end
+
+local function isCeiling(d: Instance): boolean
+	return string.sub(d.Name, -8) == " Ceiling" or string.sub(d.Name, -5) == " Roof" or d:GetAttribute("RoofPart") ~= nil
+end
+
+-- The colour a part shows in game.
+local function shownColor(p: BasePart): Color3
+	for _, child in p:GetChildren() do
+		if child:IsA("Texture") and child.Color3 ~= Color3.new(1, 1, 1) then
+			return child.Color3
 		end
+	end
+	return p.Color
+end
+
+type Footprint = { part: BasePart, minX: number, maxX: number, minZ: number, maxZ: number, area: number }
+
+-- Every visible part's footprint on the ground (its world bounds in X and Z).
+local function footprints(root: Instance): { Footprint }
+	local out = {}
+	for _, d in root:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 0.9 and not isCeiling(d) then
+			local cf, half = d.CFrame, d.Size / 2
+			local ex = math.abs(cf.RightVector.X) * half.X + math.abs(cf.UpVector.X) * half.Y + math.abs(cf.LookVector.X) * half.Z
+			local ez = math.abs(cf.RightVector.Z) * half.X + math.abs(cf.UpVector.Z) * half.Y + math.abs(cf.LookVector.Z) * half.Z
+			table.insert(out, { part = d, minX = cf.X - ex, maxX = cf.X + ex, minZ = cf.Z - ez, maxZ = cf.Z + ez, area = 4 * ex * ez })
+		end
+	end
+	return out
+end
+
+-- Colours a minimap square after the part under its middle whose footprint is closest to its size.
+local function colorFor(shape: { any }, parts: { Footprint }): string
+	local x, z, area = shape[1], shape[2], shape[3] * shape[4]
+	local best, bestScore = nil, math.huge
+	for _, f in parts do
+		if x >= f.minX and x <= f.maxX and z >= f.minZ and z <= f.maxZ then
+			local score = math.abs(math.log((f.area + 1) / (area + 1)))
+			if score < bestScore then
+				best, bestScore = f.part, score
+			end
+		end
+	end
+	return if best then shownColor(best):ToHex() else DEFAULT_SHAPE_COLOR
+end
+
+local function publishMinimap(root: Instance)
+	local shapes = {}
+	local json = root:GetAttribute("MinimapShapes")
+	local ok, decoded = pcall(function()
+		return if type(json) == "string" then HttpService:JSONDecode(json) else nil
+	end)
+	if ok and type(decoded) == "table" and #decoded > 0 then
+		local parts = footprints(root)
+		for _, shape in decoded do
+			if #shapes < MAX_SHAPES then
+				table.insert(shapes, { shape[1], shape[2], shape[3], shape[4], shape[5], colorFor(shape, parts) })
+			end
+		end
+	else
 		for _, d in root:GetDescendants() do
-			if d:IsA("BasePart") and d.Transparency < 0.9 and d.Size.Y >= Config.U(1.5) and #shapes < MAX_SHAPES then
+			if d:IsA("BasePart") and d.Transparency < 0.9 and d.Size.Y >= Config.U(1.5) and not isCeiling(d) and #shapes < MAX_SHAPES then
 				local cf, size = d.CFrame, d.Size
 				local _, yaw = cf:ToOrientation()
 				if math.abs(cf.UpVector.Y) > 0.9 then
-					table.insert(shapes, { r(cf.X), r(cf.Z), r(size.X), r(size.Z), r(math.deg(yaw)) })
+					table.insert(shapes, { round1(cf.X), round1(cf.Z), round1(size.X), round1(size.Z), round1(math.deg(yaw)), shownColor(d):ToHex() })
 				end
 			end
 		end
-		json = HttpService:JSONEncode(shapes)
 	end
 	local value = ReplicatedStorage:FindFirstChild("MinimapShapes")
 	if not value then
@@ -77,7 +136,7 @@ local function publishMinimap(root: Instance)
 		value.Name = "MinimapShapes"
 		value.Parent = ReplicatedStorage
 	end
-	(value :: StringValue).Value = json :: string
+	(value :: StringValue).Value = HttpService:JSONEncode(shapes)
 end
 
 function MapService.Load(levelId: string): Levels.Level
