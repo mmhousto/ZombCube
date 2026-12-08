@@ -261,6 +261,9 @@ function Spaceship.Build(root: Instance)
 		end)
 		-- The middle hallway's runner (a grate in Unity) uses the floors' texture.
 		Imported.Restyle(root, "Corridor Runner", Surfaces.Ship_Floor)
+		-- Unity gave this one piece a copy of the bulkhead material ("Ship_Bulkhead 1"); the texture
+		-- didn't carry over to it, so give it the same bulkhead surface as the rest of the wall.
+		Imported.Restyle(root, "Hangar Fore Wall 6", Surfaces.Ship_Bulkhead)
 		return
 	end
 	-- Otherwise the builder-script version (older: a few pickups may not sit on its floors).
