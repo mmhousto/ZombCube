@@ -28,18 +28,19 @@ return {
 		{ -18.889, 0, 60.444 },
 		{ 22.667, 0, -37.778 },
 	},
+	-- { x, y, z, Unity yaw in degrees }
 	HealthPacks = {
-		{ 37.285, 11.38, 49.587 },
-		{ -26.903, 3, 11.32 },
-		{ -37.225, 2.88, 56.667 },
-		{ 0, 11.378, -67.507 },
-		{ 29.744, 2.85, 8.5 },
+		{ 37.285, 11.38, 49.587, 90 },
+		{ -26.903, 3, 11.32, 0 },
+		{ -37.225, 2.88, 56.667, 270 },
+		{ 0, 11.378, -67.507, 180 },
+		{ 29.744, 2.85, 8.5, 90 },
 	},
 	Weapons = {
-		{ Weapon = "SMB", Position = { 22.667, 2.5, -67.502 } },
-		{ Weapon = "AB", Position = { -26.728, 2.5, 45.216 } },
-		{ Weapon = "Shotblaster", Position = { 26.234, 2.5, 18.966 } },
-		{ Weapon = "Sniper", Position = { 10.231, 2.552, 53.407 } },
+		{ Weapon = "SMB", Position = { 22.667, 2.5, -67.502 }, Yaw = 180 },
+		{ Weapon = "AB", Position = { -26.728, 2.5, 45.216 }, Yaw = 0 },
+		{ Weapon = "Shotblaster", Position = { 26.234, 2.5, 18.966 }, Yaw = 180 },
+		{ Weapon = "Sniper", Position = { 10.231, 2.552, 53.407 }, Yaw = 180 },
 	},
 	-- Point and spot lights {position, colour 0-1, range, intensity}: FBX export drops them.
 	Lights = {

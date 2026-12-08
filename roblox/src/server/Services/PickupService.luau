@@ -48,7 +48,7 @@ local function label(parent: BasePart, text: string, color: Color3): BillboardGu
 	return gui
 end
 
-local function marker(name: string, size: Vector3, color: Color3, position: Vector3): Part
+local function marker(name: string, size: Vector3, color: Color3, position: Vector3, yaw: number?): Part
 	local p = Instance.new("Part")
 	p.Name = name
 	p.Anchored = true
@@ -58,9 +58,16 @@ local function marker(name: string, size: Vector3, color: Color3, position: Vect
 	p.Size = size
 	p.Color = color
 	p.Material = Enum.Material.Neon
-	p.Position = position
+	p.CFrame = CFrame.new(position) * CFrame.Angles(0, math.rad(yaw or 0), 0)
 	p.Parent = folder
 	return p
+end
+
+-- A pickup's turn in Roblox from its Unity yaw (degrees). The pickups lie flat against walls: the
+-- Unity prefabs' flat side faces local X, the markers here face local Z, so add a quarter turn; and
+-- the level's Z is flipped (Config.ToWorld), which turns the angle the other way.
+local function itemYaw(unityYaw: any): number
+	return 90 - (if type(unityYaw) == "number" then unityYaw else 90)
 end
 
 -- Unity marker positions are on the floor; place the item a little above it.
@@ -77,7 +84,7 @@ local function runOf(player: Player): GameState.Run?
 end
 
 local function addHealthPack(unityPos: { number })
-	local part = marker("HealthPack", Vector3.new(U(1.2), U(1.2), U(0.4)), Color3.fromRGB(255, 60, 60), itemPosition(unityPos))
+	local part = marker("HealthPack", Vector3.new(U(1.2), U(1.2), U(0.4)), Color3.fromRGB(255, 60, 60), itemPosition(unityPos), itemYaw(unityPos[4]))
 	label(part, "+", Color3.new(1, 1, 1))
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = `HP [Cost: {Config.HealthPack.Cost}]`
@@ -141,9 +148,9 @@ function PickupService.GiveWeapon(player: Player, run: GameState.Run, weaponId: 
 	GameState.Sync(player)
 end
 
-local function addWeaponPickup(weaponId: string, unityPos: { number })
+local function addWeaponPickup(weaponId: string, unityPos: { number }, unityYaw: number?)
 	local def = Config.Weapons[weaponId]
-	local part = marker("WeaponPickup " .. weaponId, Vector3.new(U(1.6), U(0.8), U(0.4)), Color3.fromRGB(255, 170, 0), itemPosition(unityPos))
+	local part = marker("WeaponPickup " .. weaponId, Vector3.new(U(1.6), U(0.8), U(0.4)), Color3.fromRGB(255, 170, 0), itemPosition(unityPos), itemYaw(unityYaw))
 	label(part, def.Name, Color3.fromRGB(255, 220, 120))
 	-- Show the imported blaster model (Shared/Assets) in place of the orange block, if there is one.
 	local model = Assets.Blaster(weaponId)
@@ -364,7 +371,7 @@ function PickupService.Load(level: any)
 		addHealthPack(pos)
 	end
 	for _, spot in level.Weapons do
-		addWeaponPickup(spot.Weapon, spot.Position)
+		addWeaponPickup(spot.Weapon, spot.Position, spot.Yaw)
 	end
 end
 

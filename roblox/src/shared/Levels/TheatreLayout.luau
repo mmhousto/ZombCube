@@ -26,18 +26,19 @@ return {
 	},
 	BossSpawns = {
 	},
+	-- { x, y, z, Unity yaw in degrees }
 	HealthPacks = {
-		{ -5.59, 10.436, -8.9 },
-		{ -34.43, 3, -56.27 },
-		{ 0, 5.147, 38.172 },
-		{ 26.29, 2.878, -56.28 },
-		{ 39.24, 2.85, 17.74 },
+		{ -5.59, 10.436, -8.9, 0 },
+		{ -34.43, 3, -56.27, 180 },
+		{ 0, 5.147, 38.172, 180 },
+		{ 26.29, 2.878, -56.28, 180 },
+		{ 39.24, 2.85, 17.74, 90 },
 	},
 	Weapons = {
-		{ Weapon = "SMB", Position = { 18.889, 10.056, -56.21 } },
-		{ Weapon = "AB", Position = { -29.78, 10.056, -10.71 } },
-		{ Weapon = "Shotblaster", Position = { -23.37, 4.767, 48.16 } },
-		{ Weapon = "Sniper", Position = { -39.246, 12.322, 46.12 } },
+		{ Weapon = "SMB", Position = { 18.889, 10.056, -56.21 }, Yaw = 180 },
+		{ Weapon = "AB", Position = { -29.78, 10.056, -10.71 }, Yaw = 270 },
+		{ Weapon = "Shotblaster", Position = { -23.37, 4.767, 48.16 }, Yaw = 0 },
+		{ Weapon = "Sniper", Position = { -39.246, 12.322, 46.12 }, Yaw = 270 },
 	},
 	-- Point and spot lights {position, colour 0-1, range, intensity}: FBX export drops them.
 	Lights = {

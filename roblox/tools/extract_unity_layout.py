@@ -304,7 +304,8 @@ def guid_of(path):
 
 
 def prefab_instances(scene_text, guid):
-    """Root positions of the scene's instances of one prefab (parented at the scene root)."""
+    """Root positions and yaws (degrees about Y) of the scene's instances of one prefab (parented
+    at the scene root)."""
     out = []
     for block in re.split(r"\n--- ", scene_text):
         if not block.startswith("!u!1001 ") or ("m_SourcePrefab: {fileID: 100100000, guid: " + guid) not in block:
@@ -312,7 +313,13 @@ def prefab_instances(scene_text, guid):
         pos = {}
         for m in re.finditer(r"propertyPath: m_LocalPosition\.([xyz])\n\s+value: (-?[\d.e-]+)", block):
             pos.setdefault(m.group(1), float(m.group(2)))
-        out.append((pos.get("x", 0.0), pos.get("y", 0.0), pos.get("z", 0.0)))
+        rot = {}
+        for m in re.finditer(r"propertyPath: m_LocalRotation\.([xyzw])\n\s+value: (-?[\d.e-]+)", block):
+            rot.setdefault(m.group(1), float(m.group(2)))
+        # Pickups only turn about Y: yaw from the quaternion's y and w.
+        yaw = math.degrees(2 * math.atan2(rot.get("y", 0.0), rot.get("w", 1.0))) % 360
+        yaw = round(yaw, 1) % 360
+        out.append(((pos.get("x", 0.0), pos.get("y", 0.0), pos.get("z", 0.0)), yaw))
     return out
 
 
@@ -358,8 +365,8 @@ def extract(name, scene_rel, prefab_rel):
     scene_text = open(scene_path, encoding="utf-8").read()
     health, weapons = [], []
     for prefab, kind in PICKUP_PREFABS.items():
-        for pos in prefab_instances(scene_text, guid_of(os.path.join(ASSETS, "Prefabs", prefab))):
-            (health if kind == "HealthPack" else weapons).append((kind, pos))
+        for pos, yaw in prefab_instances(scene_text, guid_of(os.path.join(ASSETS, "Prefabs", prefab))):
+            (health if kind == "HealthPack" else weapons).append((kind, pos, yaw))
 
     lights = []
     centres = {}
@@ -398,10 +405,10 @@ def extract(name, scene_rel, prefab_rel):
     lines += ["\t\t%s," % fmt(p) for p in enemies]
     lines += ["\t},", "\tBossSpawns = {"]
     lines += ["\t\t%s," % fmt(p) for p in bosses]
-    lines += ["\t},", "\tHealthPacks = {"]
-    lines += ["\t\t%s," % fmt(p) for _, p in health]
+    lines += ["\t},", "\t-- { x, y, z, Unity yaw in degrees }", "\tHealthPacks = {"]
+    lines += ["\t\t%s, %s }," % (fmt(p)[:-2], num(y)) for _, p, y in health]
     lines += ["\t},", "\tWeapons = {"]
-    lines += ["\t\t{ Weapon = \"%s\", Position = %s }," % (k, fmt(p)) for k, p in weapons]
+    lines += ["\t\t{ Weapon = \"%s\", Position = %s, Yaw = %s }," % (k, fmt(p), num(y)) for k, p, y in weapons]
     lines += ["\t},", "\t-- Point and spot lights {position, colour 0-1, range, intensity}: FBX export drops them.", "\tLights = {"]
     lines += ["\t\t{ Position = %s, Color = %s, Range = %s, Intensity = %s }," % (fmt(p), fmt(c), num(r), num(i)) for p, c, r, i in lights]
     lines += ["\t},", "\t-- Centres of uniquely named meshes, used to line up the FBX import (Levels/Imported.luau).", "\tAnchors = {"]

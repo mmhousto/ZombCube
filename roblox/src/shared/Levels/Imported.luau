@@ -31,8 +31,8 @@ export type Layout = {
 	PlayerSpawns: { { number } },
 	EnemySpawns: { { number } },
 	BossSpawns: { { number } },
-	HealthPacks: { { number } },
-	Weapons: { { Weapon: string, Position: { number } } },
+	HealthPacks: { { number } }, -- { x, y, z, yaw? }
+	Weapons: { { Weapon: string, Position: { number }, Yaw: number? } },
 	Lights: { LightSpec }?,
 	Anchors: { { Name: string, Position: { number } } }?,
 	Boxes: { { any } }?, -- { centre, size, Unity material name, built-in cube? }

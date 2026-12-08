@@ -4,7 +4,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-export type WeaponSpot = { Weapon: string, Position: { number } }
+export type WeaponSpot = { Weapon: string, Position: { number }, Yaw: number? } -- Yaw: Unity degrees
 
 export type Level = {
 	Id: string,
