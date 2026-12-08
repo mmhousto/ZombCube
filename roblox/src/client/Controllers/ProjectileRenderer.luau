@@ -141,6 +141,18 @@ local function onEnded(id: number, _position: Vector3?)
 	end
 end
 
+-- The server's shot bounced off a cube: follow it from there (carried forward to now).
+local function onBounced(id: number, position: Vector3, velocity: Vector3, serverTime: number)
+	local s = shown[id]
+	if not s then
+		return
+	end
+	local dt = math.clamp(workspace:GetServerTimeNow() - serverTime, 0, 0.5)
+	s.vel = velocity - Vector3.new(0, s.gravity * dt, 0)
+	s.pos = position + velocity * dt - Vector3.new(0, 0.5 * s.gravity * dt * dt, 0)
+	s.part.Position = s.pos
+end
+
 local function onExplosion(position: Vector3, radius: number)
 	local e = Instance.new("Explosion")
 	e.Position = position
@@ -154,6 +166,7 @@ end
 function ProjectileRenderer.Start()
 	Remotes.Event("ProjectileSpawned").OnClientEvent:Connect(onSpawned)
 	Remotes.Event("ProjectileEnded").OnClientEvent:Connect(onEnded)
+	Remotes.Event("ProjectileBounced").OnClientEvent:Connect(onBounced)
 	Remotes.Event("Explosion").OnClientEvent:Connect(onExplosion)
 
 	RunService.RenderStepped:Connect(function(dt)

@@ -46,6 +46,7 @@ type Live = {
 	pierced: { [Instance]: boolean },
 	owner: Player?,
 	targetParams: RaycastParams?,
+	targets: Instance?,
 	targetRadius: number,
 	history: { { t: number, pos: Vector3 } }, -- recent positions, for checking reported hits
 }
@@ -58,6 +59,7 @@ local live: { [number]: Live } = {}
 local nextId = 0
 local spawnedEvent: RemoteEvent
 local endedEvent: RemoteEvent
+local bouncedEvent: RemoteEvent
 
 -- Folders whose parts projectiles never collide with (characters are added per projectile).
 Projectiles.IgnoreFolders = {} :: { Instance }
@@ -98,6 +100,7 @@ function Projectiles.Spawn(spec: Spec): number
 		pierced = {},
 		owner = spec.Owner,
 		targetParams = nil,
+		targets = spec.Targets,
 		targetRadius = spec.TargetRadius or 0.5,
 		history = { { t = os.clock(), pos = spec.Origin } },
 	}
@@ -174,6 +177,11 @@ local function respond(p: Live, response: HitResponse, instance: Instance, hitPo
 		end
 		p.vel = reflected
 		p.pos = hitPos + normal * 0.05
+		-- Off a cube: clients may no longer have that cube (the hit removed it before their copy of
+		-- the shot got there), so tell them about the bounce. Walls they bounce off by themselves.
+		if p.targets and instance:IsDescendantOf(p.targets) then
+			bouncedEvent:FireAllClients(p.id, p.pos, p.vel, workspace:GetServerTimeNow())
+		end
 	end
 	return false
 end
@@ -249,6 +257,7 @@ end
 function Projectiles.Start()
 	spawnedEvent = Remotes.Event("ProjectileSpawned")
 	endedEvent = Remotes.Event("ProjectileEnded")
+	bouncedEvent = Remotes.Event("ProjectileBounced")
 	RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
 		for id, p in live do
