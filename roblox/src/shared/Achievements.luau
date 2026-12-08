@@ -7,8 +7,8 @@
 -- still earned and shown in-game.
 --
 -- Changes from Unity: Roblox has no separate Party mode, so "Let's Party" is left out and
--- "Stayin' Alive Together" counts co-op games. Roblox names can't be changed in-game, so "NGamer1"
--- unlocks for a player whose display name is NGamer1.
+-- "Stayin' Alive Together" counts co-op games. "NGamer1" (change your player name) is left out:
+-- Roblox names can't be changed in-game.
 
 export type Stat = "CubesEliminated" | "ProjectilesFired" | "TotalPointsEarned" | "ArenaSoloWave" | "ArenaCoopWave"
 
@@ -29,7 +29,6 @@ Achievements.List = {
 	{ Id = "stayin_alive_solo", Name = "Stayin' Alive Alone", Description = "Reach wave 50 in the Arena in Solo.", Stat = "ArenaSoloWave", Target = 50, BadgeId = 0 },
 	{ Id = "stayin_alive_party", Name = "Stayin' Alive Together", Description = "Reach wave 50 in the Arena in CO-OP.", Stat = "ArenaCoopWave", Target = 50, BadgeId = 0 },
 	{ Id = "ricochet_king", Name = "Ricochet King", Description = "Eliminate 5 ZombCubes with a single projectile.", Target = 1, BadgeId = 0 },
-	{ Id = "n_gamer_1", Name = "NGamer1", Description = "Play as NGamer1.", Target = 1, BadgeId = 0 },
 	{ Id = "cube_destroyer_i", Name = "Cube Destroyer I", Description = "Eliminate 10,000 ZombCubes.", Stat = "CubesEliminated", Target = 10000, BadgeId = 0 },
 	{ Id = "cube_destroyer_ii", Name = "Cube Destroyer II", Description = "Eliminate 100,000 ZombCubes.", Stat = "CubesEliminated", Target = 100000, BadgeId = 0 },
 	{ Id = "cube_destroyer_iii", Name = "Cube Destroyer III", Description = "Eliminate 1,000,000 ZombCubes.", Stat = "CubesEliminated", Target = 1000000, BadgeId = 0 },

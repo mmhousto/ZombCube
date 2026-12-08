@@ -273,9 +273,6 @@ local function onLoaded(player: Player)
 	if not profile then
 		return
 	end
-	if player.DisplayName == "NGamer1" or player.Name == "NGamer1" then
-		StatsService.Unlock(player, "n_gamer_1")
-	end
 	StatsService.Check(player)
 	-- Badges created after the achievement was earned.
 	for id in profile.Achievements do
