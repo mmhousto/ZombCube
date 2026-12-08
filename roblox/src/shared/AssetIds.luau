@@ -44,8 +44,11 @@ AssetIds.PowerupIcons = {
 	FullyAuto = id(139279654996777),
 	TripleShot = id(80673447277133),
 	SpeedBoost = id(115904742566144),
-	MaxNades = id(132875784056179), -- Grenades-transparent.png, also the HUD grenade icon
+	MaxNades = id(132875784056179), -- Grenades-transparent.png
 }
+
+-- The HUD's grenade count, one icon per grenade (grenade.png).
+AssetIds.GrenadeIcon = id(109999979103272)
 
 -- Level pictures for the level vote (LevelDatabase.asset; the Arena uses sciFiLevel.png, as the
 -- main menu does).

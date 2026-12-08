@@ -60,7 +60,7 @@ function HudController.Start()
 		icon.BackgroundTransparency = 1
 		icon.Position = UDim2.new(1, -20 - i * 30, 1, -36)
 		icon.Size = UDim2.new(0, 26, 0, 26)
-		icon.Image = AssetIds.PowerupIcons.MaxNades
+		icon.Image = AssetIds.GrenadeIcon
 		icon.Parent = gui
 		nadeIcons[i] = icon
 	end
