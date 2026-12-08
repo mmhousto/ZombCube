@@ -27,6 +27,8 @@ local EVENTS = {
 
 local FUNCTIONS = {
 	"Store", -- (action: "Buy" | "Equip", slot: "Blaster" | "Skin", cosmeticId: string) -> (ok, message)
+	"Stats", -- () -> { Stats, BestWaves, Unlocked, Progress }? the caller's own stats and achievements
+	"Leaderboard", -- (boardKey: string) -> { Key, Rows: { {Rank, Name, Value, UserId} }, Mine }?
 }
 
 local folder: Folder

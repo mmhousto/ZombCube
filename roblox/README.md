@@ -112,7 +112,13 @@ These need the Unity Editor or your Roblox account, so they couldn't be done fro
    in that folder (`TripleShotPowerup`, `FullyAutoPowerup`, `GrenadePowerUp`), else their icon.
    Blasters are `ReplicatedStorage.Assets.Blasters` (see `src/shared/Assets.luau`); x2/x3 drops show their text. **Check each third-party pack's licence** (Sci-Fi Texture Pack,
    Lowylpoly, MATTS, JakesMagicalBox, StarterAssets): some asset-store licences don't allow re-uploading.
-3. **Main menu / cutscene, settings screen, stats screens** from Unity aren't ported yet; the game drops
+3. **Stats, leaderboards and achievements.** The **Stats (N)** screen shows lifetime stats and best waves,
+   the global leaderboards (highest wave per level and mode, and lifetime cubes and points; OrderedDataStores,
+   `src/shared/Leaderboards.luau`) and the achievements (`src/shared/Achievements.luau`, the Unity list). The
+   player list shows each player's Score and Cubes this game. To make achievements Roblox badges, create a badge
+   per achievement on the Creator Hub and put its ID in `BadgeId`; players who already earned one get the badge
+   when they next join. Leaderboards and saving need Studio API access (Game Settings > Security) to test in Studio.
+4. **Main menu / cutscene, settings screen** from Unity aren't ported yet; the game drops
    players straight into the current match, with the store on **B**.
 
 ## Checking the code

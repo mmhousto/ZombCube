@@ -12,6 +12,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local GameState = require(script.Parent.GameState)
 local Projectiles = require(script.Parent.Projectiles)
 local EnemyService = require(script.Parent.EnemyService)
+local StatsService = require(script.Parent.StatsService)
 local PickupService = require(script.Parent.PickupService)
 
 local U = Config.U
@@ -58,6 +59,7 @@ local FRIENDLY_FIRE_GAP = 2
 -- What one player projectile does when it hits something.
 local function makeOnHit(shooter: Player, pierce: boolean, maxHits: number)
 	local hits = 0
+	local kills = 0
 	local hitPlayer = false
 	local function onHit(result: RaycastResult, position: Vector3): Projectiles.HitResponse
 		local hitPart = result.Instance :: BasePart
@@ -86,6 +88,10 @@ local function makeOnHit(shooter: Player, pierce: boolean, maxHits: number)
 		hits += 1
 		if outcome == "Killed" and enemy then -- shields and armor don't drop power-ups
 			PickupService.MaybeDrop(enemy.Root.Position)
+			kills += 1
+			if kills >= 5 then
+				StatsService.Unlock(shooter, "ricochet_king") -- Projectile.cs: 5 cubes with one shot
+			end
 		end
 		if pierce then
 			if hits >= maxHits then

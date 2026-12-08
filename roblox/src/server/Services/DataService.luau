@@ -25,6 +25,7 @@ export type Profile = {
 	Skin: string,
 	Stats: { CubesEliminated: number, TotalPointsEarned: number, ProjectilesFired: number },
 	BestWaves: { [string]: number }, -- "levelId/mode" -> wave
+	Achievements: { [string]: boolean }, -- unlocked achievement ids (Shared/Achievements)
 	Receipts: { string }, -- recent Developer Product purchase ids, oldest first
 	SessionLock: { JobId: string, Time: number }?,
 }
@@ -40,6 +41,7 @@ local function newProfile(): Profile
 		Skin = Cosmetics.Default,
 		Stats = { CubesEliminated = 0, TotalPointsEarned = 0, ProjectilesFired = 0 },
 		BestWaves = {},
+		Achievements = {},
 		Receipts = {},
 	}
 end

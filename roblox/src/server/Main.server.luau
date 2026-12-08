@@ -11,10 +11,12 @@ local EnemyService = require(Services.EnemyService)
 local PickupService = require(Services.PickupService)
 local CombatService = require(Services.CombatService)
 local GameService = require(Services.GameService)
+local StatsService = require(Services.StatsService)
 
 DataService.Start()
 PurchaseService.Start() -- set ProcessReceipt early so pending purchases are granted on join
 StoreService.Start()
+StatsService.Start() -- leaderstats and the stats remotes
 Projectiles.Start()
 EnemyService.Start() -- registers collision groups used by GameService
 PickupService.Start() -- creates workspace.Pickups before CombatService uses it

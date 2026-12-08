@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local DataService = require(script.Parent.DataService)
+local StatsService = require(script.Parent.StatsService)
 
 export type WeaponState = { Owned: boolean, Clip: number, Reserve: number }
 
@@ -113,6 +114,8 @@ function GameState.NewRun(player: Player): Run
 	}
 	GameState.Runs[player] = run
 	GameState.Sync(player)
+	player:SetAttribute("RunCubes", 0)
+	StatsService.GameStarted(player)
 	return run
 end
 
@@ -139,10 +142,12 @@ function GameState.CubeEliminated(player: Player?)
 	local run = GameState.Runs[player]
 	if run then
 		run.CubesEliminated += 1
+		player:SetAttribute("RunCubes", run.CubesEliminated)
 	end
 	local profile = DataService.Get(player)
 	if profile then
 		profile.Stats.CubesEliminated += 1
+		StatsService.Check(player)
 	end
 end
 
@@ -206,7 +211,9 @@ function GameState.BankRun(player: Player, skipSave: boolean?)
 		mode = "Solo"
 	end
 	local key = GameState.LevelId .. "/" .. mode
+	local improved = GameState.Wave > (profile.BestWaves[key] or 0)
 	profile.BestWaves[key] = math.max(profile.BestWaves[key] or 0, GameState.Wave)
+	StatsService.GameEnded(player, key, improved)
 	run.Points = 0
 	run.ShotsFired = 0
 	DataService.Replicate(player)
