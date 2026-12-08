@@ -15,6 +15,7 @@ local EnemyService = require(script.Parent.EnemyService)
 local PickupService = require(script.Parent.PickupService)
 
 local U = Config.U
+local HIT_RADIUS = 0.6 -- studs: a player projectile's radius against the cubes
 local CombatService = {}
 
 local MAX_ORIGIN_OFFSET = 8 -- studs between the claimed muzzle and the character's head
@@ -97,6 +98,28 @@ local function makeOnHit(shooter: Player, pierce: boolean, maxHits: number)
 	return onHit
 end
 
+-- A hit the shooter's client saw (its view of the cubes lags the server's). It counts if the cube
+-- was close to where this player's projectile actually flew: within the cube's size, plus how far
+-- a cube moves in the player's round trip, plus a little.
+local function claimHit(player: Player, id: any, part: any)
+	if type(id) ~= "number" or typeof(part) ~= "Instance" or not part:IsA("BasePart") then
+		return
+	end
+	if Projectiles.Owner(id) ~= player then
+		return
+	end
+	local enemy = EnemyService.EnemyOf(part)
+	if not enemy then
+		return
+	end
+	local ping = math.clamp(player:GetNetworkPing(), 0, 0.3)
+	local tolerance = part.Size.Magnitude / 2 + HIT_RADIUS + U(1) + enemy.Humanoid.WalkSpeed * (0.15 + 2 * ping)
+	local distance = Projectiles.PathDistance(id, part.Position, part)
+	if distance and distance <= tolerance then
+		Projectiles.ApplyHit(id, part)
+	end
+end
+
 local function launch(player: Player, weapon: Config.WeaponDef, origin: Vector3, direction: Vector3)
 	local speed = U(weapon.LaunchVelocity * Config.Projectile.ForceToSpeed)
 	local kind = if weapon.Pierce then "Sniper" elseif weapon.Pellets then "Pellet" else "Bullet"
@@ -111,6 +134,9 @@ local function launch(player: Player, weapon: Config.WeaponDef, origin: Vector3,
 			Ignore = { PickupService.Folder(), player.Character :: Instance },
 			HitCharacters = true, -- to notice teammates (friendly-fire line); onHit lets them through
 			OnHit = onHit,
+			Owner = player,
+			Targets = EnemyService.Folder(),
+			TargetRadius = HIT_RADIUS,
 		})
 	end
 	local function spread(dir: Vector3, degrees: number): Vector3
@@ -285,6 +311,7 @@ function CombatService.Start()
 	Remotes.Event("Reload").OnServerEvent:Connect(CombatService.Reload)
 	Remotes.Event("Swap").OnServerEvent:Connect(swap)
 	Remotes.Event("ThrowGrenade").OnServerEvent:Connect(throwGrenade)
+	Remotes.Event("ClaimHit").OnServerEvent:Connect(claimHit)
 	table.insert(Projectiles.IgnoreFolders, PickupService.Folder())
 end
 

@@ -8,7 +8,8 @@
 -- route to the player (a "safe spot") does it take shortcuts, hopping onto ledges up to about its
 -- height and climbing anything taller. It never climbs a part with the attribute NoClimb (the
 -- levels' outer walls, see Levels/Imported.luau). On levels with ClimbWalls (the Arena, whose
--- doorways are too narrow for the cubes) it skips routes and goes straight over any wall.
+-- doorways are too narrow for the cubes) it skips routes and goes straight over any wall. A cube
+-- that stays in one spot too long (caught on something) takes shortcuts for a while, too.
 
 local PathfindingService = game:GetService("PathfindingService")
 local PhysicsService = game:GetService("PhysicsService")
@@ -40,6 +41,9 @@ export type Enemy = {
 	Climbing: boolean,
 	Shortcut: boolean, -- no walking route to the target: hop and climb
 	Goal: Vector3?, -- where it's walking to (Humanoid.MoveDirection isn't set for MoveTo)
+	Spot: Vector3, -- where it was when it last made real progress
+	SpotTime: number,
+	ForcedUntil: number, -- stuck in one spot: straight at the target, with shortcuts, until then
 	ClimbStart: number,
 	StuckSince: number?,
 }
@@ -56,6 +60,9 @@ local MAX_PATH_JOBS = 6
 local THINK_INTERVAL = 0.25
 local FACE_SCALE = 0.7 -- the face sprite's share of the cube's front
 local MAX_CLIMB_TIME = 8 -- seconds up one wall before letting go (and trying again)
+local STUCK_TIME = 2.5 -- seconds in about the same spot before a cube takes shortcuts
+local STUCK_DISTANCE = 2 -- Unity units it must move to count as progress
+local FORCED_TIME = 6 -- seconds of shortcuts once stuck
 
 local bossDied = Instance.new("BindableEvent")
 EnemyService.BossDied = bossDied.Event -- (killer: Player?)
@@ -159,6 +166,9 @@ function EnemyService.Spawn(kind: string, position: Vector3, armored: boolean?):
 		Climbing = false,
 		Shortcut = false,
 		Goal = nil,
+		Spot = position,
+		SpotTime = os.clock(),
+		ForcedUntil = 0,
 		ClimbStart = 0,
 		StuckSince = nil,
 	}
@@ -332,6 +342,11 @@ function EnemyService.SetClimbWalls(value: boolean)
 	climbWalls = value
 end
 
+-- The cube a part belongs to (its body, armor or shield), or nil.
+function EnemyService.EnemyOf(inst: Instance): Enemy?
+	return partToEnemy[inst :: any]
+end
+
 function EnemyService.Folder(): Folder
 	return folder
 end
@@ -438,7 +453,14 @@ local function think(enemy: Enemy, players: { Player }, now: number)
 	end
 
 	local from = enemy.Root.Position
-	if climbWalls then
+	-- Stuck in about the same spot while chasing: take shortcuts for a while.
+	if (from - enemy.Spot).Magnitude > U(STUCK_DISTANCE) then
+		enemy.Spot, enemy.SpotTime = from, now
+	elseif now - enemy.SpotTime > STUCK_TIME and (target - from).Magnitude > enemy.Root.Size.X * 2 then
+		enemy.ForcedUntil = now + FORCED_TIME
+		enemy.Spot, enemy.SpotTime = from, now
+	end
+	if climbWalls or now < enemy.ForcedUntil then
 		enemy.Path = nil
 		enemy.Shortcut = true
 		walkTo(enemy, target)
@@ -508,13 +530,20 @@ local function negotiate(enemy: Enemy, now: number)
 		enemy.StuckSince = nil
 	end
 	local stuck = enemy.StuckSince ~= nil and now - enemy.StuckSince > 0.5
+	local forced = now < enemy.ForcedUntil
+	if forced and stuck and not blocked then
+		-- Caught on something its feet don't see: look for it higher up.
+		local mid = Vector3.new(root.Position.X, bottom + size * 0.5, root.Position.Z)
+		blocked = workspace:Raycast(mid, dir * look, losParams)
+			or workspace:Raycast(mid + Vector3.new(0, size * 0.4, 0), dir * look, losParams)
+	end
 
 	if enemy.Climbing then
 		-- Keep climbing while the wall is still there, then step forward onto the top.
 		local chest = Vector3.new(root.Position.X, bottom + size * 0.5, root.Position.Z)
 		local wall = workspace:Raycast(chest, dir * look, losParams) or workspace:Raycast(foot, dir * look, losParams)
 		local climbable = wall ~= nil and wall.Instance:GetAttribute("NoClimb") ~= true
-		if climbable and enemy.Shortcut and now - enemy.ClimbStart < MAX_CLIMB_TIME then
+		if climbable and (enemy.Shortcut or forced) and now - enemy.ClimbStart < MAX_CLIMB_TIME then
 			root.AssemblyLinearVelocity = dir * U(2) + Vector3.new(0, math.max(hum.WalkSpeed, U(8)), 0)
 		else
 			enemy.Climbing = false
@@ -532,7 +561,7 @@ local function negotiate(enemy: Enemy, now: number)
 	if rise and rise > 0.05 and rise <= size * 0.45 and grounded and not noClimb then
 		-- A step (stairs, kerbs): lift onto it.
 		root.CFrame += Vector3.new(0, rise + 0.05, 0) + dir * 0.2
-	elseif not enemy.Shortcut or noClimb then
+	elseif not (enemy.Shortcut or forced) or noClimb then
 		return -- a normal route goes around it (or it's an outer wall)
 	elseif rise and rise > 0.05 and grounded then
 		-- Shortcut, up to about its own height: hop.
@@ -542,6 +571,11 @@ local function negotiate(enemy: Enemy, now: number)
 		-- Shortcut, a wall or anything taller: climb it.
 		enemy.Climbing = true
 		enemy.ClimbStart = now
+		enemy.StuckSince = nil
+	elseif forced and stuck and grounded then
+		-- Caught on something it can't see at all: hop clear of it.
+		hum.JumpPower = math.sqrt(2 * workspace.Gravity * (size + 0.5))
+		hum.Jump = true
 		enemy.StuckSince = nil
 	end
 end

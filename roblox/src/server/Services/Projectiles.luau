@@ -3,6 +3,12 @@
 -- material (bounciness 1) and gravity; here each one is stepped every frame with a raycast
 -- from its last position, and its owner decides what a hit does through onHit.
 -- Clients only draw them: they get ProjectileSpawned / ProjectileEnded and simulate the same arc.
+--
+-- Hitting moving cubes: players see the cubes slightly behind where the server has them, so a shot
+-- that visibly hits can miss here. Two things make up for it: against Targets (the cubes) the
+-- projectile is a sphere of TargetRadius rather than a line, and the shooter's client reports the
+-- hits it sees (CombatService), which count when the cube was close to this projectile's actual
+-- path (PathDistance) and are applied with ApplyHit.
 
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,6 +28,9 @@ export type Spec = {
 	HitCharacters: boolean?, -- player projectiles pass through players; the boss's hit them
 	OnHit: ((result: RaycastResult, position: Vector3) -> HitResponse)?,
 	OnExpire: ((position: Vector3) -> ())?,
+	Owner: Player?, -- whose client may report hits for it
+	Targets: Instance?, -- a folder whose parts are hit as a sphere of TargetRadius
+	TargetRadius: number?,
 }
 
 type Live = {
@@ -35,7 +44,13 @@ type Live = {
 	onHit: ((RaycastResult, Vector3) -> HitResponse)?,
 	onExpire: ((Vector3) -> ())?,
 	pierced: { [Instance]: boolean },
+	owner: Player?,
+	targetParams: RaycastParams?,
+	targetRadius: number,
+	history: { { t: number, pos: Vector3 } }, -- recent positions, for checking reported hits
 }
+
+local HISTORY_SECONDS = 1.5
 
 local Projectiles = {}
 
@@ -81,9 +96,28 @@ function Projectiles.Spawn(spec: Spec): number
 		onHit = spec.OnHit,
 		onExpire = spec.OnExpire,
 		pierced = {},
+		owner = spec.Owner,
+		targetParams = nil,
+		targetRadius = spec.TargetRadius or 0.5,
+		history = { { t = os.clock(), pos = spec.Origin } },
 	}
+	if spec.Targets then
+		local tp = RaycastParams.new()
+		tp.FilterType = Enum.RaycastFilterType.Include
+		tp.FilterDescendantsInstances = { spec.Targets }
+		tp.RespectCanCollide = false
+		p.targetParams = tp
+	end
 	live[p.id] = p
-	spawnedEvent:FireAllClients(p.id, spec.Origin, spec.Velocity, spec.Kind, spec.Gravity, spec.Bounciness or 1)
+	spawnedEvent:FireAllClients(
+		p.id,
+		spec.Origin,
+		spec.Velocity,
+		spec.Kind,
+		spec.Gravity,
+		spec.Bounciness or 1,
+		if spec.Owner then spec.Owner.UserId else 0
+	)
 	return p.id
 end
 
@@ -92,6 +126,85 @@ function Projectiles.Remove(id: number)
 	if p then
 		finish(p, p.pos)
 	end
+end
+
+-- The projectile's owner, or nil if it isn't live.
+function Projectiles.Owner(id: number): Player?
+	local p = live[id]
+	return p and p.owner
+end
+
+-- How close the projectile has come to `point` over the last HISTORY_SECONDS (studs), or nil if it
+-- isn't live or has already gone through that part.
+function Projectiles.PathDistance(id: number, point: Vector3, part: Instance): number?
+	local p = live[id]
+	if not p or p.pierced[part] then
+		return nil
+	end
+	local best = (p.pos - point).Magnitude
+	local points = p.history
+	for i = 1, #points do
+		local a = points[i].pos
+		local b = if i < #points then points[i + 1].pos else p.pos
+		local ab = b - a
+		local t = if ab.Magnitude > 1e-6 then math.clamp((point - a):Dot(ab) / ab:Dot(ab), 0, 1) else 0
+		best = math.min(best, (a + ab * t - point).Magnitude)
+	end
+	return best
+end
+
+local function respond(p: Live, response: HitResponse, instance: Instance, hitPos: Vector3, normal: Vector3, vel: Vector3): boolean
+	if response == "Stop" then
+		finish(p, hitPos)
+		return true
+	elseif response == "Pierce" then
+		-- Keep flying through this object.
+		p.pierced[instance] = true
+		local list = p.params.FilterDescendantsInstances
+		table.insert(list, instance)
+		p.params.FilterDescendantsInstances = list
+		p.pos = hitPos
+		p.vel = vel
+	else
+		local reflected = vel - 2 * vel:Dot(normal) * normal
+		if p.bounciness < 1 then
+			-- Damp the part of the velocity along the normal.
+			local normalPart = reflected:Dot(normal) * normal
+			reflected = (reflected - normalPart) * (0.5 + 0.5 * p.bounciness) + normalPart * p.bounciness
+		end
+		p.vel = reflected
+		p.pos = hitPos + normal * 0.05
+	end
+	return false
+end
+
+-- Applies a hit the shooter's client reported (already checked by the caller), as if the
+-- projectile had struck `part` now. Returns false if the projectile isn't live.
+function Projectiles.ApplyHit(id: number, part: BasePart): boolean
+	local p = live[id]
+	if not p or p.pierced[part] or not p.onHit then
+		return false
+	end
+	local response = p.onHit({ Instance = part, Position = p.pos, Normal = Vector3.yAxis } :: any, p.pos)
+	if not live[p.id] then
+		return true
+	end
+	-- Bounce off the face of the part nearest the projectile.
+	local rel = part.CFrame:PointToObjectSpace(p.pos) / (part.Size / 2)
+	local ax = Vector3.new(math.abs(rel.X), math.abs(rel.Y), math.abs(rel.Z))
+	local localNormal = if ax.X >= ax.Y and ax.X >= ax.Z
+		then Vector3.new(math.sign(rel.X), 0, 0)
+		elseif ax.Y >= ax.Z then Vector3.new(0, math.sign(rel.Y), 0)
+		else Vector3.new(0, 0, math.sign(rel.Z))
+	local normal = part.CFrame:VectorToWorldSpace(localNormal)
+	if normal.Magnitude < 0.5 then
+		normal = -p.vel.Unit
+	end
+	if response ~= "Pierce" then
+		p.pierced[part] = true -- one reported hit per part
+	end
+	respond(p, response, part, p.pos, normal, p.vel)
+	return true
 end
 
 local function step(p: Live, dt: number)
@@ -104,6 +217,13 @@ local function step(p: Live, dt: number)
 		local vel = p.vel - Vector3.new(0, p.gravity * remaining, 0)
 		local move = (p.vel + vel) / 2 * remaining
 		local result = workspace:Raycast(p.pos, move, p.params)
+		if p.targetParams then
+			-- Against the cubes the projectile has a radius, so grazing shots count.
+			local t = workspace:Spherecast(p.pos, p.targetRadius, move, p.targetParams)
+			if t and not p.pierced[t.Instance] and (not result or (t.Position - p.pos).Magnitude < (result.Position - p.pos).Magnitude) then
+				result = t
+			end
+		end
 		if not result then
 			p.pos += move
 			p.vel = vel
@@ -119,27 +239,8 @@ local function step(p: Live, dt: number)
 		if not live[p.id] then
 			return -- removed by onHit
 		end
-		if response == "Stop" then
-			finish(p, hitPos)
+		if respond(p, response, result.Instance, hitPos, result.Normal, vel) then
 			return
-		elseif response == "Pierce" then
-			-- Keep flying through this object.
-			p.pierced[result.Instance] = true
-			local list = p.params.FilterDescendantsInstances
-			table.insert(list, result.Instance)
-			p.params.FilterDescendantsInstances = list
-			p.pos = hitPos
-			p.vel = vel
-		else
-			local n = result.Normal
-			local reflected = vel - 2 * vel:Dot(n) * n
-			if p.bounciness < 1 then
-				-- Damp the part of the velocity along the normal.
-				local normalPart = reflected:Dot(n) * n
-				reflected = (reflected - normalPart) * (0.5 + 0.5 * p.bounciness) + normalPart * p.bounciness
-			end
-			p.vel = reflected
-			p.pos = hitPos + n * 0.05
 		end
 		remaining *= (1 - fraction)
 	end
@@ -159,6 +260,12 @@ function Projectiles.Start()
 				endedEvent:FireAllClients(id, p.pos)
 			else
 				step(p, dt)
+				if live[id] then
+					table.insert(p.history, { t = now, pos = p.pos })
+					while #p.history > 2 and now - p.history[1].t > HISTORY_SECONDS do
+						table.remove(p.history, 1)
+					end
+				end
 			end
 		end
 	end)

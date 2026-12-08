@@ -58,10 +58,16 @@ type Shown = {
 	born: number,
 	trail: ParticleEmitter?,
 	owed: number,
+	claims: RaycastParams?, -- own shots: reports the cubes it hits to the server
+	claimed: { [Instance]: boolean },
 }
-local shown: { [number]: Shown } = {}
 
-local function onSpawned(id: number, origin: Vector3, velocity: Vector3, kind: string, gravity: number, bounciness: number)
+-- Same as CombatService's HIT_RADIUS.
+local HIT_RADIUS = 0.6
+local shown: { [number]: Shown } = {}
+local claimEvent = Remotes.Event("ClaimHit")
+
+local function onSpawned(id: number, origin: Vector3, velocity: Vector3, kind: string, gravity: number, bounciness: number, ownerId: number?)
 	local style = STYLE[kind] or STYLE.Bullet
 	local p = Instance.new("Part")
 	p.Shape = Enum.PartType.Ball
@@ -109,7 +115,16 @@ local function onSpawned(id: number, origin: Vector3, velocity: Vector3, kind: s
 		born = os.clock(),
 		trail = if kind == "Grenade" then nil else addTrail(p, kind, style.Size),
 		owed = 0,
+		claims = nil,
+		claimed = {},
 	}
+	local enemies = workspace:FindFirstChild("Enemies")
+	if ownerId == Players.LocalPlayer.UserId and kind ~= "Grenade" and enemies then
+		local cp = RaycastParams.new()
+		cp.FilterType = Enum.RaycastFilterType.Include
+		cp.FilterDescendantsInstances = { enemies }
+		shown[id].claims = cp
+	end
 end
 
 local function onEnded(id: number, _position: Vector3?)
@@ -150,6 +165,14 @@ function ProjectileRenderer.Start()
 			end
 			local vel = s.vel - Vector3.new(0, s.gravity * dt, 0)
 			local move = (s.vel + vel) / 2 * dt
+			if s.claims then
+				-- Own shot: tell the server which cube it hit here (it checks the claim).
+				local c = workspace:Spherecast(s.pos, HIT_RADIUS, move, s.claims)
+				if c and not s.claimed[c.Instance] then
+					s.claimed[c.Instance] = true
+					claimEvent:FireServer(id, c.Instance)
+				end
+			end
 			local hit = workspace:Raycast(s.pos, move, s.params)
 			if hit then
 				local n = hit.Normal
