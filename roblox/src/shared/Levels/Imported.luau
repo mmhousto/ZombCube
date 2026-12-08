@@ -432,6 +432,19 @@ function Imported.Restyle(root: Instance, partName: string, surface: LevelGeomet
 	return changed
 end
 
+-- Removes the named children of the imported part `parentName` (warns about any not found).
+function Imported.RemoveChildren(root: Instance, parentName: string, childNames: { string })
+	local parent = root:FindFirstChild(parentName, true)
+	for _, name in childNames do
+		local child = parent and parent:FindFirstChild(name)
+		if child then
+			child:Destroy()
+		else
+			warn(`Imported.RemoveChildren: no "{name}" under "{parentName}" in the level.`)
+		end
+	end
+end
+
 -- Swaps an imported part (by name) for plain boxes, each { centre, size } in Unity units, with
 -- `surface`: for a piece whose imported mesh is broken. The first box keeps its attributes and
 -- children; the rest copy its attributes.

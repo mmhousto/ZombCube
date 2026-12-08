@@ -77,6 +77,8 @@ function Arena.Build(root: Instance)
 	local imported = Imported.Find("ArenaMap", "arena")
 	if imported then
 		Imported.Place(imported, root, Layout, surfaceFor)
+		-- Two blocks set in the arch in Unity to close a safe spot; the cubes climb walls here instead.
+		Imported.RemoveChildren(root, "Arch__1_", { "Cube_3", "Cube__1__2" })
 		return
 	end
 
