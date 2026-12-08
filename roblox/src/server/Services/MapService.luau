@@ -1,6 +1,7 @@
 --!strict
 -- Builds the current level in workspace.Map and lifts its roof while a boss is alive (BossRoof.cs).
 
+local HttpService = game:GetService("HttpService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -48,6 +49,37 @@ function MapService.CleanWorkspace()
 	end
 end
 
+-- The minimap's shapes for clients: the Unity minimap squares of an imported level (Imported.Place),
+-- or else the footprints of the level's solid parts taller than a step. A StringValue in
+-- ReplicatedStorage, so every client has the whole map whatever streams in.
+local MAX_SHAPES = 1500
+local function publishMinimap(root: Instance)
+	local json = root:GetAttribute("MinimapShapes")
+	if type(json) ~= "string" then
+		local shapes = {}
+		local function r(n: number): number
+			return math.floor(n * 10 + 0.5) / 10
+		end
+		for _, d in root:GetDescendants() do
+			if d:IsA("BasePart") and d.Transparency < 0.9 and d.Size.Y >= Config.U(1.5) and #shapes < MAX_SHAPES then
+				local cf, size = d.CFrame, d.Size
+				local _, yaw = cf:ToOrientation()
+				if math.abs(cf.UpVector.Y) > 0.9 then
+					table.insert(shapes, { r(cf.X), r(cf.Z), r(size.X), r(size.Z), r(math.deg(yaw)) })
+				end
+			end
+		end
+		json = HttpService:JSONEncode(shapes)
+	end
+	local value = ReplicatedStorage:FindFirstChild("MinimapShapes")
+	if not value then
+		value = Instance.new("StringValue")
+		value.Name = "MinimapShapes"
+		value.Parent = ReplicatedStorage
+	end
+	(value :: StringValue).Value = json :: string
+end
+
 function MapService.Load(levelId: string): Levels.Level
 	local level = Levels.Get(levelId) or Levels.List[1]
 	local old = workspace:FindFirstChild("Map")
@@ -58,6 +90,7 @@ function MapService.Load(levelId: string): Levels.Level
 	local root = Instance.new("Model")
 	root.Name = "Map"
 	level.Build(root)
+	publishMinimap(root)
 	root.Parent = workspace
 	GameState.MapRoot = root
 	GameState.LevelId = level.Id

@@ -64,13 +64,24 @@ function Imported.Find(exactName: string, keyword: string): Instance?
 end
 
 -- Anchors every part (imported meshes come in unanchored and fall), removes scripts (a map is
--- geometry only; never run code that came with an import) and removes the Unity minimap icons
--- (flat squares that only the Unity minimap camera saw). Returns how many parts were unanchored.
+-- geometry only; never run code that came with an import) and hides the Unity minimap icons (flat
+-- squares that only the Unity minimap camera saw; Place reads them for the minimap, then removes
+-- them). Returns how many parts were unanchored.
+local function isMinimapIcon(d: Instance): boolean
+	return d:IsA("BasePart") and string.sub(d.Name, 1, 11) == "MinimapIcon"
+end
+
 function Imported.Sanitize(container: Instance): number
 	local fixed = 0
 	for _, d in container:GetDescendants() do
-		local minimapIcon = d:IsA("BasePart") and string.sub(d.Name, 1, 11) == "MinimapIcon"
-		if minimapIcon or d:IsA("BaseScript") or d:IsA("ModuleScript") then
+		if isMinimapIcon(d) then
+			local p = d :: BasePart
+			p.Anchored = true
+			p.Transparency = 1
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+		elseif d:IsA("BaseScript") or d:IsA("ModuleScript") then
 			d:Destroy()
 		elseif d:IsA("BasePart") and not d.Anchored then
 			d.Anchored = true
@@ -421,6 +432,33 @@ function Imported.Restyle(root: Instance, partName: string, surface: LevelGeomet
 	return changed
 end
 
+-- The minimap shapes: each Unity minimap square's footprint { x, z, width, depth, yaw degrees } in
+-- world studs, read once the map is lined up. The squares are removed afterwards.
+local function takeMinimapShapes(map: Instance): { { number } }
+	local shapes = {}
+	local function r(n: number): number
+		return math.floor(n * 10 + 0.5) / 10
+	end
+	for _, d in map:GetDescendants() do
+		if isMinimapIcon(d) then
+			local p = d :: BasePart
+			local _, yaw = p.CFrame:ToOrientation()
+			local right = p.CFrame.RightVector
+			local look = p.CFrame.LookVector
+			-- The flat side may face up along any local axis; use the two lying flat.
+			local w, depth = p.Size.X, p.Size.Z
+			if math.abs(right.Y) > 0.7 then
+				w = p.Size.Y
+			elseif math.abs(look.Y) > 0.7 then
+				depth = p.Size.Y
+			end
+			table.insert(shapes, { r(p.Position.X), r(p.Position.Z), r(w), r(depth), r(math.deg(yaw)) })
+			p:Destroy()
+		end
+	end
+	return shapes
+end
+
 -- Copies the level's model into the map root, anchored and aligned, with the scene's lights.
 function Imported.Place(source: Instance, root: Instance, layout: Layout, surfaceFor: SurfaceFor?)
 	local map = source:Clone()
@@ -444,6 +482,10 @@ function Imported.Place(source: Instance, root: Instance, layout: Layout, surfac
 		if typeof(offset) == "Vector3" then
 			map:PivotTo(CFrame.new(offset) * map:GetPivot())
 		end
+	end
+	local shapes = takeMinimapShapes(map)
+	if #shapes > 0 then
+		root:SetAttribute("MinimapShapes", game:GetService("HttpService"):JSONEncode(shapes))
 	end
 	if source:GetAttribute("KeepMeshes") ~= true then
 		rebuildBoxes(map, layout, surfaceFor)
