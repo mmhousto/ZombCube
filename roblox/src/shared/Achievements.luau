@@ -24,11 +24,11 @@ export type Achievement = {
 local Achievements = {}
 
 Achievements.List = {
-	{ Id = "lets_play", Name = "Let's Play", Description = "Play a Solo game.", Target = 1, BadgeId = 0 },
-	{ Id = "lets_play_together", Name = "Let's Play Together", Description = "Play a CO-OP game.", Target = 1, BadgeId = 0 },
-	{ Id = "stayin_alive_solo", Name = "Stayin' Alive Alone", Description = "Reach wave 50 in the Arena in Solo.", Stat = "ArenaSoloWave", Target = 50, BadgeId = 0 },
-	{ Id = "stayin_alive_party", Name = "Stayin' Alive Together", Description = "Reach wave 50 in the Arena in CO-OP.", Stat = "ArenaCoopWave", Target = 50, BadgeId = 0 },
-	{ Id = "ricochet_king", Name = "Ricochet King", Description = "Eliminate 5 ZombCubes with a single projectile.", Target = 1, BadgeId = 0 },
+	{ Id = "lets_play", Name = "Let's Play", Description = "Play a Solo game.", Target = 1, BadgeId = 2032181567889909 },
+	{ Id = "lets_play_together", Name = "Let's Play Together", Description = "Play a CO-OP game.", Target = 1, BadgeId = 3916453272964787 },
+	{ Id = "stayin_alive_solo", Name = "Stayin' Alive Alone", Description = "Reach wave 50 in the Arena on Solo.", Stat = "ArenaSoloWave", Target = 50, BadgeId = 472941025251762 },
+	{ Id = "stayin_alive_party", Name = "Stayin' Alive Together", Description = "Reach wave 50 in the Arena on CO-OP.", Stat = "ArenaCoopWave", Target = 50, BadgeId = 280479005046955 },
+	{ Id = "ricochet_king", Name = "Ricochet King", Description = "Eliminate 5 ZombCubes with a single projectile.", Target = 1, BadgeId = 3427775789142750 },
 	{ Id = "cube_destroyer_i", Name = "Cube Destroyer I", Description = "Eliminate 10,000 ZombCubes.", Stat = "CubesEliminated", Target = 10000, BadgeId = 0 },
 	{ Id = "cube_destroyer_ii", Name = "Cube Destroyer II", Description = "Eliminate 100,000 ZombCubes.", Stat = "CubesEliminated", Target = 100000, BadgeId = 0 },
 	{ Id = "cube_destroyer_iii", Name = "Cube Destroyer III", Description = "Eliminate 1,000,000 ZombCubes.", Stat = "CubesEliminated", Target = 1000000, BadgeId = 0 },
