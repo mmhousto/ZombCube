@@ -63,11 +63,12 @@ local function marker(name: string, size: Vector3, color: Color3, position: Vect
 	return p
 end
 
--- A pickup's turn in Roblox from its Unity yaw (degrees). The pickups lie flat against walls: the
--- Unity prefabs' flat side faces local X, the markers here face local Z, so add a quarter turn; and
--- the level's Z is flipped (Config.ToWorld), which turns the angle the other way.
-local function itemYaw(unityYaw: any): number
-	return 90 - (if type(unityYaw) == "number" then unityYaw else 90)
+-- A pickup's turn in Roblox from its Unity yaw (degrees), so it lies flat against its wall. The
+-- level's Z is flipped (Config.ToWorld), which turns the angle the other way. `offset`: the quarter
+-- turn between the Unity prefab's flat side and the marker's here (weapon pickups: their Unity
+-- prefabs' flat side faces local X; health packs': local Z, like the markers).
+local function itemYaw(unityYaw: any, offset: number): number
+	return offset - (if type(unityYaw) == "number" then unityYaw else offset)
 end
 
 -- Unity marker positions are on the floor; place the item a little above it.
@@ -84,7 +85,7 @@ local function runOf(player: Player): GameState.Run?
 end
 
 local function addHealthPack(unityPos: { number })
-	local part = marker("HealthPack", Vector3.new(U(1.2), U(1.2), U(0.4)), Color3.fromRGB(255, 60, 60), itemPosition(unityPos), itemYaw(unityPos[4]))
+	local part = marker("HealthPack", Vector3.new(U(1.2), U(1.2), U(0.4)), Color3.fromRGB(255, 60, 60), itemPosition(unityPos), itemYaw(unityPos[4], 0))
 	label(part, "+", Color3.new(1, 1, 1))
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = `HP [Cost: {Config.HealthPack.Cost}]`
@@ -150,7 +151,7 @@ end
 
 local function addWeaponPickup(weaponId: string, unityPos: { number }, unityYaw: number?)
 	local def = Config.Weapons[weaponId]
-	local part = marker("WeaponPickup " .. weaponId, Vector3.new(U(1.6), U(0.8), U(0.4)), Color3.fromRGB(255, 170, 0), itemPosition(unityPos), itemYaw(unityYaw))
+	local part = marker("WeaponPickup " .. weaponId, Vector3.new(U(1.6), U(0.8), U(0.4)), Color3.fromRGB(255, 170, 0), itemPosition(unityPos), itemYaw(unityYaw, 90))
 	label(part, def.Name, Color3.fromRGB(255, 220, 120))
 	-- Show the imported blaster model (Shared/Assets) in place of the orange block, if there is one.
 	local model = Assets.Blaster(weaponId)
