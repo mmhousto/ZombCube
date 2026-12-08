@@ -156,7 +156,8 @@ function Projectiles.PathDistance(id: number, point: Vector3, part: Instance): n
 	return best
 end
 
-local function respond(p: Live, response: HitResponse, instance: Instance, hitPos: Vector3, normal: Vector3, vel: Vector3): boolean
+-- offCube: the hit part is one of the Targets (checked before onHit, which may remove it).
+local function respond(p: Live, response: HitResponse, instance: Instance, hitPos: Vector3, normal: Vector3, vel: Vector3, offCube: boolean): boolean
 	if response == "Stop" then
 		finish(p, hitPos)
 		return true
@@ -179,7 +180,7 @@ local function respond(p: Live, response: HitResponse, instance: Instance, hitPo
 		p.pos = hitPos + normal * 0.05
 		-- Off a cube: clients may no longer have that cube (the hit removed it before their copy of
 		-- the shot got there), so tell them about the bounce. Walls they bounce off by themselves.
-		if p.targets and instance:IsDescendantOf(p.targets) then
+		if offCube then
 			bouncedEvent:FireAllClients(p.id, p.pos, p.vel, workspace:GetServerTimeNow())
 		end
 	end
@@ -193,6 +194,7 @@ function Projectiles.ApplyHit(id: number, part: BasePart): boolean
 	if not p or p.pierced[part] or not p.onHit then
 		return false
 	end
+	local offCube = p.targets ~= nil and part:IsDescendantOf(p.targets)
 	local response = p.onHit({ Instance = part, Position = p.pos, Normal = Vector3.yAxis } :: any, p.pos)
 	if not live[p.id] then
 		return true
@@ -211,7 +213,7 @@ function Projectiles.ApplyHit(id: number, part: BasePart): boolean
 	if response ~= "Pierce" then
 		p.pierced[part] = true -- one reported hit per part
 	end
-	respond(p, response, part, p.pos, normal, p.vel)
+	respond(p, response, part, p.pos, normal, p.vel, offCube)
 	return true
 end
 
@@ -240,6 +242,7 @@ local function step(p: Live, dt: number)
 
 		local fraction = (result.Position - p.pos).Magnitude / math.max(move.Magnitude, 1e-6)
 		local hitPos = result.Position
+		local offCube = p.targets ~= nil and result.Instance:IsDescendantOf(p.targets)
 		local response: HitResponse = "Bounce"
 		if p.onHit then
 			response = p.onHit(result, hitPos)
@@ -247,7 +250,7 @@ local function step(p: Live, dt: number)
 		if not live[p.id] then
 			return -- removed by onHit
 		end
-		if respond(p, response, result.Instance, hitPos, result.Normal, vel) then
+		if respond(p, response, result.Instance, hitPos, result.Normal, vel, offCube) then
 			return
 		end
 		remaining *= (1 - fraction)
