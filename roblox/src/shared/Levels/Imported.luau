@@ -432,6 +432,37 @@ function Imported.Restyle(root: Instance, partName: string, surface: LevelGeomet
 	return changed
 end
 
+-- Swaps an imported part (by name) for a plain box at `centre` / `size` (Unity units) with `surface`:
+-- for a piece whose imported mesh is broken. Keeps its attributes and children.
+function Imported.ReplaceWithBox(root: Instance, partName: string, centre: { number }, size: { number }, surface: LevelGeometry.Surface): boolean
+	for _, d in root:GetDescendants() do
+		if d:IsA("BasePart") and d.Name == partName then
+			local part = Instance.new("Part")
+			part.Name = d.Name
+			part.Anchored = true
+			part.Size = Vector3.new(Config.U(size[1]), Config.U(size[2]), Config.U(size[3]))
+			part.CFrame = CFrame.new(Config.ToWorld(centre[1], centre[2], centre[3]))
+			part.CanCollide = d.CanCollide
+			part.TopSurface = Enum.SurfaceType.Smooth
+			part.BottomSurface = Enum.SurfaceType.Smooth
+			for name, value in d:GetAttributes() do
+				part:SetAttribute(name, value)
+			end
+			LevelGeometry.ApplySurface(part, surface)
+			part.Parent = d.Parent
+			for _, child in d:GetChildren() do
+				if not child:IsA("Texture") then
+					child.Parent = part
+				end
+			end
+			d:Destroy()
+			return true
+		end
+	end
+	warn(`Imported.ReplaceWithBox: no part named "{partName}" in the level.`)
+	return false
+end
+
 -- The minimap shapes: each Unity minimap square's footprint { x, z, width, depth, yaw degrees } in
 -- world studs, read once the map is lined up. The squares are removed afterwards.
 local function takeMinimapShapes(map: Instance): { { number } }

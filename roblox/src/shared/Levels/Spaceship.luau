@@ -261,9 +261,10 @@ function Spaceship.Build(root: Instance)
 		end)
 		-- The middle hallway's runner (a grate in Unity) uses the floors' texture.
 		Imported.Restyle(root, "Corridor Runner", Surfaces.Ship_Floor)
-		-- Unity gave this one piece a copy of the bulkhead material ("Ship_Bulkhead 1"); the texture
-		-- didn't carry over to it, so give it the same bulkhead surface as the rest of the wall.
-		Imported.Restyle(root, "Hangar Fore Wall 6", Surfaces.Ship_Bulkhead)
+		-- The panel over the starboard hangar door: its exported mesh is broken (about 42 units long,
+		-- running down the hangar's side), so it takes no texture. Rebuild it as a box, the mirror of
+		-- Hangar Fore Wall 2 over the port door, at its Unity position.
+		Imported.ReplaceWithBox(root, "Hangar Fore Wall 6", { 34, 13.233, -22.667 }, { 5.667, 13.222, 0.944 }, Surfaces.Ship_Bulkhead)
 		return
 	end
 	-- Otherwise the builder-script version (older: a few pickups may not sit on its floors).
