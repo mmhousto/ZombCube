@@ -42,7 +42,7 @@ local function label(parent: BasePart, text: string, color: Color3): BillboardGu
 	t.TextColor3 = color
 	t.TextStrokeTransparency = 0.3
 	t.TextScaled = true
-	t.Font = Enum.Font.GothamBlack
+	t.Font = Config.Font
 	t.Parent = gui
 	gui.Parent = parent
 	return gui

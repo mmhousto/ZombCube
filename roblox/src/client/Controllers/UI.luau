@@ -1,9 +1,12 @@
 --!strict
 -- Small helpers for building the HUD and menus in code.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage.Shared.Config)
+
 local UI = {}
 
-UI.Font = Enum.Font.GothamBold
+UI.Font = Config.Font
 UI.Accent = Color3.fromRGB(120, 220, 90) -- ZombCube green
 UI.Panel = Color3.fromRGB(20, 22, 28)
 

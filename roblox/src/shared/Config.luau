@@ -17,6 +17,10 @@ function Config.ToWorld(x: number, y: number, z: number): Vector3
 	return Vector3.new(U(x), U(y), -U(z))
 end
 
+-- The game's font, on every HUD, menu and pickup label. Unity used Orbitron, which Roblox doesn't
+-- have (and fonts can't be uploaded); Michroma is the closest built-in match.
+Config.Font = Enum.Font.Michroma
+
 -- Player (PlayerMovement.cs, PlayerManager.cs)
 Config.Player = {
 	MaxHealth = 100,
