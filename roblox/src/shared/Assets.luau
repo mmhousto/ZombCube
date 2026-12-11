@@ -142,12 +142,49 @@ function Assets.Powerup(kind: string, size: number): Model?
 	return model
 end
 
--- Gives a part a metal finish (gold, ...), if there is one.
+-- Gives a part a metal finish (gold, ...), or with none puts back the material it had before the
+-- first finish (so a character keeps its own look when the skin changes back).
 function Assets.Finish(part: BasePart, finish: Finish?)
+	if part:GetAttribute("BaseMaterial") == nil then
+		part:SetAttribute("BaseMaterial", part.Material.Name)
+		part:SetAttribute("BaseReflectance", part.Reflectance)
+	end
 	if finish and finish.Material then
 		part.Material = finish.Material
 		part.Reflectance = finish.Reflectance or 0
+	else
+		local name = part:GetAttribute("BaseMaterial")
+		local ok, material = pcall(function()
+			return (Enum.Material :: any)[name]
+		end)
+		part.Material = if ok and material then material else Enum.Material.Plastic
+		part.Reflectance = tonumber(part:GetAttribute("BaseReflectance")) or 0
 	end
+end
+
+-- Sparkles on a skin (Diamond): a few small glints drifting off the body. The image is Roblox's own
+-- built-in sparkle texture.
+function Assets.Sparkle(part: BasePart, on: boolean, color: Color3?)
+	local old = part:FindFirstChild("SkinSparkle")
+	if old then
+		old:Destroy()
+	end
+	if not on then
+		return
+	end
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "SkinSparkle"
+	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	e.Color = ColorSequence.new(Color3.new(1, 1, 1), color or Color3.new(1, 1, 1))
+	e.LightEmission = 1
+	e.Rate = 6
+	e.Lifetime = NumberRange.new(0.4, 0.8)
+	e.Speed = NumberRange.new(0.5, 1.5)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.35), NumberSequenceKeypoint.new(1, 0) })
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-90, 90)
+	e.Parent = part
 end
 
 -- Covers a part with a patterned cosmetic's texture (Unity: the cosmetic material's texture).

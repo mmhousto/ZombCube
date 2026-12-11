@@ -138,12 +138,26 @@ local function dressCharacter(player: Player, char: Model)
 	local skin = Cosmetics.Get(profile and profile.Skin or Cosmetics.Default)
 
 	-- The Unity player is a cube-headed capsule in the skin material; here the skin colours the body.
-	if skin and skin.Id ~= Cosmetics.Default then
-		local colors = char:FindFirstChildOfClass("BodyColors") or Instance.new("BodyColors")
-		for _, prop in { "HeadColor3", "TorsoColor3", "LeftArmColor3", "RightArmColor3", "LeftLegColor3", "RightLegColor3" } do
-			(colors :: any)[prop] = skin.Color
-		end
+	-- The avatar's own colours are kept (as attributes) so the Default skin can put them back.
+	local colors = char:FindFirstChildOfClass("BodyColors")
+	local dressed = skin ~= nil and skin.Id ~= Cosmetics.Default
+	if dressed and not colors then
+		colors = Instance.new("BodyColors")
 		colors.Parent = char
+	end
+	if colors then
+		local c: any = colors
+		for _, prop in { "HeadColor3", "TorsoColor3", "LeftArmColor3", "RightArmColor3", "LeftLegColor3", "RightLegColor3" } do
+			if colors:GetAttribute(prop) == nil then
+				colors:SetAttribute(prop, c[prop])
+			end
+			local own = colors:GetAttribute(prop)
+			if dressed and skin then
+				c[prop] = skin.Color
+			elseif typeof(own) == "Color3" then
+				c[prop] = own
+			end
+		end
 	end
 	-- Patterned skins (camo, stripes, ...) cover the body in the pattern.
 	local skinPattern = skin and skin.Texture
@@ -152,6 +166,10 @@ local function dressCharacter(player: Player, char: Model)
 			Assets.Pattern(part, skinPattern, 1)
 			Assets.Finish(part, skin)
 		end
+	end
+	local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+	if torso and torso:IsA("BasePart") then
+		Assets.Sparkle(torso, skin ~= nil and skin.Sparkle == true, skin and skin.Color)
 	end
 
 	holdBlaster(player, char)

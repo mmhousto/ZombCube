@@ -1,5 +1,6 @@
 --!strict
--- Generated from Assets/Resources/CosmeticDatabase.asset (same order, ids and prices).
+-- From Assets/Resources/CosmeticDatabase.asset (same order and ids), plus Diamond (Roblox only).
+-- Silver is sold for coins here. Owned items are saved by id, so the order is only the shop's.
 -- Index 1 here is index 0 in Unity. Each entry can be bought as a blaster colour or a skin;
 -- "Points" items cost banked points, "Coins" items cost coins (bought with Robux).
 -- Patterned items (stripes, camo, ...) take their uploaded texture from AssetIds.CosmeticTextures.
@@ -18,6 +19,7 @@ export type Cosmetic = {
 	-- the skin and on the blaster's coloured parts in place of the plain one.
 	Material: Enum.Material?,
 	Reflectance: number?,
+	Sparkle: boolean?, -- the skin glints with sparkles
 }
 
 local Cosmetics: { Cosmetic } = {
@@ -30,6 +32,7 @@ local Cosmetics: { Cosmetic } = {
 	{ Id = "osu", Name = "OSU", Currency = "Coins", BlasterPrice = 10, SkinPrice = 50, Color = Color3.new(1, 0.451, 0) },
 	{ Id = "ou", Name = "OU", Currency = "Coins", BlasterPrice = 10, SkinPrice = 50, Color = Color3.new(0.518, 0.0863, 0.0902) },
 	{ Id = "gold", Name = "Gold", Currency = "Coins", BlasterPrice = 20, SkinPrice = 100, Color = Color3.new(0.972, 0.708, 0.243), Material = Enum.Material.Foil, Reflectance = 0.15 }, -- Gold.mat: metallic 1, smoothness 1
+	{ Id = "diamond", Name = "Diamond", Currency = "Coins", BlasterPrice = 50, SkinPrice = 250, Color = Color3.fromRGB(205, 240, 255), Material = Enum.Material.Foil, Reflectance = 0.25, Sparkle = true }, -- Roblox only
 	{ Id = "red", Name = "Red", Currency = "Points", BlasterPrice = 500, SkinPrice = 5000, Color = Color3.new(1, 0.08, 0.08) },
 	{ Id = "orange", Name = "Orange", Currency = "Points", BlasterPrice = 500, SkinPrice = 5000, Color = Color3.new(1, 0.45, 0) },
 	{ Id = "lime", Name = "Lime", Currency = "Points", BlasterPrice = 750, SkinPrice = 7500, Color = Color3.new(0.55, 1, 0) },
@@ -37,7 +40,7 @@ local Cosmetics: { Cosmetic } = {
 	{ Id = "purple", Name = "Purple", Currency = "Points", BlasterPrice = 750, SkinPrice = 7500, Color = Color3.new(0.55, 0.1, 1) },
 	{ Id = "teal", Name = "Teal", Currency = "Points", BlasterPrice = 750, SkinPrice = 7500, Color = Color3.new(0, 0.6, 0.55) },
 	{ Id = "black", Name = "Black", Currency = "Points", BlasterPrice = 750, SkinPrice = 7500, Color = Color3.new(0.04, 0.04, 0.05) },
-	{ Id = "silver", Name = "Silver", Currency = "Points", BlasterPrice = 750, SkinPrice = 7500, Color = Color3.new(0.78, 0.79, 0.82) },
+	{ Id = "silver", Name = "Silver", Currency = "Coins", BlasterPrice = 2, SkinPrice = 20, Color = Color3.new(0.78, 0.79, 0.82), Material = Enum.Material.Metal, Reflectance = 0.05 },
 	{ Id = "stripes_candy", Name = "Candy Stripe", Currency = "Coins", BlasterPrice = 5, SkinPrice = 25, Color = Color3.new(1, 1, 1) },
 	{ Id = "stripes_hazard", Name = "Hazard", Currency = "Coins", BlasterPrice = 5, SkinPrice = 25, Color = Color3.new(1, 1, 1) },
 	{ Id = "stripes_ocean", Name = "Ocean Stripe", Currency = "Coins", BlasterPrice = 5, SkinPrice = 25, Color = Color3.new(1, 1, 1) },
