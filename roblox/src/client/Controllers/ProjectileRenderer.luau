@@ -49,6 +49,7 @@ local function addTrail(part: BasePart, kind: string, size: number): ParticleEmi
 end
 
 type Shown = {
+	kind: string,
 	part: BasePart,
 	pos: Vector3,
 	vel: Vector3,
@@ -67,7 +68,19 @@ local HIT_RADIUS = 0.6
 local shown: { [number]: Shown } = {}
 local claimEvent = Remotes.Event("ClaimHit")
 
-local function onSpawned(id: number, origin: Vector3, velocity: Vector3, kind: string, gravity: number, bounciness: number, ownerId: number?)
+-- Spent projectile parts (with their trail emitters), by kind, ready for the next shot: firing
+-- doesn't create and destroy an instance per bullet.
+type Pooled = { part: BasePart, trail: ParticleEmitter? }
+local pools: { [string]: { Pooled } } = {}
+local POOL_MAX = 40 -- per kind; beyond this spent parts are destroyed
+
+local function takePart(kind: string): Pooled
+	local pool = pools[kind]
+	local item = pool and table.remove(pool)
+	if item then
+		item.part.Transparency = 0
+		return item
+	end
 	local style = STYLE[kind] or STYLE.Bullet
 	local p = Instance.new("Part")
 	p.Shape = Enum.PartType.Ball
@@ -79,8 +92,28 @@ local function onSpawned(id: number, origin: Vector3, velocity: Vector3, kind: s
 	p.CanQuery = false
 	p.CanTouch = false
 	p.CastShadow = false
-	p.Position = origin
 	p.Parent = workspace.CurrentCamera
+	return { part = p, trail = if kind == "Grenade" then nil else addTrail(p, kind, style.Size) }
+end
+
+local function returnPart(kind: string, item: Pooled)
+	local pool = pools[kind]
+	if not pool then
+		pool = {}
+		pools[kind] = pool
+	end
+	if #pool >= POOL_MAX or not item.part.Parent then
+		item.part:Destroy()
+		return
+	end
+	item.part.Transparency = 1
+	table.insert(pool, item)
+end
+
+local function onSpawned(id: number, origin: Vector3, velocity: Vector3, kind: string, gravity: number, bounciness: number, ownerId: number?)
+	local item = takePart(kind)
+	local p = item.part
+	p.Position = origin
 
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -106,6 +139,7 @@ local function onSpawned(id: number, origin: Vector3, velocity: Vector3, kind: s
 	end
 	params.FilterDescendantsInstances = ignore
 	shown[id] = {
+		kind = kind,
 		part = p,
 		pos = origin,
 		vel = velocity,
@@ -113,7 +147,7 @@ local function onSpawned(id: number, origin: Vector3, velocity: Vector3, kind: s
 		bounciness = bounciness or 1,
 		params = params,
 		born = os.clock(),
-		trail = if kind == "Grenade" then nil else addTrail(p, kind, style.Size),
+		trail = item.trail,
 		owed = 0,
 		claims = nil,
 		claimed = {},
@@ -131,12 +165,13 @@ local function onEnded(id: number, _position: Vector3?)
 	local s = shown[id]
 	if s then
 		shown[id] = nil
+		local item: Pooled = { part = s.part, trail = s.trail }
 		if s.trail then
-			-- Let the trail's particles finish fading.
+			-- Hidden now; back in the pool once the trail's particles have faded.
 			s.part.Transparency = 1
-			Debris:AddItem(s.part, TRAIL_LIFETIME)
+			task.delay(TRAIL_LIFETIME, returnPart, s.kind, item)
 		else
-			s.part:Destroy()
+			returnPart(s.kind, item)
 		end
 	end
 end

@@ -644,15 +644,17 @@ local function negotiate(enemy: Enemy, now: number)
 end
 
 -- Contact: OnTriggerEnter with a player destroys the cube and damages the player.
-local function checkContact(enemy: Enemy, players: { Player }): boolean
+-- `roots`: each active player's root part, looked up once per frame.
+local function checkContact(enemy: Enemy, players: { Player }, roots: { BasePart }): boolean
 	if enemy.Def.ContactDamage <= 0 then
 		return false
 	end
 	local half = enemy.Root.Size.X / 2
-	for _, p in players do
-		local r = GameState.RootPart(p)
+	local here = enemy.Root.Position
+	for i, p in players do
+		local r = roots[i]
 		if r then
-			local d = r.Position - enemy.Root.Position
+			local d = r.Position - here
 			if math.abs(d.X) < half + 1.5 and math.abs(d.Z) < half + 1.5 and math.abs(d.Y) < half + 3 then
 				local damage = enemy.Def.ContactDamage
 				if enemy.Armor then
@@ -682,12 +684,10 @@ function EnemyService.Start()
 	folder.Name = "Enemies"
 	folder.Parent = workspace
 
-	RunService.Heartbeat:Connect(function()
-		local active = GameState.Phase == "Playing" or GameState.Phase == "Countdown"
-		if frozen or not active then
-			return
-		end
-		local players = GameState.ActivePlayers()
+	-- The raycast filter (cubes, players' characters, projectile folders) is only rebuilt when it
+	-- changes: setting FilterDescendantsInstances copies the list, so not every frame.
+	local ignoring: { Instance } = {}
+	local function updateIgnore(players: { Player })
 		local ignore: { Instance } = { folder }
 		for _, p in players do
 			if p.Character then
@@ -697,21 +697,53 @@ function EnemyService.Start()
 		for _, f in Projectiles.IgnoreFolders do
 			table.insert(ignore, f)
 		end
-		losParams.FilterDescendantsInstances = ignore
+		local same = #ignore == #ignoring
+		if same then
+			for i, inst in ignore do
+				if ignoring[i] ~= inst then
+					same = false
+					break
+				end
+			end
+		end
+		if not same then
+			ignoring = ignore
+			losParams.FilterDescendantsInstances = ignore
+		end
+	end
+
+	local frame = 0
+	local list: { Enemy } = {}
+	RunService.Heartbeat:Connect(function()
+		local active = GameState.Phase == "Playing" or GameState.Phase == "Countdown"
+		if frozen or not active then
+			return
+		end
+		local players = GameState.ActivePlayers()
+		local roots: { BasePart } = {}
+		for i, p in players do
+			roots[i] = GameState.RootPart(p) :: BasePart
+		end
+		updateIgnore(players)
 
 		local now = os.clock()
+		frame += 1
 		-- Snapshot first: contact can destroy cubes and DupeCubes add new ones.
-		local list = {}
+		table.clear(list)
 		for _, enemy in enemies do
 			table.insert(list, enemy)
 		end
-		for _, enemy in list do
-			if enemies[enemy.Model] and not checkContact(enemy, players) then
+		for i, enemy in list do
+			if enemies[enemy.Model] and not checkContact(enemy, players, roots) then
 				if now >= enemy.NextThink then
 					enemy.NextThink = now + THINK_INTERVAL
 					think(enemy, players, now)
 				end
-				negotiate(enemy, now)
+				-- Getting over things: half the cubes each frame (about 30 times a second each),
+				-- which halves the raycasts; a climbing cube is steered every frame.
+				if enemy.Climbing or (i + frame) % 2 == 0 then
+					negotiate(enemy, now)
+				end
 			end
 		end
 	end)

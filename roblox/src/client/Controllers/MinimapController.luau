@@ -152,23 +152,38 @@ function MinimapController.Start()
 		end
 	end)
 
-	-- Dots for teammates and cubes, reused frame to frame. Sizes are in pixels on the minimap.
-	local pool: { Part } = {}
+	-- Dots for teammates and cubes, reused frame to frame. Sizes are in pixels on the minimap. Each
+	-- remembers what it was last set to, so only its position is written every frame.
+	type Dot = { part: Part, pixels: number, color: Color3, shown: boolean }
+	local pool: { Dot } = {}
+	local UPRIGHT = CFrame.Angles(0, 0, math.rad(90)) -- a cylinder's axis is its X: stand it on end
 	local function dot(i: number, position: Vector3, pixels: number, color: Color3)
-		local p = pool[i]
-		if not p then
-			p = flatPart(color)
+		local d = pool[i]
+		if not d then
+			local p = flatPart(color)
 			p.Shape = Enum.PartType.Cylinder
 			p.Parent = dots
-			pool[i] = p
+			d = { part = p, pixels = -1, color = color, shown = true }
+			pool[i] = d
 		end
-		local d = pixels / SCALE
-		p.Transparency = 0
-		p.Size = Vector3.new(SHAPE_THICKNESS, d, d)
-		-- A cylinder's axis is its X: stand it on end so it shows as a circle from above.
-		p.CFrame = CFrame.new(position.X, DOT_Y, position.Z) * CFrame.Angles(0, 0, math.rad(90))
-		p.Color = color
+		local p = d.part
+		if not d.shown then
+			d.shown = true
+			p.Transparency = 0
+		end
+		if d.pixels ~= pixels then
+			d.pixels = pixels
+			local studs = pixels / SCALE
+			p.Size = Vector3.new(SHAPE_THICKNESS, studs, studs)
+		end
+		if d.color ~= color then
+			d.color = color
+			p.Color = color
+		end
+		p.CFrame = CFrame.new(position.X, DOT_Y, position.Z) * UPRIGHT
 	end
+	-- Only what can be on the map: the circle's radius plus a big dot's half.
+	local REACH = VIEW / 2 + 30 / SCALE / 2
 
 	RunService.RenderStepped:Connect(function()
 		local phase = global("Phase")
@@ -186,10 +201,14 @@ function MinimapController.Start()
 		end
 		camera.CFrame = CFrame.lookAt(Vector3.new(here.X, HEIGHT, here.Z), Vector3.new(here.X, 0, here.Z), forward.Unit)
 
+		local function onMap(at: Vector3): boolean
+			local dx, dz = at.X - here.X, at.Z - here.Z
+			return dx * dx + dz * dz < REACH * REACH
+		end
 		local n = 0
 		for _, other in Players:GetPlayers() do
 			local r = other ~= player and other.Character and other.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if r then
+			if r and onMap(r.Position) then
 				n += 1
 				dot(n, r.Position, 9, TEAMMATE)
 			end
@@ -198,14 +217,18 @@ function MinimapController.Start()
 		if enemies then
 			for _, model in enemies:GetChildren() do
 				local body = model:IsA("Model") and model.PrimaryPart
-				if body then
+				if body and onMap(body.Position) then
 					n += 1
 					dot(n, body.Position, math.clamp(body.Size.X * SCALE, 6, 30), if model.Name == "FastCube" then FAST_CUBE else CUBE)
 				end
 			end
 		end
 		for i = n + 1, #pool do
-			pool[i].Transparency = 1
+			local d = pool[i]
+			if d.shown then
+				d.shown = false
+				d.part.Transparency = 1
+			end
 		end
 	end)
 end

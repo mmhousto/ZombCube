@@ -206,7 +206,7 @@ end
 
 -- Power-ups ------------------------------------------------------------------------------
 
-type Drop = { Part: BasePart, Kind: string, Born: number, Model: Model?, Shown: { [BasePart]: number }? }
+type Drop = { Part: BasePart, Kind: string, Born: number, Model: Model?, Shown: { [BasePart]: number }?, Alpha: number }
 
 -- Shows a drop at a transparency (FlashingDestroy blinks it); a model keeps its own transparencies.
 local function setDropAlpha(d: Drop, alpha: number)
@@ -350,7 +350,11 @@ function PickupService.MaybeDrop(position: Vector3)
 	light.Color = style.Color
 	light.Range = 10
 	light.Parent = p
-	table.insert(drops, { Part = p, Kind = kind, Born = os.clock(), Model = model, Shown = shown })
+	-- Each client spins it (PickupController): spinning it here would send its every part's position
+	-- to every player every frame.
+	p:SetAttribute("SpinStart", workspace:GetServerTimeNow())
+	p:AddTag("SpinningDrop")
+	table.insert(drops, { Part = p, Kind = kind, Born = os.clock(), Model = model, Shown = shown, Alpha = 0 })
 end
 
 function PickupService.Reset()
@@ -398,11 +402,11 @@ function PickupService.Start()
 			end
 			-- FlashingDestroy: blink every 0.25 s for the last 5 s.
 			if age >= Config.Powerups.FlashAfter then
-				setDropAlpha(d, if math.floor(age / 0.25) % 2 == 0 then 0 else 0.8)
-			end
-			d.Part.CFrame = CFrame.new(d.Part.Position) * CFrame.Angles(0, age * 2, 0)
-			if d.Model then
-				d.Model:PivotTo(d.Part.CFrame)
+				local alpha = if math.floor(age / 0.25) % 2 == 0 then 0 else 0.8
+				if alpha ~= d.Alpha then -- only on each blink, not every frame
+					d.Alpha = alpha
+					setDropAlpha(d, alpha)
+				end
 			end
 			for _, player in Players:GetPlayers() do
 				local run = runOf(player)
