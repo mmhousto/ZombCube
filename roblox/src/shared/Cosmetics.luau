@@ -37,15 +37,15 @@ local Cosmetics: { Cosmetic } = {
 	{ Id = "ou", Name = "OU", Currency = "Coins", BlasterPrice = 10, SkinPrice = 50, Color = Color3.new(0.518, 0.0863, 0.0902), Energy = true }, -- ForceField shader in Unity
 	{ Id = "silver", Name = "Silver", Currency = "Coins", BlasterPrice = 2, SkinPrice = 20, Color = Color3.new(0.78, 0.79, 0.82), Material = Enum.Material.Metal, Reflectance = 0.05 },
 	{ Id = "gold", Name = "Gold", Currency = "Coins", BlasterPrice = 20, SkinPrice = 100, Color = Color3.new(0.972, 0.708, 0.243), Material = Enum.Material.Foil, Reflectance = 0.15 }, -- Gold.mat: metallic 1, smoothness 1
-	-- Roblox-only finishes, priced between Gold and Diamond.
+	-- Roblox-only finishes, priced from Gold up to Prismatic (the dearest).
 	{ Id = "rose_gold", Name = "Rose Gold", Currency = "Coins", BlasterPrice = 22, SkinPrice = 110, Color = Color3.fromRGB(240, 170, 155), Material = Enum.Material.Foil, Reflectance = 0.15 },
-	{ Id = "chrome", Name = "Chrome", Currency = "Coins", BlasterPrice = 25, SkinPrice = 125, Color = Color3.fromRGB(225, 230, 240), Material = Enum.Material.Foil, Reflectance = 0.35 },
-	{ Id = "obsidian", Name = "Obsidian", Currency = "Coins", BlasterPrice = 28, SkinPrice = 140, Color = Color3.fromRGB(18, 14, 26), Material = Enum.Material.Glass, Reflectance = 0.3 },
+	{ Id = "chrome", Name = "Chrome", Currency = "Coins", BlasterPrice = 25, SkinPrice = 125, Color = Color3.fromRGB(150, 155, 165), Material = Enum.Material.SmoothPlastic, Reflectance = 0.6 }, -- a smooth mirror: reflects the sky and room, untinted
+	{ Id = "obsidian", Name = "Obsidian", Currency = "Coins", BlasterPrice = 28, SkinPrice = 140, Color = Color3.fromRGB(28, 22, 36), Material = Enum.Material.Basalt, Reflectance = 0.05 }, -- rough volcanic rock
 	{ Id = "frost", Name = "Frost", Currency = "Coins", BlasterPrice = 30, SkinPrice = 150, Color = Color3.fromRGB(175, 225, 255), Material = Enum.Material.Glacier, Sparkle = true },
 	{ Id = "magma", Name = "Magma", Currency = "Coins", BlasterPrice = 32, SkinPrice = 160, Color = Color3.fromRGB(255, 90, 15), Energy = true },
 	{ Id = "plasma", Name = "Plasma", Currency = "Coins", BlasterPrice = 35, SkinPrice = 175, Color = Color3.fromRGB(30, 220, 255), Energy = true, Animate = "Pulse" },
 	{ Id = "toxic", Name = "Toxic", Currency = "Coins", BlasterPrice = 38, SkinPrice = 190, Color = Color3.fromRGB(120, 255, 30), Energy = true, Animate = "Pulse" },
-	{ Id = "prismatic", Name = "Prismatic", Currency = "Coins", BlasterPrice = 40, SkinPrice = 200, Color = Color3.fromRGB(255, 80, 200), Material = Enum.Material.Foil, Reflectance = 0.1, Animate = "Rainbow" },
+	{ Id = "prismatic", Name = "Prismatic", Currency = "Coins", BlasterPrice = 60, SkinPrice = 300, Color = Color3.fromRGB(255, 80, 200), Material = Enum.Material.Foil, Reflectance = 0.1, Animate = "Rainbow" },
 	{ Id = "galaxy", Name = "Galaxy", Currency = "Coins", BlasterPrice = 45, SkinPrice = 225, Color = Color3.fromRGB(90, 30, 230), Energy = true, Sparkle = true },
 	{ Id = "diamond", Name = "Diamond", Currency = "Coins", BlasterPrice = 50, SkinPrice = 250, Color = Color3.fromRGB(205, 240, 255), Material = Enum.Material.Foil, Reflectance = 0.25, Sparkle = true }, -- Roblox only
 	{ Id = "red", Name = "Red", Currency = "Points", BlasterPrice = 500, SkinPrice = 5000, Color = Color3.new(1, 0.08, 0.08) },
