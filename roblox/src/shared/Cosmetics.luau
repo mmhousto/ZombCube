@@ -14,6 +14,10 @@ export type Cosmetic = {
 	SkinPrice: number,
 	Color: Color3,
 	Texture: string?,
+	-- A metal finish (Unity materials with Metallic 1): the Roblox material and reflectance used on
+	-- the skin and on the blaster's coloured parts in place of the plain one.
+	Material: Enum.Material?,
+	Reflectance: number?,
 }
 
 local Cosmetics: { Cosmetic } = {
@@ -25,7 +29,7 @@ local Cosmetics: { Cosmetic } = {
 	{ Id = "legend", Name = "Legend", Currency = "Coins", BlasterPrice = 10, SkinPrice = 50, Color = Color3.new(0.502, 0, 1) },
 	{ Id = "osu", Name = "OSU", Currency = "Coins", BlasterPrice = 10, SkinPrice = 50, Color = Color3.new(1, 0.451, 0) },
 	{ Id = "ou", Name = "OU", Currency = "Coins", BlasterPrice = 10, SkinPrice = 50, Color = Color3.new(0.518, 0.0863, 0.0902) },
-	{ Id = "gold", Name = "Gold", Currency = "Coins", BlasterPrice = 20, SkinPrice = 100, Color = Color3.new(1, 0.791, 0.175) },
+	{ Id = "gold", Name = "Gold", Currency = "Coins", BlasterPrice = 20, SkinPrice = 100, Color = Color3.new(0.972, 0.708, 0.243), Material = Enum.Material.Foil, Reflectance = 0.15 }, -- Gold.mat: metallic 1, smoothness 1
 	{ Id = "red", Name = "Red", Currency = "Points", BlasterPrice = 500, SkinPrice = 5000, Color = Color3.new(1, 0.08, 0.08) },
 	{ Id = "orange", Name = "Orange", Currency = "Points", BlasterPrice = 500, SkinPrice = 5000, Color = Color3.new(1, 0.45, 0) },
 	{ Id = "lime", Name = "Lime", Currency = "Points", BlasterPrice = 750, SkinPrice = 7500, Color = Color3.new(0.55, 1, 0) },

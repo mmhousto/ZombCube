@@ -58,8 +58,11 @@ local function copyAsModel(source: Instance): Model?
 	return model
 end
 
--- Colours each part with its Unity material. DefaultBlaster parts take `tint` and `pattern`.
-local function applyLook(model: Model, look: string, tint: Color3?, pattern: string?)
+-- A metal finish for a blaster colour or skin (Cosmetics: Material, Reflectance).
+export type Finish = { Material: Enum.Material?, Reflectance: number? }
+
+-- Colours each part with its Unity material. DefaultBlaster parts take `tint`, `pattern` and `finish`.
+local function applyLook(model: Model, look: string, tint: Color3?, pattern: string?, finish: Finish?)
 	local parts = BlasterLook.Parts[look] or {}
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
@@ -72,6 +75,7 @@ local function applyLook(model: Model, look: string, tint: Color3?, pattern: str
 			d.Material = if m[5] then Enum.Material.Neon else Enum.Material.SmoothPlastic
 			if material == "DefaultBlaster" then
 				Assets.Pattern(d, pattern, 0.4)
+				Assets.Finish(d, finish)
 			end
 		end
 	end
@@ -89,7 +93,7 @@ local function centreOf(model: Model, prefix: string): Vector3?
 end
 
 -- A fresh copy of a weapon's blaster model, coloured, with its pivot at the grip, or nil.
-function Assets.Blaster(weaponId: string, tint: Color3?, pattern: string?): Model?
+function Assets.Blaster(weaponId: string, tint: Color3?, pattern: string?, finish: Finish?): Model?
 	local blasters = folder("Blasters")
 	local source = blasters and blasters:FindFirstChild(weaponId)
 	local model = source and copyAsModel(source)
@@ -108,7 +112,7 @@ function Assets.Blaster(weaponId: string, tint: Color3?, pattern: string?): Mode
 			model:ScaleTo(model:GetScale() * Config.U(1) / IMPORT_STUDS_PER_UNIT)
 		end
 	end
-	applyLook(model, weaponId, tint, pattern) -- after scaling, so the pattern's tile size holds
+	applyLook(model, weaponId, tint, pattern, finish) -- after scaling, so the pattern's tile size holds
 	return model
 end
 
@@ -136,6 +140,14 @@ function Assets.Powerup(kind: string, size: number): Model?
 	end
 	applyLook(model, info.Look, Color3.new(1, 1, 1), nil)
 	return model
+end
+
+-- Gives a part a metal finish (gold, ...), if there is one.
+function Assets.Finish(part: BasePart, finish: Finish?)
+	if finish and finish.Material then
+		part.Material = finish.Material
+		part.Reflectance = finish.Reflectance or 0
+	end
 end
 
 -- Covers a part with a patterned cosmetic's texture (Unity: the cosmetic material's texture).

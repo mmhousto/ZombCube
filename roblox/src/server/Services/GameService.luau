@@ -99,7 +99,7 @@ local function holdBlaster(player: Player, char: Model)
 		return
 	end
 	local grip = hand.CFrame * CFrame.new(0, -hand.Size.Y / 2, 0)
-	local model = Assets.Blaster(player:GetAttribute("Weapon") or "Pistol", tint, pattern)
+	local model = Assets.Blaster(player:GetAttribute("Weapon") or "Pistol", tint, pattern, blaster)
 	if model then
 		model.Name = "Blaster"
 		model:PivotTo(grip)
@@ -125,6 +125,7 @@ local function holdBlaster(player: Player, char: Model)
 	gun.Massless = true
 	gun.CFrame = grip * CFrame.new(0, 0, -0.6)
 	Assets.Pattern(gun, pattern, 0.8)
+	Assets.Finish(gun, blaster)
 	local weld = Instance.new("WeldConstraint")
 	weld.Part0 = hand
 	weld.Part1 = gun
@@ -149,6 +150,7 @@ local function dressCharacter(player: Player, char: Model)
 	for _, part in char:GetChildren() do
 		if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" and part.Name ~= "Blaster" then
 			Assets.Pattern(part, skinPattern, 1)
+			Assets.Finish(part, skin)
 		end
 	end
 
