@@ -47,6 +47,7 @@ local Cosmetics: { Cosmetic } = {
 	{ Id = "toxic", Name = "Toxic", Currency = "Coins", BlasterPrice = 38, SkinPrice = 190, Color = Color3.fromRGB(120, 255, 30), Energy = true, Animate = "Pulse" },
 	{ Id = "prismatic", Name = "Prismatic", Currency = "Coins", BlasterPrice = 60, SkinPrice = 300, Color = Color3.fromRGB(255, 80, 200), Material = Enum.Material.Foil, Reflectance = 0.1, Animate = "Rainbow" },
 	{ Id = "galaxy", Name = "Galaxy", Currency = "Coins", BlasterPrice = 45, SkinPrice = 225, Color = Color3.fromRGB(90, 30, 230), Energy = true, Sparkle = true },
+	{ Id = "nebula", Name = "Nebula", Currency = "Coins", BlasterPrice = 60, SkinPrice = 300, Color = Color3.fromRGB(90, 30, 230), Energy = true, Sparkle = true, Animate = "Rainbow" }, -- Galaxy that cycles through the rainbow, like Prismatic
 	{ Id = "diamond", Name = "Diamond", Currency = "Coins", BlasterPrice = 50, SkinPrice = 250, Color = Color3.fromRGB(205, 240, 255), Material = Enum.Material.Foil, Reflectance = 0.25, Sparkle = true }, -- Roblox only
 	{ Id = "red", Name = "Red", Currency = "Points", BlasterPrice = 500, SkinPrice = 5000, Color = Color3.new(1, 0.08, 0.08) },
 	{ Id = "orange", Name = "Orange", Currency = "Points", BlasterPrice = 500, SkinPrice = 5000, Color = Color3.new(1, 0.45, 0) },
