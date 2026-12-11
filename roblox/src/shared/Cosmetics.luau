@@ -15,8 +15,10 @@ export type Cosmetic = {
 	SkinPrice: number,
 	Color: Color3,
 	Texture: string?,
-	-- A metal finish (Unity materials with Metallic 1): the Roblox material and reflectance used on
-	-- the skin and on the blaster's coloured parts in place of the plain one.
+	-- A special finish: the Roblox material and reflectance used on the skin and on the blaster's
+	-- coloured parts in place of the plain one. Metals (Unity materials with Metallic 1) use Foil or
+	-- Metal; Unity's animated ForceField shader (scrolling glow, bright rim) uses Roblox's ForceField
+	-- material, which shimmers in the part's colour on its own.
 	Material: Enum.Material?,
 	Reflectance: number?,
 	Sparkle: boolean?, -- the skin glints with sparkles
@@ -28,9 +30,10 @@ local Cosmetics: { Cosmetic } = {
 	{ Id = "blue", Name = "Blue", Currency = "Points", BlasterPrice = 500, SkinPrice = 5000, Color = Color3.new(0, 0.427, 1) },
 	{ Id = "yellow", Name = "Yellow", Currency = "Points", BlasterPrice = 500, SkinPrice = 5000, Color = Color3.new(0.994, 1, 0) },
 	{ Id = "pink", Name = "Pink", Currency = "Points", BlasterPrice = 500, SkinPrice = 5000, Color = Color3.new(1, 0, 0.833) },
-	{ Id = "legend", Name = "Legend", Currency = "Coins", BlasterPrice = 10, SkinPrice = 50, Color = Color3.new(0.502, 0, 1) },
-	{ Id = "osu", Name = "OSU", Currency = "Coins", BlasterPrice = 10, SkinPrice = 50, Color = Color3.new(1, 0.451, 0) },
-	{ Id = "ou", Name = "OU", Currency = "Coins", BlasterPrice = 10, SkinPrice = 50, Color = Color3.new(0.518, 0.0863, 0.0902) },
+	{ Id = "legend", Name = "Legend", Currency = "Coins", BlasterPrice = 10, SkinPrice = 50, Color = Color3.new(0.502, 0, 1), Material = Enum.Material.ForceField }, -- ForceField shader in Unity
+	{ Id = "osu", Name = "OSU", Currency = "Coins", BlasterPrice = 10, SkinPrice = 50, Color = Color3.new(1, 0.451, 0), Material = Enum.Material.ForceField }, -- ForceField shader in Unity
+	{ Id = "ou", Name = "OU", Currency = "Coins", BlasterPrice = 10, SkinPrice = 50, Color = Color3.new(0.518, 0.0863, 0.0902), Material = Enum.Material.ForceField }, -- ForceField shader in Unity
+	{ Id = "silver", Name = "Silver", Currency = "Coins", BlasterPrice = 2, SkinPrice = 20, Color = Color3.new(0.78, 0.79, 0.82), Material = Enum.Material.Metal, Reflectance = 0.05 },
 	{ Id = "gold", Name = "Gold", Currency = "Coins", BlasterPrice = 20, SkinPrice = 100, Color = Color3.new(0.972, 0.708, 0.243), Material = Enum.Material.Foil, Reflectance = 0.15 }, -- Gold.mat: metallic 1, smoothness 1
 	{ Id = "diamond", Name = "Diamond", Currency = "Coins", BlasterPrice = 50, SkinPrice = 250, Color = Color3.fromRGB(205, 240, 255), Material = Enum.Material.Foil, Reflectance = 0.25, Sparkle = true }, -- Roblox only
 	{ Id = "red", Name = "Red", Currency = "Points", BlasterPrice = 500, SkinPrice = 5000, Color = Color3.new(1, 0.08, 0.08) },
@@ -40,7 +43,6 @@ local Cosmetics: { Cosmetic } = {
 	{ Id = "purple", Name = "Purple", Currency = "Points", BlasterPrice = 750, SkinPrice = 7500, Color = Color3.new(0.55, 0.1, 1) },
 	{ Id = "teal", Name = "Teal", Currency = "Points", BlasterPrice = 750, SkinPrice = 7500, Color = Color3.new(0, 0.6, 0.55) },
 	{ Id = "black", Name = "Black", Currency = "Points", BlasterPrice = 750, SkinPrice = 7500, Color = Color3.new(0.04, 0.04, 0.05) },
-	{ Id = "silver", Name = "Silver", Currency = "Coins", BlasterPrice = 2, SkinPrice = 20, Color = Color3.new(0.78, 0.79, 0.82), Material = Enum.Material.Metal, Reflectance = 0.05 },
 	{ Id = "stripes_candy", Name = "Candy Stripe", Currency = "Coins", BlasterPrice = 5, SkinPrice = 25, Color = Color3.new(1, 1, 1) },
 	{ Id = "stripes_hazard", Name = "Hazard", Currency = "Coins", BlasterPrice = 5, SkinPrice = 25, Color = Color3.new(1, 1, 1) },
 	{ Id = "stripes_ocean", Name = "Ocean Stripe", Currency = "Coins", BlasterPrice = 5, SkinPrice = 25, Color = Color3.new(1, 1, 1) },
