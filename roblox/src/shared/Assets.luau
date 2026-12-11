@@ -15,6 +15,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local AssetIds = require(script.Parent.AssetIds)
 local BlasterLook = require(script.Parent.BlasterLook)
 local Config = require(script.Parent.Config)
 
@@ -59,7 +60,7 @@ local function copyAsModel(source: Instance): Model?
 end
 
 -- A metal finish for a blaster colour or skin (Cosmetics: Material, Reflectance).
-export type Finish = { Material: Enum.Material?, Reflectance: number? }
+export type Finish = { Material: Enum.Material?, Reflectance: number?, Energy: boolean? }
 
 -- Colours each part with its Unity material. DefaultBlaster parts take `tint`, `pattern` and `finish`.
 local function applyLook(model: Model, look: string, tint: Color3?, pattern: string?, finish: Finish?)
@@ -142,14 +143,47 @@ function Assets.Powerup(kind: string, size: number): Model?
 	return model
 end
 
--- Gives a part a metal finish (gold, ...), or with none puts back the material it had before the
--- first finish (so a character keeps its own look when the skin changes back).
+-- The energy finish (Unity's ForceField shader: glow in the item's colour, broken up by scrolling
+-- noise): a Neon part under a noise texture on every face. The textures carry the ENERGY_TAG tag;
+-- each client scrolls them (EnergyController), so they move smoothly for everyone.
+Assets.ENERGY_TAG = "EnergyNoise"
+Assets.ENERGY_TILE = 3 -- studs per noise tile
+
+local function setEnergy(part: BasePart, on: boolean)
+	for _, child in part:GetChildren() do
+		if child:IsA("Texture") and child.Name == "EnergyNoise" then
+			child:Destroy()
+		end
+	end
+	if not on or not AssetIds.ForceFieldNoise then
+		return
+	end
+	for _, face in Enum.NormalId:GetEnumItems() do
+		local t = Instance.new("Texture")
+		t.Name = "EnergyNoise"
+		t.Texture = AssetIds.ForceFieldNoise
+		t.Face = face
+		t.StudsPerTileU = Assets.ENERGY_TILE
+		t.StudsPerTileV = Assets.ENERGY_TILE
+		t:AddTag(Assets.ENERGY_TAG)
+		t.Parent = part
+	end
+end
+
+-- Gives a part a special finish (gold, energy, ...), or with none puts back the material it had
+-- before the first finish (so a character keeps its own look when the skin changes back).
 function Assets.Finish(part: BasePart, finish: Finish?)
 	if part:GetAttribute("BaseMaterial") == nil then
 		part:SetAttribute("BaseMaterial", part.Material.Name)
 		part:SetAttribute("BaseReflectance", part.Reflectance)
 	end
-	if finish and finish.Material then
+	local energy = finish ~= nil and finish.Energy == true
+	setEnergy(part, energy)
+	if energy then
+		-- Without the uploaded noise, Roblox's own (see-through, shimmering) ForceField material.
+		part.Material = if AssetIds.ForceFieldNoise then Enum.Material.Neon else Enum.Material.ForceField
+		part.Reflectance = 0
+	elseif finish and finish.Material then
 		part.Material = finish.Material
 		part.Reflectance = finish.Reflectance or 0
 	else
