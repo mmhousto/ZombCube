@@ -146,7 +146,7 @@ Config.Enemies = {
 	ZombCube = { Id = "ZombCube", Size = 2.4, Speed = 10, ContactDamage = 20, Color = Color3.fromRGB(230, 60, 50) },
 	FastCube = { Id = "FastCube", Size = 2.4, Speed = 16, ContactDamage = 20, Color = Color3.fromRGB(90, 200, 70) },
 	DupeCube = { Id = "DupeCube", Size = 2.4, Speed = 10, ContactDamage = 20, Color = Color3.fromRGB(255, 25, 25), Glow = true },
-	DupedCube = { Id = "DupedCube", Size = 0.8, Speed = 14, ContactDamage = 5, Color = Color3.fromRGB(190, 120, 255) },
+	DupedCube = { Id = "DupedCube", Size = 0.8, Speed = 14, ContactDamage = 5, Color = Color3.fromRGB(255, 25, 25), Glow = true },
 	ShieldedCube = { Id = "ShieldedCube", Size = 2.4, Speed = 10, ContactDamage = 25, Color = Color3.fromRGB(60, 120, 230) },
 	BossCube = { Id = "BossCube", Size = 13 * (3.4 / 1.8), Speed = 5, ContactDamage = 0, Color = Color3.fromRGB(40, 40, 40) },
 } :: { [string]: EnemyDef }
