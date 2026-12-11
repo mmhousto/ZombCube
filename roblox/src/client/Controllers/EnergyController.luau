@@ -11,20 +11,26 @@ local Assets = require(ReplicatedStorage.Shared.Assets)
 
 local EnergyController = {}
 
--- Unity: _Scroll_Speed 0.1 (a tenth of the noise per second). Two directions at different speeds,
--- so it drifts rather than slides.
-local SPEED_U = 0.1 * Assets.ENERGY_TILE * 2 -- studs per second
-local SPEED_V = 0.1 * Assets.ENERGY_TILE * 3
+-- Drift of each noise layer (Assets.ENERGY_LAYERS), in tiles per second along U and V. Slow, and
+-- the layers go different ways so the pattern churns rather than slides.
+local DRIFT = {
+	{ 0.1, 0.15 }, -- half the speed it had before
+	{ -0.08, 0.06 },
+}
 
 function EnergyController.Start()
 	RunService.RenderStepped:Connect(function()
-		local tile = Assets.ENERGY_TILE
 		local t = os.clock()
-		local u, v = (t * SPEED_U) % tile, (t * SPEED_V) % tile
+		local offsets = {}
+		for layer, tile in Assets.ENERGY_LAYERS do
+			local d = DRIFT[layer] or DRIFT[1]
+			offsets[layer] = { (t * d[1] * tile) % tile, (t * d[2] * tile) % tile }
+		end
 		for _, inst in CollectionService:GetTagged(Assets.ENERGY_TAG) do
 			if inst:IsA("Texture") then
-				inst.OffsetStudsU = u
-				inst.OffsetStudsV = v
+				local o = offsets[inst:GetAttribute("Layer") :: number? or 1] or offsets[1]
+				inst.OffsetStudsU = o[1]
+				inst.OffsetStudsV = o[2]
 			end
 		end
 	end)

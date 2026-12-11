@@ -147,7 +147,9 @@ end
 -- noise): a Neon part under a noise texture on every face. The textures carry the ENERGY_TAG tag;
 -- each client scrolls them (EnergyController), so they move smoothly for everyone.
 Assets.ENERGY_TAG = "EnergyNoise"
-Assets.ENERGY_TILE = 3 -- studs per noise tile
+-- Two layers of the noise, of different sizes (studs per tile), drifting different ways
+-- (EnergyController): where they overlap the glow goes darker, and the pattern doesn't repeat.
+Assets.ENERGY_LAYERS = { 3, 4.7 }
 
 local function setEnergy(part: BasePart, on: boolean)
 	for _, child in part:GetChildren() do
@@ -158,15 +160,18 @@ local function setEnergy(part: BasePart, on: boolean)
 	if not on or not AssetIds.ForceFieldNoise then
 		return
 	end
-	for _, face in Enum.NormalId:GetEnumItems() do
-		local t = Instance.new("Texture")
-		t.Name = "EnergyNoise"
-		t.Texture = AssetIds.ForceFieldNoise
-		t.Face = face
-		t.StudsPerTileU = Assets.ENERGY_TILE
-		t.StudsPerTileV = Assets.ENERGY_TILE
-		t:AddTag(Assets.ENERGY_TAG)
-		t.Parent = part
+	for layer, tile in Assets.ENERGY_LAYERS do
+		for _, face in Enum.NormalId:GetEnumItems() do
+			local t = Instance.new("Texture")
+			t.Name = "EnergyNoise"
+			t.Texture = AssetIds.ForceFieldNoise
+			t.Face = face
+			t.StudsPerTileU = tile
+			t.StudsPerTileV = tile
+			t:SetAttribute("Layer", layer)
+			t:AddTag(Assets.ENERGY_TAG)
+			t.Parent = part
+		end
 	end
 end
 
