@@ -134,7 +134,7 @@ function EnemyService.Spawn(kind: string, position: Vector3, armored: boolean?):
 
 	local cf = CFrame.new(position + Vector3.new(0, size / 2, 0))
 	local root = part("HumanoidRootPart", Vector3.one * size, def.Color, cf, model)
-	root.Material = Enum.Material.SmoothPlastic
+	root.Material = if def.Glow then Enum.Material.Neon else Enum.Material.SmoothPlastic
 	addFace(root, def)
 	model.PrimaryPart = root
 
