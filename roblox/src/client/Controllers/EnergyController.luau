@@ -1,7 +1,10 @@
 --!strict
--- Moves the noise on energy finishes (Legend, OSU, OU; Unity's ForceField shader scrolled its noise
--- with time). The noise textures (Assets.Finish) carry a tag; here every one is scrolled each frame,
--- on this client only, so it moves smoothly whatever the server's update rate.
+-- Animates the cosmetic finishes, on this client only, so they move smoothly whatever the server's
+-- update rate (Assets.Finish tags what to animate):
+--   * energy noise (Legend, OSU, OU, Magma, ...; Unity's ForceField shader scrolled its noise with
+--     time): every noise texture is scrolled each frame;
+--   * colour effects: Rainbow cycles the part's colour through the hues, Pulse brightens and dims
+--     its glow.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,6 +21,10 @@ local DRIFT = {
 	{ -0.08, 0.06 },
 }
 
+local RAINBOW_SECONDS = 6 -- once round the colour wheel
+local PULSE_SPEED = 2.5 -- radians per second
+local PULSE_LOW = 0.45 -- the glow's dimmest, as a share of the item's colour
+
 function EnergyController.Start()
 	RunService.RenderStepped:Connect(function()
 		local t = os.clock()
@@ -31,6 +38,22 @@ function EnergyController.Start()
 				local o = offsets[inst:GetAttribute("Layer") :: number? or 1] or offsets[1]
 				inst.OffsetStudsU = o[1]
 				inst.OffsetStudsV = o[2]
+			end
+		end
+
+		local rainbow = Color3.fromHSV((t / RAINBOW_SECONDS) % 1, 0.65, 1)
+		local pulse = PULSE_LOW + (1 - PULSE_LOW) * (0.5 + 0.5 * math.sin(t * PULSE_SPEED))
+		for _, inst in CollectionService:GetTagged(Assets.FX_TAG) do
+			if inst:IsA("BasePart") then
+				local fx = inst:GetAttribute("FX")
+				if fx == "Rainbow" then
+					inst.Color = rainbow
+				elseif fx == "Pulse" then
+					local base = inst:GetAttribute("FXColor")
+					if typeof(base) == "Color3" then
+						inst.Color = Color3.new(0, 0, 0):Lerp(base, pulse)
+					end
+				end
 			end
 		end
 	end)

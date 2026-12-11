@@ -1,7 +1,8 @@
 --!strict
--- From Assets/Resources/CosmeticDatabase.asset (same order and ids), plus Diamond (Roblox only).
--- Silver is sold for coins here. Owned items are saved by id, so the order is only the shop's.
--- Index 1 here is index 0 in Unity. Each entry can be bought as a blaster colour or a skin;
+-- From Assets/Resources/CosmeticDatabase.asset (same ids), plus Roblox-only finishes (Diamond,
+-- Rose Gold, Galaxy, ...). Silver is sold for coins here. The shop lists them in price order (points
+-- first, then coins; see the sort below), and owned items are saved by id, so the order written here
+-- doesn't matter. Each entry can be bought as a blaster colour or a skin;
 -- "Points" items cost banked points, "Coins" items cost coins (bought with Robux).
 -- Patterned items (stripes, camo, ...) take their uploaded texture from AssetIds.CosmeticTextures.
 
@@ -22,6 +23,7 @@ export type Cosmetic = {
 	Reflectance: number?,
 	Sparkle: boolean?, -- the skin glints with sparkles
 	Energy: boolean?, -- glowing, with moving noise (Unity's ForceField shader); see Assets.Finish
+	Animate: ("Rainbow" | "Pulse")?, -- colour that cycles through the rainbow, or a glow that pulses
 }
 
 local Cosmetics: { Cosmetic } = {
@@ -35,6 +37,16 @@ local Cosmetics: { Cosmetic } = {
 	{ Id = "ou", Name = "OU", Currency = "Coins", BlasterPrice = 10, SkinPrice = 50, Color = Color3.new(0.518, 0.0863, 0.0902), Energy = true }, -- ForceField shader in Unity
 	{ Id = "silver", Name = "Silver", Currency = "Coins", BlasterPrice = 2, SkinPrice = 20, Color = Color3.new(0.78, 0.79, 0.82), Material = Enum.Material.Metal, Reflectance = 0.05 },
 	{ Id = "gold", Name = "Gold", Currency = "Coins", BlasterPrice = 20, SkinPrice = 100, Color = Color3.new(0.972, 0.708, 0.243), Material = Enum.Material.Foil, Reflectance = 0.15 }, -- Gold.mat: metallic 1, smoothness 1
+	-- Roblox-only finishes, priced between Gold and Diamond.
+	{ Id = "rose_gold", Name = "Rose Gold", Currency = "Coins", BlasterPrice = 22, SkinPrice = 110, Color = Color3.fromRGB(240, 170, 155), Material = Enum.Material.Foil, Reflectance = 0.15 },
+	{ Id = "chrome", Name = "Chrome", Currency = "Coins", BlasterPrice = 25, SkinPrice = 125, Color = Color3.fromRGB(225, 230, 240), Material = Enum.Material.Foil, Reflectance = 0.35 },
+	{ Id = "obsidian", Name = "Obsidian", Currency = "Coins", BlasterPrice = 28, SkinPrice = 140, Color = Color3.fromRGB(18, 14, 26), Material = Enum.Material.Glass, Reflectance = 0.3 },
+	{ Id = "frost", Name = "Frost", Currency = "Coins", BlasterPrice = 30, SkinPrice = 150, Color = Color3.fromRGB(175, 225, 255), Material = Enum.Material.Glacier, Sparkle = true },
+	{ Id = "magma", Name = "Magma", Currency = "Coins", BlasterPrice = 32, SkinPrice = 160, Color = Color3.fromRGB(255, 90, 15), Energy = true },
+	{ Id = "plasma", Name = "Plasma", Currency = "Coins", BlasterPrice = 35, SkinPrice = 175, Color = Color3.fromRGB(30, 220, 255), Energy = true, Animate = "Pulse" },
+	{ Id = "toxic", Name = "Toxic", Currency = "Coins", BlasterPrice = 38, SkinPrice = 190, Color = Color3.fromRGB(120, 255, 30), Energy = true, Animate = "Pulse" },
+	{ Id = "prismatic", Name = "Prismatic", Currency = "Coins", BlasterPrice = 40, SkinPrice = 200, Color = Color3.fromRGB(255, 80, 200), Material = Enum.Material.Foil, Reflectance = 0.1, Animate = "Rainbow" },
+	{ Id = "galaxy", Name = "Galaxy", Currency = "Coins", BlasterPrice = 45, SkinPrice = 225, Color = Color3.fromRGB(90, 30, 230), Energy = true, Sparkle = true },
 	{ Id = "diamond", Name = "Diamond", Currency = "Coins", BlasterPrice = 50, SkinPrice = 250, Color = Color3.fromRGB(205, 240, 255), Material = Enum.Material.Foil, Reflectance = 0.25, Sparkle = true }, -- Roblox only
 	{ Id = "red", Name = "Red", Currency = "Points", BlasterPrice = 500, SkinPrice = 5000, Color = Color3.new(1, 0.08, 0.08) },
 	{ Id = "orange", Name = "Orange", Currency = "Points", BlasterPrice = 500, SkinPrice = 5000, Color = Color3.new(1, 0.45, 0) },
@@ -56,6 +68,25 @@ local Cosmetics: { Cosmetic } = {
 	{ Id = "camo_arctic", Name = "Arctic Camo", Currency = "Coins", BlasterPrice = 5, SkinPrice = 25, Color = Color3.new(1, 1, 1) },
 	{ Id = "camo_neon", Name = "Neon Camo", Currency = "Coins", BlasterPrice = 7, SkinPrice = 35, Color = Color3.new(1, 1, 1) },
 }
+
+-- Shop order: points items, then coins items, each cheapest first (skin price, then blaster
+-- price); equal prices keep the order above.
+local written: { [Cosmetic]: number } = {}
+for i, c in Cosmetics do
+	written[c] = i
+end
+table.sort(Cosmetics, function(a, b)
+	if a.Currency ~= b.Currency then
+		return a.Currency == "Points"
+	end
+	if a.SkinPrice ~= b.SkinPrice then
+		return a.SkinPrice < b.SkinPrice
+	end
+	if a.BlasterPrice ~= b.BlasterPrice then
+		return a.BlasterPrice < b.BlasterPrice
+	end
+	return written[a] < written[b]
+end)
 
 local byId: { [string]: Cosmetic } = {}
 for _, c in Cosmetics do

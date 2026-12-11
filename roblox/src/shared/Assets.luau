@@ -60,7 +60,7 @@ local function copyAsModel(source: Instance): Model?
 end
 
 -- A metal finish for a blaster colour or skin (Cosmetics: Material, Reflectance).
-export type Finish = { Material: Enum.Material?, Reflectance: number?, Energy: boolean? }
+export type Finish = { Material: Enum.Material?, Reflectance: number?, Energy: boolean?, Animate: string?, Color: Color3? }
 
 -- Colours each part with its Unity material. DefaultBlaster parts take `tint`, `pattern` and `finish`.
 local function applyLook(model: Model, look: string, tint: Color3?, pattern: string?, finish: Finish?)
@@ -147,6 +147,7 @@ end
 -- noise): a Neon part under a noise texture on every face. The textures carry the ENERGY_TAG tag;
 -- each client scrolls them (EnergyController), so they move smoothly for everyone.
 Assets.ENERGY_TAG = "EnergyNoise"
+Assets.FX_TAG = "ColorFX" -- parts whose colour is animated (attributes FX and FXColor)
 -- Two layers of the noise, of different sizes (studs per tile), drifting different ways
 -- (EnergyController): where they overlap the glow goes darker, and the pattern doesn't repeat.
 Assets.ENERGY_LAYERS = { 3, 4.7 }
@@ -184,6 +185,18 @@ function Assets.Finish(part: BasePart, finish: Finish?)
 	end
 	local energy = finish ~= nil and finish.Energy == true
 	setEnergy(part, energy)
+	-- Animated colour (rainbow, pulse): EnergyController changes the part's colour on each client,
+	-- from the colour kept here.
+	local animate = finish and finish.Animate
+	if animate then
+		part:SetAttribute("FX", animate)
+		part:SetAttribute("FXColor", finish and finish.Color or part.Color)
+		part:AddTag(Assets.FX_TAG)
+	else
+		part:SetAttribute("FX", nil)
+		part:SetAttribute("FXColor", nil)
+		part:RemoveTag(Assets.FX_TAG)
+	end
 	if energy then
 		-- Without the uploaded noise, Roblox's own (see-through, shimmering) ForceField material.
 		part.Material = if AssetIds.ForceFieldNoise then Enum.Material.Neon else Enum.Material.ForceField
