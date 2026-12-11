@@ -62,7 +62,7 @@ AssetIds.LevelImages = {
 -- The noise for the animated energy finish (Legend, OSU, OU; Unity's ForceField shader): upload
 -- roblox/assets/textures/ForceFieldNoise.png and put its ID here. 0: they use Roblox's ForceField
 -- material instead.
-local FORCE_FIELD_NOISE = 0
+local FORCE_FIELD_NOISE = 100212605671062
 AssetIds.ForceFieldNoise = if FORCE_FIELD_NOISE ~= 0 then id(FORCE_FIELD_NOISE) else nil
 
 AssetIds.CosmeticTextures = {
