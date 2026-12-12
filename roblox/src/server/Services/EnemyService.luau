@@ -196,10 +196,11 @@ function EnemyService.Spawn(kind: string, position: Vector3, armored: boolean?):
 	end
 
 	if kind == "ShieldedCube" then
-		local shield = part("Shield", Vector3.one * size * 1.6, Color3.fromRGB(80, 170, 255), cf, model)
-		shield.Shape = Enum.PartType.Ball
-		shield.Material = Enum.Material.ForceField
-		shield.Transparency = 0.3
+		-- ShieldedCube.prefab's ShieldCube: a glowing red cube a third the size, sitting on its head
+		-- (local y 0.663). It has to be shot first: until then hits on the body do nothing.
+		local shield = part("Shield", Vector3.one * size * 0.33, Color3.new(1, 0, 0), cf * CFrame.new(0, size * 0.663, 0), model)
+		shield.Material = Enum.Material.Neon -- ProjectilePowerup: red with emission
+		shield.CanCollide = false -- still hit by shots (CanQuery); doesn't snag on walls when climbing
 		shield.Massless = true
 		weld(root, shield)
 		enemy.Shield = shield
