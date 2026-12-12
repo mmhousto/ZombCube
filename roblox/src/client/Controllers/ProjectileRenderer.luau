@@ -32,6 +32,8 @@ local STYLE: { [string]: { Size: number, Color: Color3 } } = {
 local TRAIL_PER_STUD = 15 / U(1)
 local TRAIL_MAX_PER_FRAME = 5 -- spaced along the frame's path, so fast shots don't leave gaps
 local TRAIL_LIFETIME = 1.5
+local TRAIL_RADIUS = U(0.5) -- ShapeModule radius
+local rng = Random.new()
 local TRAIL_SIZE = 0.3 -- startSize (units)
 local INHERIT = 0.1 -- InheritVelocityModule multiplier
 local START_SPEED = 1.1 -- startSpeed (backward, cone of 25 degrees)
@@ -71,25 +73,17 @@ end
 
 local trailTexture: string? = AssetIds.Particles.Trail
 
--- Emits from its own invisible 1-unit part, moved along the shot's path for each particle.
-local function addTrail(kind: string, size: number): ParticleEmitter
-	local holder = Instance.new("Part")
-	holder.Name = "TrailEmitter"
-	holder.Size = Vector3.one * U(1)
-	holder.Transparency = 1
-	holder.Anchored = true
-	holder.CanCollide = false
-	holder.CanQuery = false
-	holder.CanTouch = false
-	holder.CastShadow = false
-	holder.Parent = workspace.CurrentCamera
+-- Emits from an attachment on the shot, moved along the frame's path for each particle (an
+-- attachment's emitter spawns where the attachment is when Emit runs).
+local function addTrail(part: BasePart, kind: string, size: number): ParticleEmitter
+	local holder = Instance.new("Attachment")
+	holder.Name = "Trail"
+	holder.Parent = part
 
 	local e = Instance.new("ParticleEmitter")
 	e.Name = "Trail"
 	e.Rate = 0 -- emitted by distance in the render loop
 	e.Lifetime = NumberRange.new(TRAIL_LIFETIME)
-	e.Shape = Enum.ParticleEmitterShape.Sphere
-	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
 	e.EmissionDirection = Enum.NormalId.Front -- forward: the inherited speed outweighs startSpeed
 	e.SpreadAngle = Vector2.new(4, 4)
 	e.Drag = 8 -- slows like the clamp: about 2 units travelled over the life, as in Unity
@@ -129,7 +123,7 @@ type Shown = {
 	params: RaycastParams,
 	born: number,
 	trail: ParticleEmitter?,
-	trailPart: BasePart?,
+	trailAt: Attachment?,
 	owed: number,
 	claims: RaycastParams?, -- own shots: reports the cubes it hits to the server
 	claimed: { [Instance]: boolean },
@@ -144,7 +138,7 @@ local claimEvent = Remotes.Event("ClaimHit")
 -- doesn't create and destroy an instance per bullet.
 type Pooled = { part: BasePart, trail: ParticleEmitter? }
 
-local function holderOf(item: Pooled): BasePart?
+local function holderOf(item: Pooled): Attachment?
 	local t = item.trail
 	return if t then (t.Parent :: any) else nil
 end
@@ -170,7 +164,7 @@ local function takePart(kind: string): Pooled
 	p.CanTouch = false
 	p.CastShadow = false
 	p.Parent = workspace.CurrentCamera
-	return { part = p, trail = if kind == "Grenade" then nil else addTrail(kind, style.Size) }
+	return { part = p, trail = if kind == "Grenade" then nil else addTrail(p, kind, style.Size) }
 end
 
 local function returnPart(kind: string, item: Pooled)
@@ -181,10 +175,6 @@ local function returnPart(kind: string, item: Pooled)
 	end
 	if #pool >= POOL_MAX or not item.part.Parent then
 		item.part:Destroy()
-		local holder = holderOf(item)
-		if holder then
-			holder:Destroy()
-		end
 		return
 	end
 	item.part.Transparency = 1
@@ -234,7 +224,7 @@ local function onSpawned(id: number, origin: Vector3, velocity: Vector3, kind: s
 		params = params,
 		born = os.clock(),
 		trail = trail,
-		trailPart = holderOf(item),
+		trailAt = holderOf(item),
 		owed = 0,
 		claims = nil,
 		claimed = {},
@@ -308,6 +298,7 @@ function ProjectileRenderer.Start()
 					claimEvent:FireServer(id, c.Instance)
 				end
 			end
+			local from = s.pos
 			local hit = workspace:Raycast(s.pos, move, s.params)
 			if hit then
 				local n = hit.Normal
@@ -323,13 +314,22 @@ function ProjectileRenderer.Start()
 				s.vel = vel
 			end
 			s.part.CFrame = CFrame.lookAt(s.pos, s.pos + (if s.vel.Magnitude > 1e-3 then s.vel else Vector3.zAxis))
-			if s.trail then
-				s.owed += move.Magnitude * TRAIL_PER_STUD
+			local trail, holder = s.trail, s.trailAt
+			if trail and holder then
+				local path = s.pos - from
+				s.owed += path.Magnitude * TRAIL_PER_STUD
 				local n = math.min(math.floor(s.owed), TRAIL_MAX_PER_FRAME)
-				if n > 0 then
-					s.trail:Emit(n)
-				end
 				s.owed -= math.floor(s.owed)
+				if n > 0 then
+					-- Unity spreads distance-rate particles along the path, within 0.5 units of it.
+					local facing = s.part.CFrame.Rotation
+					for k = 1, n do
+						local offset = rng:NextUnitVector() * (TRAIL_RADIUS * rng:NextNumber() ^ (1 / 3))
+						holder.WorldCFrame = facing + from + path * (k / n) + offset
+						trail:Emit(1)
+					end
+					holder.CFrame = CFrame.identity
+				end
 			end
 		end
 	end)
