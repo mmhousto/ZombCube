@@ -43,7 +43,7 @@ function ShopController.Start()
 	sizeLimit.MaxSize = Vector2.new(900, 620)
 	sizeLimit.Parent = panel
 
-	UI.Label(panel, { Position = UDim2.new(0, 20, 0, 12), Size = UDim2.new(0.4, 0, 0, 40), Text = "STORE", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.Accent })
+	UI.Label(panel, { Position = UDim2.new(0, 20, 0, 12), Size = UDim2.new(0.4, 0, 0, 40), Text = "STORE", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.Orange })
 	local wallet = UI.Label(panel, { Position = UDim2.new(0.4, 0, 0, 16), Size = UDim2.new(0.6, -70, 0, 30), TextXAlignment = Enum.TextXAlignment.Right })
 	local status = UI.Label(panel, { Position = UDim2.new(0, 20, 1, -40), Size = UDim2.new(1, -40, 0, 26), Text = "", TextColor3 = Color3.fromRGB(255, 230, 120) })
 
@@ -177,7 +177,7 @@ function ShopController.Start()
 	local function caseCard(crate: Crates.Crate, order: number)
 		local card = UI.Frame(list, { BackgroundColor3 = Color3.fromRGB(35, 38, 46), LayoutOrder = order })
 		UI.Corner(card, 8)
-		UI.Label(card, { Position = UDim2.new(0, 10, 0, 8), Size = UDim2.new(1, -20, 0, 26), Text = crate.Name, TextColor3 = UI.Accent })
+		UI.Label(card, { Position = UDim2.new(0, 10, 0, 8), Size = UDim2.new(1, -20, 0, 26), Text = crate.Name, TextColor3 = UI.Orange })
 		local priceText
 		if crate.Currency == "Points" then
 			priceText = `{crate.Price} Points`
@@ -193,6 +193,7 @@ function ShopController.Start()
 			Position = UDim2.new(0, 10, 1, -46),
 			Size = UDim2.new(0.4, -10, 0, 36),
 			Text = "Odds",
+			BackgroundColor3 = UI.Orange,
 		}, function()
 			oddsFor = crate
 			setStatus("")
@@ -202,6 +203,7 @@ function ShopController.Start()
 			Position = UDim2.new(0.4, 5, 1, -46),
 			Size = UDim2.new(0.6, -15, 0, 36),
 			Text = "Open",
+			BackgroundColor3 = UI.Orange,
 		}, function()
 			local ok, message = Remotes.Function("Crate"):InvokeServer(if crate.Currency == "Points" then "Open" else "Buy", crate.Id)
 			if not ok then
@@ -244,6 +246,7 @@ function ShopController.Start()
 			Position = UDim2.new(0, 10, 1, -50),
 			Size = UDim2.new(1, -20, 0, 40),
 			Text = if price then `R$ {price}` else "Buy",
+			BackgroundColor3 = UI.Orange,
 		}, function()
 			MarketplaceService:PromptProductPurchase(player, pack.ProductId)
 		end)
