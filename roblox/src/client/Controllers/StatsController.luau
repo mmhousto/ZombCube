@@ -189,29 +189,43 @@ function StatsController.Start()
 		end)
 	end
 
+	local boardButtons: { [string]: TextButton } = {}
+	local tabButtons: { [string]: TextButton } = {}
+	local function paint()
+		for key, btn in boardButtons do
+			UI.Select(btn, key == board)
+		end
+		for name, btn in tabButtons do
+			UI.Select(btn, name == tab)
+		end
+	end
+
 	local lastGroup = ""
 	for i, b in Leaderboards.List do
 		if b.Group ~= lastGroup then
 			lastGroup = b.Group
 			UI.Label(picker, { Size = UDim2.new(1, -10, 0, 24), Text = b.Group, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.Accent, LayoutOrder = i * 2 - 1 })
 		end
-		UI.Button(picker, { Size = UDim2.new(1, -10, 0, 32), Text = b.Name, LayoutOrder = i * 2, TextScaled = true }, function()
+		boardButtons[b.Key] = UI.Button(picker, { Size = UDim2.new(1, -10, 0, 32), Text = b.Name, LayoutOrder = i * 2, TextScaled = true }, function()
 			board = b.Key
+			paint()
 			refresh()
 		end)
 	end
 
 	local tabs = { "Stats", "Leaderboards", "Achievements" }
 	for i, name in tabs do
-		UI.Button(panel, {
+		tabButtons[name] = UI.Button(panel, {
 			Position = UDim2.new((i - 1) / #tabs, 20, 0, 60),
 			Size = UDim2.new(1 / #tabs, -30, 0, 38),
 			Text = name,
 		}, function()
 			tab = name
+			paint()
 			refresh()
 		end)
 	end
+	paint()
 
 	local function setOpen(open: boolean)
 		panel.Visible = open
@@ -222,10 +236,10 @@ function StatsController.Start()
 	end
 
 	-- Modal: while the screen is open the mouse is free even in first person.
-	UI.Button(panel, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 12), Size = UDim2.new(0, 40, 0, 40), Text = "X", Modal = true, BackgroundColor3 = Color3.fromRGB(220, 70, 60) }, function()
+	UI.Button(panel, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 12), Size = UDim2.new(0, 40, 0, 40), Text = "X", Modal = true }, function()
 		setOpen(false)
 	end)
-	UI.Button(gui, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 100), Size = UDim2.new(0, 110, 0, 40), Text = "Stats (N)" }, function()
+	UI.MenuButton(gui, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 100), Size = UDim2.new(0, 110, 0, 40), Text = "Stats (N)" }, function()
 		setOpen(not panel.Visible)
 	end)
 	ContextActionService:BindAction("ZC_Stats", function(_, state)

@@ -114,7 +114,7 @@ function ShopController.Start()
 			Position = UDim2.new(0, 10, 1, -46),
 			Size = UDim2.new(1, -20, 0, 36),
 			Text = label,
-			BackgroundColor3 = if equipped then Color3.fromRGB(90, 90, 90) else if owned then UI.Accent else Color3.fromRGB(255, 200, 60),
+			BackgroundColor3 = if owned then UI.Cyan else UI.Orange, -- Equip / Equipped: cyan
 		}, function()
 			if equipped then
 				return
@@ -149,7 +149,7 @@ function ShopController.Start()
 			Position = UDim2.new(0, 10, 1, -50),
 			Size = UDim2.new(1, -20, 0, 40),
 			Text = if convertArmed then "Confirm?" else "Convert",
-			BackgroundColor3 = if convertArmed then Color3.fromRGB(255, 200, 60) else UI.Accent,
+			BackgroundColor3 = if convertArmed then UI.Cyan else UI.Orange,
 		}, function()
 			if (player:GetAttribute("BankPoints") or 0) < Crates.PointsPerCoin then
 				convertArmed = false
@@ -193,7 +193,6 @@ function ShopController.Start()
 			Position = UDim2.new(0, 10, 1, -46),
 			Size = UDim2.new(0.4, -10, 0, 36),
 			Text = "Odds",
-			BackgroundColor3 = Color3.fromRGB(90, 90, 90),
 		}, function()
 			oddsFor = crate
 			setStatus("")
@@ -203,7 +202,6 @@ function ShopController.Start()
 			Position = UDim2.new(0.4, 5, 1, -46),
 			Size = UDim2.new(0.6, -15, 0, 36),
 			Text = "Open",
-			BackgroundColor3 = Color3.fromRGB(255, 200, 60),
 		}, function()
 			local ok, message = Remotes.Function("Crate"):InvokeServer(if crate.Currency == "Points" then "Open" else "Buy", crate.Id)
 			if not ok then
@@ -295,8 +293,14 @@ function ShopController.Start()
 	end
 
 	local tabs = { { "Blaster", "Blasters" }, { "Skin", "Skins" }, { "Cases", "Cases" }, { "Coins", "Get Coins" } }
+	local tabButtons: { [string]: TextButton } = {}
+	local function paintTabs()
+		for id, b in tabButtons do
+			UI.Select(b, id == tab)
+		end
+	end
 	for i, info in tabs do
-		UI.Button(panel, {
+		tabButtons[info[1]] = UI.Button(panel, {
 			Position = UDim2.new((i - 1) / #tabs, 20, 0, 60),
 			Size = UDim2.new(1 / #tabs, -30, 0, 38),
 			Text = info[2],
@@ -304,6 +308,7 @@ function ShopController.Start()
 			tab = info[1]
 			oddsFor = nil
 			convertArmed = false
+			paintTabs()
 			setStatus("")
 			refresh()
 		end)
@@ -318,11 +323,12 @@ function ShopController.Start()
 	end
 
 	-- Modal: while the store is open the mouse is free even in first person.
-	UI.Button(panel, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 12), Size = UDim2.new(0, 40, 0, 40), Text = "X", Modal = true, BackgroundColor3 = Color3.fromRGB(220, 70, 60) }, function()
+	UI.Button(panel, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 12), Size = UDim2.new(0, 40, 0, 40), Text = "X", Modal = true }, function()
 		setOpen(false)
 	end)
+	paintTabs()
 
-	UI.Button(gui, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 50), Size = UDim2.new(0, 110, 0, 40), Text = "Shop (B)" }, function()
+	UI.MenuButton(gui, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 50), Size = UDim2.new(0, 110, 0, 40), Text = "Shop (B)" }, function()
 		setOpen(not panel.Visible)
 	end)
 	ContextActionService:BindAction("ZC_Shop", function(_, state)
