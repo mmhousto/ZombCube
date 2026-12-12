@@ -114,7 +114,8 @@ function ShopController.Start()
 			Position = UDim2.new(0, 10, 1, -46),
 			Size = UDim2.new(1, -20, 0, 36),
 			Text = label,
-			BackgroundColor3 = if equipped then UI.Cyan else UI.Orange, -- Equipped: cyan; Buy, Equip: orange
+			-- Buy: green; Equip: orange; Equipped: cyan
+			BackgroundColor3 = if equipped then UI.Cyan elseif owned then UI.Orange else UI.Accent,
 		}, function()
 			if equipped then
 				return
@@ -188,12 +189,12 @@ function ShopController.Start()
 			end
 			priceText = `R$ {price or crate.SuggestedRobux or "?"}`
 		end
-		UI.Label(card, { Position = UDim2.new(0, 10, 0, 36), Size = UDim2.new(1, -20, 0, 18), Text = priceText, TextColor3 = if crate.Currency == "Robux" then Color3.fromRGB(120, 230, 120) else Color3.fromRGB(200, 200, 200) })
+		UI.Label(card, { Position = UDim2.new(0, 10, 0, 36), Size = UDim2.new(1, -20, 0, 18), Text = priceText, TextColor3 = if crate.Currency == "Robux" then UI.Orange else Color3.fromRGB(200, 200, 200) })
 		UI.Button(card, {
 			Position = UDim2.new(0, 10, 1, -46),
 			Size = UDim2.new(0.4, -10, 0, 36),
 			Text = "Odds",
-			BackgroundColor3 = UI.Orange,
+			BackgroundColor3 = UI.Accent,
 		}, function()
 			oddsFor = crate
 			setStatus("")
