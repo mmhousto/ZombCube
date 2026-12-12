@@ -64,11 +64,13 @@ function MinimapController.Start()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "ZombCubeMinimap"
 	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = false
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- y = 0 is just below Roblox's UI
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local map = Instance.new("ViewportFrame")
 	map.Name = "Minimap"
-	map.Position = UDim2.fromOffset(20, 96) -- top left, under the score and wave (HudController)
+	map.Position = UDim2.fromOffset(20, 40) -- top left, under the score (HudController)
 	map.Size = UDim2.fromOffset(SIZE, SIZE)
 	map.BackgroundColor3 = BACKGROUND
 	map.BorderSizePixel = 0

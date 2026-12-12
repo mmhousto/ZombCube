@@ -3,7 +3,6 @@
 -- grenades, multiplier, power-up timers, "Next Wave in N...", boss health, game over screen
 -- with the next-level vote, and the boss "Continue?" screen.
 
-local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -29,17 +28,23 @@ function HudController.Start()
 	gui.IgnoreGuiInset = true
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	-- Top left, under Roblox's top bar: score, wave and multiplier, above the minimap
-	-- (MinimapController). Clear of Roblox's player list, which opens on the right.
-	local top = GuiService:GetGuiInset().Y
-	local left = Enum.TextXAlignment.Left
-	local score = UI.Label(gui, { Position = UDim2.new(0, 20, 0, top + 4), Size = UDim2.new(0, 300, 0, 32), TextXAlignment = left })
-	local wave = UI.Label(gui, { Position = UDim2.new(0, 20, 0, top + 38), Size = UDim2.new(0, 300, 0, 26), TextXAlignment = left })
-	local multiplier = UI.Label(gui, { Position = UDim2.new(0, 20, 0, top + 66), Size = UDim2.new(0, 300, 0, 22), TextXAlignment = left, TextColor3 = UI.Accent })
+	-- The corners under Roblox's own buttons: a ScreenGui that keeps clear of them (y = 0 is just
+	-- below Roblox's UI, whatever its height).
+	local corner = Instance.new("ScreenGui")
+	corner.Name = "ZombCubeHudTop"
+	corner.ResetOnSpawn = false
+	corner.IgnoreGuiInset = false
+	corner.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	corner.Parent = gui.Parent
+	-- Top left: score, with the minimap under it (MinimapController). Top right: wave and multiplier
+	-- (the Shop and Stats buttons sit under them).
+	local score = UI.Label(corner, { Position = UDim2.new(0, 20, 0, 4), Size = UDim2.new(0, 300, 0, 32), TextXAlignment = Enum.TextXAlignment.Left })
+	local wave = UI.Label(corner, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 4), Size = UDim2.new(0, 300, 0, 30), TextXAlignment = Enum.TextXAlignment.Right })
+	local multiplier = UI.Label(corner, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 36), Size = UDim2.new(0, 300, 0, 22), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = UI.Accent })
 	-- Active power-ups: the Unity icon and seconds left, one row each, under the minimap.
 	local powerupRows = {}
 	for i, info in { { "TripleShotUntil", "TripleShot" }, { "FullAutoUntil", "FullyAuto" }, { "SpeedUntil", "SpeedBoost" } } do
-		local row = UI.Frame(gui, { Position = UDim2.new(0, 20, 0, top + 236 + i * 34), Size = UDim2.new(0, 160, 0, 30), BackgroundTransparency = 1, Visible = false })
+		local row = UI.Frame(corner, { Position = UDim2.new(0, 20, 0, 146 + i * 34), Size = UDim2.new(0, 160, 0, 30), BackgroundTransparency = 1, Visible = false })
 		local icon = Instance.new("ImageLabel")
 		icon.BackgroundTransparency = 1
 		icon.Size = UDim2.new(0, 30, 0, 30)

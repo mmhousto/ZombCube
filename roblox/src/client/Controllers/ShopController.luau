@@ -34,6 +34,7 @@ function ShopController.Start()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "ZombCubeShop"
 	gui.ResetOnSpawn = false
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- y = 0 is just below Roblox's UI
 	gui.DisplayOrder = 5
 	gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -332,7 +333,7 @@ function ShopController.Start()
 	end)
 	paintTabs()
 
-	UI.MenuButton(gui, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 50), Size = UDim2.new(0, 110, 0, 40), Text = "Shop (B)" }, function()
+	UI.MenuButton(gui, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 66), Size = UDim2.new(0, 110, 0, 40), Text = "Shop (B)" }, function()
 		setOpen(not panel.Visible)
 	end)
 	ContextActionService:BindAction("ZC_Shop", function(_, state)
