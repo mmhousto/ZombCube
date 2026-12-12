@@ -36,8 +36,8 @@ local M = {}
 M.PointsPerCoin = 10000 -- InventoryManager.ConvertCoin
 
 M.List = {
-	{ Id = "BlasterCase", Name = "Blaster Case", Slot = "Blaster", Currency = "Robux", ProductId = 0, Price = 0, SuggestedRobux = 50, FallbackCoins = 3 },
-	{ Id = "SkinCase", Name = "Skin Case", Slot = "Skin", Currency = "Robux", ProductId = 0, Price = 0, SuggestedRobux = 250, FallbackCoins = 25 },
+	{ Id = "BlasterCase", Name = "Blaster Case", Slot = "Blaster", Currency = "Robux", ProductId = 3743718620, Price = 0, SuggestedRobux = 50, FallbackCoins = 3 },
+	{ Id = "SkinCase", Name = "Skin Case", Slot = "Skin", Currency = "Robux", ProductId = 3743719368, Price = 0, SuggestedRobux = 250, FallbackCoins = 25 },
 	{ Id = "BlasterPointCase", Name = "Blaster Points Case", Slot = "Blaster", Currency = "Points", ProductId = 0, Price = 20000 },
 	{ Id = "SkinPointCase", Name = "Skin Points Case", Slot = "Skin", Currency = "Points", ProductId = 0, Price = 100000 },
 } :: { Crate }
