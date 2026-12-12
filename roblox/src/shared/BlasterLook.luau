@@ -104,12 +104,21 @@ return {
 			["Handle"] = "GernadeMetalic",
 			["Torus"] = "GernadeMetalic",
 		},
+		Grenade = {
+			["Cylinder"] = "GernadeMetalic",
+			["Cylinder (1)"] = "GernadeMetalic",
+			["Cylinder (2)"] = "GernadeMetalic",
+			["Grenade"] = "GernadeGreen",
+			["Handle"] = "GernadeMetalic",
+			["Torus"] = "GernadeMetalic",
+		},
 	},
 	-- Material colours {r, g, b, alpha, glows}.
 	Materials = {
 		["Black"] = { 0, 0, 0, 1, false },
 		["DefaultBlaster"] = { 1, 1, 1, 1, false },
 		["GernadeBlack"] = { 0.113, 0.113, 0.113, 1, false },
+		["GernadeGreen"] = { 0.004, 0.302, 0, 1, false },
 		["GernadeMetalic"] = { 0.726, 0.726, 0.726, 1, false },
 		["ProjectilePowerup"] = { 1, 0, 0, 1, true },
 		["Red Lens"] = { 0.632, 0.194, 0.194, 0.341, false },

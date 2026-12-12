@@ -438,7 +438,11 @@ LOOKS = {
     "Shotblaster": "Prefabs/Gun Prefab/Shotblaster.prefab",
     "Sniper": "Prefabs/Gun Prefab/Sniper.prefab",
     "GrenadePowerUp": "Prefabs/Powerups/GrenadePowerUp.prefab",
+    "Grenade": "Prefabs/Grenade.prefab",
 }
+# Parts whose Unity mesh has several materials but came in as one MeshPart: the material to show.
+# The thrown grenade's body is GernadeBlack and GernadeGreen submeshes; it reads as green.
+LOOK_OVERRIDES = {"Grenade": {"Grenade": "GernadeGreen"}}
 # The TripleShot / FullyAuto power-ups are the pistol with glowing projectiles in front of it.
 EXTRA_MATERIALS = ["ProjectilePowerup"]
 
@@ -479,6 +483,7 @@ def extract_blasters():
         for name in sorted(by_name):
             mats = by_name[name]
             mat = max(sorted(set(mats)), key=lambda m: (mats.count(m), m == "DefaultBlaster"))  # ties: the tintable one
+            mat = LOOK_OVERRIDES.get(weapon, {}).get(name, mat)
             used.add(mat)
             lines.append("\t\t\t[\"%s\"] = \"%s\"," % (name, mat))
         lines.append("\t\t},")

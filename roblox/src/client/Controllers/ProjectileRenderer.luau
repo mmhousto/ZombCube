@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Debris = game:GetService("Debris")
 
 local AssetIds = require(ReplicatedStorage.Shared.AssetIds)
+local Assets = require(ReplicatedStorage.Shared.Assets)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
@@ -124,6 +125,8 @@ type Shown = {
 	born: number,
 	trail: ParticleEmitter?,
 	trailAt: Attachment?,
+	model: Model?, -- grenades: the imported model, drawn in place of the ball
+	spinAxis: Vector3,
 	owed: number,
 	claims: RaycastParams?, -- own shots: reports the cubes it hits to the server
 	claimed: { [Instance]: boolean },
@@ -136,7 +139,8 @@ local claimEvent = Remotes.Event("ClaimHit")
 
 -- Spent projectile parts (with their trail emitters), by kind, ready for the next shot: firing
 -- doesn't create and destroy an instance per bullet.
-type Pooled = { part: BasePart, trail: ParticleEmitter? }
+type Pooled = { part: BasePart, trail: ParticleEmitter?, model: Model? }
+local GRENADE_SPIN = 6 -- rad/s: a thrown grenade tumbles
 
 local function holderOf(item: Pooled): Attachment?
 	local t = item.trail
@@ -149,7 +153,11 @@ local function takePart(kind: string): Pooled
 	local pool = pools[kind]
 	local item = pool and table.remove(pool)
 	if item then
-		item.part.Transparency = 0
+		if item.model then
+			item.model.Parent = workspace.CurrentCamera
+		else
+			item.part.Transparency = 0
+		end
 		return item
 	end
 	local style = STYLE[kind] or STYLE.Bullet
@@ -164,7 +172,12 @@ local function takePart(kind: string): Pooled
 	p.CanTouch = false
 	p.CastShadow = false
 	p.Parent = workspace.CurrentCamera
-	return { part = p, trail = if kind == "Grenade" then nil else addTrail(p, kind, style.Size) }
+	local model = if kind == "Grenade" then Assets.Grenade() else nil
+	if model then
+		p.Transparency = 1 -- the ball still carries the position; the model is what's seen
+		model.Parent = workspace.CurrentCamera
+	end
+	return { part = p, trail = if kind == "Grenade" then nil else addTrail(p, kind, style.Size), model = model }
 end
 
 local function returnPart(kind: string, item: Pooled)
@@ -175,7 +188,13 @@ local function returnPart(kind: string, item: Pooled)
 	end
 	if #pool >= POOL_MAX or not item.part.Parent then
 		item.part:Destroy()
+		if item.model then
+			item.model:Destroy()
+		end
 		return
+	end
+	if item.model then
+		item.model.Parent = nil
 	end
 	item.part.Transparency = 1
 	table.insert(pool, item)
@@ -225,6 +244,8 @@ local function onSpawned(id: number, origin: Vector3, velocity: Vector3, kind: s
 		born = os.clock(),
 		trail = trail,
 		trailAt = holderOf(item),
+		model = item.model,
+		spinAxis = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5).Unit,
 		owed = 0,
 		claims = nil,
 		claimed = {},
@@ -242,7 +263,7 @@ local function onEnded(id: number, _position: Vector3?)
 	local s = shown[id]
 	if s then
 		shown[id] = nil
-		local item: Pooled = { part = s.part, trail = s.trail }
+		local item: Pooled = { part = s.part, trail = s.trail, model = s.model }
 		if s.trail then
 			-- Hidden now; back in the pool once the trail's particles have faded.
 			s.part.Transparency = 1
@@ -314,6 +335,10 @@ function ProjectileRenderer.Start()
 				s.vel = vel
 			end
 			s.part.CFrame = CFrame.lookAt(s.pos, s.pos + (if s.vel.Magnitude > 1e-3 then s.vel else Vector3.zAxis))
+			local model = s.model
+			if model then
+				model:PivotTo(CFrame.new(s.pos) * CFrame.fromAxisAngle(s.spinAxis, (now - s.born) * GRENADE_SPIN))
+			end
 			local trail, holder = s.trail, s.trailAt
 			if trail and holder then
 				local path = s.pos - from

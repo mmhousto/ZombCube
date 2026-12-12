@@ -7,6 +7,7 @@
 --       Blasters             (Folder)
 --         Pistol, SMB, AB, Shotblaster, Sniper   (Folders or Models of the imported parts)
 --       TripleShotPowerup, FullyAutoPowerup, GrenadePowerUp   (power-up models)
+--       Grenade              (the thrown grenade)
 --
 -- Imports lose their colours, so each part gets its Unity material (BlasterLook, generated from
 -- the prefabs); DefaultBlaster parts take the player's blaster cosmetic. A blaster is built with
@@ -114,6 +115,21 @@ function Assets.Blaster(weaponId: string, tint: Color3?, pattern: string?, finis
 		end
 	end
 	applyLook(model, weaponId, tint, pattern, finish) -- after scaling, so the pattern's tile size holds
+	return model
+end
+
+-- A thrown grenade (ReplicatedStorage.Assets.Grenade, Grenade.prefab) at Unity size (the prefab is
+-- scaled 2x), pivoted at its centre, or nil.
+function Assets.Grenade(): Model?
+	local source = folder("Grenade")
+	local model = source and copyAsModel(source)
+	if not model then
+		return nil
+	end
+	local box = model:GetBoundingBox()
+	model.WorldPivot = box
+	model:ScaleTo(model:GetScale() * 2 * Config.U(1) / IMPORT_STUDS_PER_UNIT)
+	applyLook(model, "Grenade", nil, nil)
 	return model
 end
 
