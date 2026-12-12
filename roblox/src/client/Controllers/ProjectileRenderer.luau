@@ -32,7 +32,7 @@ local STYLE: { [string]: { Size: number, Color: Color3 } } = {
 local TRAIL_PER_STUD = 15 / U(1)
 local TRAIL_MAX_PER_FRAME = 5 -- spaced along the frame's path, so fast shots don't leave gaps
 local TRAIL_LIFETIME = 1.5
-local TRAIL_RADIUS = U(0.5) -- ShapeModule radius
+local TRAIL_RADIUS = U(0.04) -- tight to the path, so the specks read as one line
 local rng = Random.new()
 local TRAIL_SIZE = 0.3 -- startSize (units)
 local INHERIT = 0.1 -- InheritVelocityModule multiplier
@@ -85,7 +85,7 @@ local function addTrail(part: BasePart, kind: string, size: number): ParticleEmi
 	e.Rate = 0 -- emitted by distance in the render loop
 	e.Lifetime = NumberRange.new(TRAIL_LIFETIME)
 	e.EmissionDirection = Enum.NormalId.Front -- forward: the inherited speed outweighs startSpeed
-	e.SpreadAngle = Vector2.new(4, 4)
+	e.SpreadAngle = Vector2.new(1, 1)
 	e.Drag = 8 -- slows like the clamp: about 2 units travelled over the life, as in Unity
 	e.LightEmission = 0.4
 	e.LightInfluence = 0
@@ -321,7 +321,7 @@ function ProjectileRenderer.Start()
 				local n = math.min(math.floor(s.owed), TRAIL_MAX_PER_FRAME)
 				s.owed -= math.floor(s.owed)
 				if n > 0 then
-					-- Unity spreads distance-rate particles along the path, within 0.5 units of it.
+					-- Spread along the path like Unity's distance-rate emission, kept close to it.
 					local facing = s.part.CFrame.Rotation
 					for k = 1, n do
 						local offset = rng:NextUnitVector() * (TRAIL_RADIUS * rng:NextNumber() ^ (1 / 3))
