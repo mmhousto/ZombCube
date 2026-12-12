@@ -36,15 +36,21 @@ function HudController.Start()
 	corner.IgnoreGuiInset = false
 	corner.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	corner.Parent = gui.Parent
-	-- Top left: score, with the minimap under it (MinimapController). Top right: wave and multiplier
-	-- (the Shop and Stats buttons sit under them).
+	-- Top left: score, the multiplier under it, then the minimap (MinimapController) and power-ups.
 	local score = UI.Label(corner, { Position = UDim2.new(0, 20, 0, 4), Size = UDim2.new(0, 300, 0, 32), TextXAlignment = Enum.TextXAlignment.Left })
-	local wave = UI.Label(corner, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 4), Size = UDim2.new(0, 300, 0, 30), TextXAlignment = Enum.TextXAlignment.Right })
-	local multiplier = UI.Label(corner, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 36), Size = UDim2.new(0, 300, 0, 22), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = UI.Accent })
+	local multiplier = UI.Label(corner, { Position = UDim2.new(0, 20, 0, 38), Size = UDim2.new(0, 300, 0, 22), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.Accent })
+	-- Wave: in the top bar itself, at its right end (above Roblox's player list), in the part of the
+	-- bar Roblox's buttons leave free.
+	local bar = Instance.new("ScreenGui")
+	bar.Name = "ZombCubeHudBar"
+	bar.ResetOnSpawn = false
+	bar.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets
+	bar.Parent = gui.Parent
+	local wave = UI.Label(bar, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.new(0, 300, 0.7, 0), TextXAlignment = Enum.TextXAlignment.Right })
 	-- Active power-ups: the Unity icon and seconds left, one row each, under the minimap.
 	local powerupRows = {}
 	for i, info in { { "TripleShotUntil", "TripleShot" }, { "FullAutoUntil", "FullyAuto" }, { "SpeedUntil", "SpeedBoost" } } do
-		local row = UI.Frame(corner, { Position = UDim2.new(0, 20, 0, 146 + i * 34), Size = UDim2.new(0, 160, 0, 30), BackgroundTransparency = 1, Visible = false })
+		local row = UI.Frame(corner, { Position = UDim2.new(0, 20, 0, 170 + i * 34), Size = UDim2.new(0, 160, 0, 30), BackgroundTransparency = 1, Visible = false })
 		local icon = Instance.new("ImageLabel")
 		icon.BackgroundTransparency = 1
 		icon.Size = UDim2.new(0, 30, 0, 30)

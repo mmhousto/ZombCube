@@ -70,7 +70,7 @@ function MinimapController.Start()
 
 	local map = Instance.new("ViewportFrame")
 	map.Name = "Minimap"
-	map.Position = UDim2.fromOffset(20, 40) -- top left, under the score (HudController)
+	map.Position = UDim2.fromOffset(20, 64) -- top left, under the score and multiplier (HudController)
 	map.Size = UDim2.fromOffset(SIZE, SIZE)
 	map.BackgroundColor3 = BACKGROUND
 	map.BorderSizePixel = 0

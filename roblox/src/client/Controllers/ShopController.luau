@@ -333,7 +333,7 @@ function ShopController.Start()
 	end)
 	paintTabs()
 
-	UI.MenuButton(gui, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 66), Size = UDim2.new(0, 110, 0, 40), Text = "Shop (B)" }, function()
+	UI.MenuButton(gui, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 4), Size = UDim2.new(0, 110, 0, 40), Text = "Shop (B)" }, function()
 		setOpen(not panel.Visible)
 	end)
 	ContextActionService:BindAction("ZC_Shop", function(_, state)
