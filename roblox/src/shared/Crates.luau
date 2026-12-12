@@ -42,9 +42,9 @@ M.List = {
 	{ Id = "SkinPointCase", Name = "Skin Points Case", Slot = "Skin", Currency = "Points", ProductId = 0, Price = 100000 },
 } :: { Crate }
 
--- Tier chances, in hundred-thousandths so the roll is exact: coin items are 5% together.
+-- Tier chances, in hundred-thousandths so the roll is exact: coin items are 7% together.
 M.Tiers = { "Common", "Uncommon", "Rare", "Epic", "Legendary" } :: { Tier }
-M.TierWeight = { Common = 70000, Uncommon = 25000, Rare = 4000, Epic = 900, Legendary = 100 } :: { [Tier]: number }
+M.TierWeight = { Common = 68000, Uncommon = 25000, Rare = 5250, Epic = 1500, Legendary = 250 } :: { [Tier]: number }
 M.WeightTotal = 100000
 M.TierColor = {
 	Common = Color3.fromRGB(180, 180, 180),
