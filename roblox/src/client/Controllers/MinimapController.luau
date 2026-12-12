@@ -16,7 +16,7 @@ local UI = require(script.Parent.UI)
 local player = Players.LocalPlayer
 local MinimapController = {}
 
-local SIZE = 200 -- pixels across
+local SIZE = 130 -- pixels across
 local VIEW = Config.U(40) -- studs across (Unity: orthographic size 20)
 local SCALE = SIZE / VIEW -- pixels per stud
 local BACKGROUND = Color3.fromRGB(49, 77, 121) -- the Unity minimap camera's background
@@ -68,7 +68,7 @@ function MinimapController.Start()
 
 	local map = Instance.new("ViewportFrame")
 	map.Name = "Minimap"
-	map.Position = UDim2.fromOffset(20, 16) -- top left, under Roblox's top bar
+	map.Position = UDim2.fromOffset(20, 96) -- top left, under the score and wave (HudController)
 	map.Size = UDim2.fromOffset(SIZE, SIZE)
 	map.BackgroundColor3 = BACKGROUND
 	map.BorderSizePixel = 0
@@ -96,7 +96,7 @@ function MinimapController.Start()
 		Name = "You",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(16, 16),
+		Size = UDim2.fromOffset(12, 12),
 		Text = "▲",
 		TextStrokeTransparency = 0,
 		ZIndex = 3,
@@ -179,7 +179,7 @@ function MinimapController.Start()
 		p.CFrame = CFrame.new(position.X, DOT_Y, position.Z) * UPRIGHT
 	end
 	-- Only what can be on the map: out to the square's corners (it turns with you) plus a big dot's half.
-	local REACH = VIEW / 2 * math.sqrt(2) + 30 / SCALE / 2
+	local REACH = VIEW / 2 * math.sqrt(2) + 24 / SCALE / 2
 
 	RunService.RenderStepped:Connect(function()
 		local phase = global("Phase")
@@ -206,7 +206,7 @@ function MinimapController.Start()
 			local r = other ~= player and other.Character and other.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if r and onMap(r.Position) then
 				n += 1
-				dot(n, r.Position, 9, TEAMMATE)
+				dot(n, r.Position, 7, TEAMMATE)
 			end
 		end
 		local enemies = workspace:FindFirstChild("Enemies")
@@ -215,7 +215,7 @@ function MinimapController.Start()
 				local body = model:IsA("Model") and model.PrimaryPart
 				if body and onMap(body.Position) then
 					n += 1
-					dot(n, body.Position, math.clamp(body.Size.X * SCALE, 6, 30), if model.Name == "FastCube" then FAST_CUBE else CUBE)
+					dot(n, body.Position, math.clamp(body.Size.X * SCALE, 4, 24), if model.Name == "FastCube" then FAST_CUBE else CUBE)
 				end
 			end
 		end

@@ -29,17 +29,17 @@ function HudController.Start()
 	gui.IgnoreGuiInset = true
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	-- Top right, under Roblox's top bar: score, wave and multiplier (the Shop and Stats buttons sit
-	-- below them).
+	-- Top left, under Roblox's top bar: score, wave and multiplier, above the minimap
+	-- (MinimapController). Clear of Roblox's player list, which opens on the right.
 	local top = GuiService:GetGuiInset().Y
-	local right = Enum.TextXAlignment.Right
-	local score = UI.Label(gui, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, top + 6), Size = UDim2.new(0, 300, 0, 36), TextXAlignment = right })
-	local wave = UI.Label(gui, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, top + 44), Size = UDim2.new(0, 300, 0, 30), TextXAlignment = right })
-	local multiplier = UI.Label(gui, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, top + 76), Size = UDim2.new(0, 300, 0, 26), TextXAlignment = right, TextColor3 = UI.Accent })
-	-- Active power-ups: the Unity icon and seconds left, one row each, under the minimap (top left).
+	local left = Enum.TextXAlignment.Left
+	local score = UI.Label(gui, { Position = UDim2.new(0, 20, 0, top + 4), Size = UDim2.new(0, 300, 0, 32), TextXAlignment = left })
+	local wave = UI.Label(gui, { Position = UDim2.new(0, 20, 0, top + 38), Size = UDim2.new(0, 300, 0, 26), TextXAlignment = left })
+	local multiplier = UI.Label(gui, { Position = UDim2.new(0, 20, 0, top + 66), Size = UDim2.new(0, 300, 0, 22), TextXAlignment = left, TextColor3 = UI.Accent })
+	-- Active power-ups: the Unity icon and seconds left, one row each, under the minimap.
 	local powerupRows = {}
 	for i, info in { { "TripleShotUntil", "TripleShot" }, { "FullAutoUntil", "FullyAuto" }, { "SpeedUntil", "SpeedBoost" } } do
-		local row = UI.Frame(gui, { Position = UDim2.new(0, 20, 0, top + 200 + i * 34), Size = UDim2.new(0, 160, 0, 30), BackgroundTransparency = 1, Visible = false })
+		local row = UI.Frame(gui, { Position = UDim2.new(0, 20, 0, top + 236 + i * 34), Size = UDim2.new(0, 160, 0, 30), BackgroundTransparency = 1, Visible = false })
 		local icon = Instance.new("ImageLabel")
 		icon.BackgroundTransparency = 1
 		icon.Size = UDim2.new(0, 30, 0, 30)

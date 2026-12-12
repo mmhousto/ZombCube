@@ -106,6 +106,56 @@ local function colorFor(shape: { any }, parts: { Footprint }): string
 	return if best then shownColor(best):ToHex() else DEFAULT_SHAPE_COLOR
 end
 
+-- Whether a point is on a minimap square { x, z, width, depth, yawDegrees } (with a margin).
+local function onShape(shape: { any }, x: number, z: number, margin: number): boolean
+	local yaw = math.rad(shape[5])
+	local dx, dz = x - shape[1], z - shape[2]
+	local lx = dx * math.cos(yaw) - dz * math.sin(yaw)
+	local lz = dx * math.sin(yaw) + dz * math.cos(yaw)
+	return math.abs(lx) <= shape[3] / 2 + margin and math.abs(lz) <= shape[4] / 2 + margin
+end
+
+-- Unity left some things without a minimap square (the Arena's stairs, and the arch, cone and ring
+-- by its spawn). Adds the footprint of each solid part standing on the floor that no square covers:
+-- not doors (the gap in the wall shows the doorway), nothing floating (door lintels), nothing huge.
+local FILL_MAX_SIDE = Config.U(60)
+local FILL_MIN_HEIGHT = Config.U(0.5)
+local function fillUncovered(parts: { Footprint }, shapes: { { any } })
+	local floor, floorArea = -math.huge, 0
+	for _, f in parts do
+		if f.area > floorArea then
+			floor, floorArea = f.part.Position.Y + f.part.Size.Y / 2, f.area
+		end
+	end
+	local icons = table.clone(shapes)
+	for _, f in parts do
+		local p = f.part
+		local cf, half = p.CFrame, p.Size / 2
+		local ey = math.abs(cf.RightVector.Y) * half.X + math.abs(cf.UpVector.Y) * half.Y + math.abs(cf.LookVector.Y) * half.Z
+		local w, d = f.maxX - f.minX, f.maxZ - f.minZ
+		local fits = p.CanCollide and w <= FILL_MAX_SIDE and d <= FILL_MAX_SIDE and 2 * ey >= FILL_MIN_HEIGHT
+		local grounded = cf.Y - ey <= floor + Config.U(3)
+		if fits and grounded and string.sub(p.Name, 1, 4) ~= "Door" and #shapes < MAX_SHAPES then
+			local covered = false
+			for _, icon in icons do
+				if onShape(icon, cf.X, cf.Z, Config.U(0.5)) then
+					covered = true
+					break
+				end
+			end
+			if not covered then
+				local color = shownColor(p):ToHex()
+				if math.abs(cf.UpVector.Y) > 0.9 then
+					local _, yaw = cf:ToOrientation()
+					table.insert(shapes, { round1(cf.X), round1(cf.Z), round1(p.Size.X), round1(p.Size.Z), round1(math.deg(yaw)), color })
+				else
+					table.insert(shapes, { round1(cf.X), round1(cf.Z), round1(w), round1(d), 0, color })
+				end
+			end
+		end
+	end
+end
+
 local function publishMinimap(root: Instance)
 	local shapes = {}
 	local json = root:GetAttribute("MinimapShapes")
@@ -119,6 +169,7 @@ local function publishMinimap(root: Instance)
 				table.insert(shapes, { shape[1], shape[2], shape[3], shape[4], shape[5], colorFor(shape, parts) })
 			end
 		end
+		fillUncovered(parts, shapes)
 	else
 		for _, d in root:GetDescendants() do
 			if d:IsA("BasePart") and d.Transparency < 0.9 and d.Size.Y >= Config.U(1.5) and not isCeiling(d) and #shapes < MAX_SHAPES then
