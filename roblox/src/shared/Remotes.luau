@@ -22,12 +22,14 @@ local EVENTS = {
 	"ProjectileBounced", -- (id: number, position: Vector3, velocity: Vector3, serverTime: number) off a cube
 	"Explosion", -- (position: Vector3, radius: number, kind: "Grenade" | "Boss")
 	"Notify", -- (text: string)
+	"CrateOpened", -- (result: Crates.Result) a case the player bought was opened
 	"WeaponFired", -- (player: Player, weaponId: string) for sounds
 	"Sound", -- (name: "HitHurt" | "Click" | "FriendlyFire", position: Vector3?) a one-shot sound
 }
 
 local FUNCTIONS = {
-	"Store", -- (action: "Buy" | "Equip", slot: "Blaster" | "Skin", cosmeticId: string) -> (ok, message)
+	"Store", -- (action: "Buy" | "Equip", slot: "Blaster" | "Skin", cosmeticId: string) | ("Convert") -> (ok, message)
+	"Crate", -- (action: "Open" (points case) | "Buy" (Robux case: prompts), crateId: string) -> (ok, message)
 	"Stats", -- () -> { Stats, BestWaves, Unlocked, Progress }? the caller's own stats and achievements
 	"Leaderboard", -- (boardKey: string) -> { Key, Rows: { {Rank, Name, Value, UserId} }, Mine }?
 }

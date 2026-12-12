@@ -1,15 +1,19 @@
 --!strict
--- Robux -> coins (replaces Unity IAP, the Steam coin store and its Cloud Code scripts).
+-- Robux purchases: coin packs (replaces Unity IAP, the Steam coin store and its Cloud Code
+-- scripts) and Robux cases (CrateService).
 -- Roblox calls ProcessReceipt for every Developer Product purchase, retrying until it returns
--- PurchaseGranted. Coins are granted exactly once per purchase id: the id is stored in the
--- profile in the same save as the coins, and PurchaseGranted is only returned after that save.
+-- PurchaseGranted. Each is granted exactly once per purchase id: the id is stored in the profile
+-- in the same save as what it bought, and PurchaseGranted is only returned after that save. A
+-- case is rolled only then, so a failed save just rolls again on the retry: nobody saw it.
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CoinProducts = require(ReplicatedStorage.Shared.CoinProducts)
+local Crates = require(ReplicatedStorage.Shared.Crates)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local CrateService = require(script.Parent.CrateService)
 local DataService = require(script.Parent.DataService)
 
 local PurchaseService = {}
@@ -19,8 +23,9 @@ local inFlight: { [string]: boolean } = {}
 local function processReceipt(receipt): Enum.ProductPurchaseDecision
 	local purchaseId = tostring(receipt.PurchaseId)
 	local pack = CoinProducts.ForProduct(receipt.ProductId)
-	if not pack then
-		warn(`[PurchaseService] Unknown product {receipt.ProductId}; add it to CoinProducts.`)
+	local crate = Crates.ForProduct(receipt.ProductId)
+	if not pack and not crate then
+		warn(`[PurchaseService] Unknown product {receipt.ProductId}; add it to CoinProducts or Crates.`)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 
@@ -43,20 +48,54 @@ local function processReceipt(receipt): Enum.ProductPurchaseDecision
 	end
 	inFlight[purchaseId] = true
 
-	profile.Coins += pack.Coins
+	-- What this purchase grants, how to take it back if the save fails, and what to tell them.
+	local undo: () -> ()
+	local after: () -> ()
+	if pack then
+		local coins = pack.Coins
+		profile.Coins += coins
+		undo = function()
+			profile.Coins -= coins
+		end
+		after = function()
+			DataService.Replicate(player)
+			Remotes.Event("Notify"):FireClient(player, `Thanks! +{coins} {if coins == 1 then "Coin" else "Coins"}`)
+		end
+	else
+		local c = crate :: Crates.Crate
+		if CrateService.MayBuyPaid(player) then
+			local result, undoCrate = CrateService.Apply(profile, c)
+			undo = undoCrate
+			after = function()
+				CrateService.Announce(player, result)
+			end
+		else
+			-- The server never prompts restricted players, so this is a purchase made some other
+			-- way: no random item, the case's worth in coins instead.
+			local coins = c.FallbackCoins or 1
+			warn(`[PurchaseService] {player.Name} bought {c.Id} while paid random items are restricted; granting {coins} coins.`)
+			profile.Coins += coins
+			undo = function()
+				profile.Coins -= coins
+			end
+			after = function()
+				DataService.Replicate(player)
+				Remotes.Event("Notify"):FireClient(player, `Cases aren't available for your account. +{coins} Coins instead.`)
+			end
+		end
+	end
 	DataService.AddReceipt(profile, purchaseId)
 	local saved = DataService.Save(player)
 	inFlight[purchaseId] = nil
 
 	if not saved then
 		-- Undo: Roblox will call again and we try once more.
-		profile.Coins -= pack.Coins
+		undo()
 		DataService.RemoveReceipt(profile, purchaseId)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 
-	DataService.Replicate(player)
-	Remotes.Event("Notify"):FireClient(player, `Thanks! +{pack.Coins} {if pack.Coins == 1 then "Coin" else "Coins"}`)
+	after()
 	return Enum.ProductPurchaseDecision.PurchaseGranted
 end
 

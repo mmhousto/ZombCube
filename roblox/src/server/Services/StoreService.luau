@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
+local Crates = require(ReplicatedStorage.Shared.Crates)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local DataService = require(script.Parent.DataService)
 
@@ -15,7 +16,31 @@ local lastCall: { [Player]: number } = {}
 local equippedChanged = Instance.new("BindableEvent")
 StoreService.EquippedChanged = equippedChanged.Event -- (player)
 
+-- InventoryManager.ConvertCoin: 10,000 banked points for 1 coin.
+local function convert(player: Player): (boolean, string)
+	local profile = DataService.Get(player)
+	if not profile then
+		return false, "Your save is still loading."
+	end
+	if profile.Points < Crates.PointsPerCoin then
+		return false, "Not enough points."
+	end
+	profile.Points -= Crates.PointsPerCoin
+	profile.Coins += 1
+	DataService.Replicate(player)
+	task.spawn(DataService.Save, player)
+	return true, "Converted 10,000 Points into 1 Coin!"
+end
+
 local function handle(player: Player, action: any, slot: any, id: any): (boolean, string)
+	if action == "Convert" then
+		local now = os.clock()
+		if lastCall[player] and now - lastCall[player] < 0.25 then
+			return false, "Slow down."
+		end
+		lastCall[player] = now
+		return convert(player)
+	end
 	if type(action) ~= "string" or type(slot) ~= "string" or type(id) ~= "string" then
 		return false, "Bad request."
 	end

@@ -1,16 +1,19 @@
 --!strict
 -- The store (InventoryManager / store screens): blaster colours and skins bought with banked
--- points or coins, and coin packs bought with Robux. Open with the Shop button or B.
+-- points or coins, cases (Shared/Crates) with their odds, coin packs bought with Robux and the
+-- 10,000 points -> 1 coin conversion. Open with the Shop button or B.
 -- The server decides every purchase; this only shows the catalogue and sends requests.
 
 local ContextActionService = game:GetService("ContextActionService")
 local HttpService = game:GetService("HttpService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CoinProducts = require(ReplicatedStorage.Shared.CoinProducts)
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
+local Crates = require(ReplicatedStorage.Shared.Crates)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local UI = require(script.Parent.UI)
 local WeaponController = require(script.Parent.WeaponController)
@@ -60,19 +63,19 @@ function ShopController.Start()
 	grid.Parent = list
 
 	local tab = "Blaster"
+	local oddsFor: Crates.Crate? = nil -- Cases tab: showing this case's odds
+	local convertArmed = false -- Get Coins: the convert button asks once to confirm
 	local refresh: () -> ()
+	local CARD = UDim2.new(0, 190, 0, 120)
 
 	local function setStatus(text: string)
 		status.Text = text
 	end
 
-	local function cosmeticCard(item: Cosmetics.Cosmetic, order: number)
-		local owned = ownedSet(if tab == "Blaster" then "OwnedBlasters" else "OwnedSkins")[item.Id] == true
-		local equipped = player:GetAttribute(tab) == item.Id
-		local price = if tab == "Blaster" then item.BlasterPrice else item.SkinPrice
-		local card = UI.Frame(list, { BackgroundColor3 = Color3.fromRGB(35, 38, 46), LayoutOrder = order })
-		UI.Corner(card, 8)
-		local swatch = UI.Frame(card, { Position = UDim2.new(0, 10, 0, 10), Size = UDim2.new(0, 40, 0, 40), BackgroundColor3 = item.Color })
+	-- A cosmetic's colour square (with its pattern), outlined in a tier colour if given.
+	local function swatchOf(parent: Instance, item: Cosmetics.Cosmetic, props: { [string]: any }, outline: Color3?): Frame
+		props.BackgroundColor3 = item.Color
+		local swatch = UI.Frame(parent, props)
 		UI.Corner(swatch, 6)
 		if item.Texture then
 			local pattern = Instance.new("ImageLabel")
@@ -82,6 +85,22 @@ function ShopController.Start()
 			pattern.Parent = swatch
 			UI.Corner(pattern, 6)
 		end
+		if outline then
+			local stroke = Instance.new("UIStroke")
+			stroke.Color = outline
+			stroke.Thickness = 3
+			stroke.Parent = swatch
+		end
+		return swatch
+	end
+
+	local function cosmeticCard(item: Cosmetics.Cosmetic, order: number)
+		local owned = ownedSet(if tab == "Blaster" then "OwnedBlasters" else "OwnedSkins")[item.Id] == true
+		local equipped = player:GetAttribute(tab) == item.Id
+		local price = if tab == "Blaster" then item.BlasterPrice else item.SkinPrice
+		local card = UI.Frame(list, { BackgroundColor3 = Color3.fromRGB(35, 38, 46), LayoutOrder = order })
+		UI.Corner(card, 8)
+		swatchOf(card, item, { Position = UDim2.new(0, 10, 0, 10), Size = UDim2.new(0, 40, 0, 40) })
 		UI.Label(card, { Position = UDim2.new(0, 58, 0, 10), Size = UDim2.new(1, -66, 0, 24), Text = item.Name, TextXAlignment = Enum.TextXAlignment.Left })
 		UI.Label(card, {
 			Position = UDim2.new(0, 58, 0, 34),
@@ -108,6 +127,116 @@ function ShopController.Start()
 	end
 
 	local productPrices: { [number]: number } = {}
+	local function fetchPrice(productId: number)
+		task.spawn(function()
+			local ok, info = pcall(MarketplaceService.GetProductInfo, MarketplaceService, productId, Enum.InfoType.Product)
+			if ok and info and info.PriceInRobux then
+				productPrices[productId] = info.PriceInRobux
+				if tab == "Coins" or tab == "Cases" then
+					refresh()
+				end
+			end
+		end)
+	end
+
+	-- Get Coins: InventoryManager's "convert 10,000 points into 1 coin", with its confirm step.
+	local function convertCard(order: number)
+		local card = UI.Frame(list, { BackgroundColor3 = Color3.fromRGB(35, 38, 46), LayoutOrder = order })
+		UI.Corner(card, 8)
+		UI.Label(card, { Position = UDim2.new(0, 10, 0, 8), Size = UDim2.new(1, -20, 0, 28), Text = "1 Coin", TextColor3 = Color3.fromRGB(255, 210, 60) })
+		UI.Label(card, { Position = UDim2.new(0, 10, 0, 38), Size = UDim2.new(1, -20, 0, 18), Text = "for 10,000 Points", TextColor3 = Color3.fromRGB(200, 200, 200) })
+		UI.Button(card, {
+			Position = UDim2.new(0, 10, 1, -50),
+			Size = UDim2.new(1, -20, 0, 40),
+			Text = if convertArmed then "Confirm?" else "Convert",
+			BackgroundColor3 = if convertArmed then Color3.fromRGB(255, 200, 60) else UI.Accent,
+		}, function()
+			if (player:GetAttribute("BankPoints") or 0) < Crates.PointsPerCoin then
+				convertArmed = false
+				setStatus("Not enough points.")
+				refresh()
+				return
+			end
+			if not convertArmed then
+				convertArmed = true
+				setStatus("Convert 10,000 Points into 1 Coin?")
+				refresh()
+				return
+			end
+			convertArmed = false
+			local ok, message = Remotes.Function("Store"):InvokeServer("Convert")
+			setStatus(message or (if ok then "Done." else "Couldn't do that."))
+			refresh()
+		end)
+	end
+
+	local function paidAllowed(): boolean
+		return player:GetAttribute("PaidCratesAllowed") == true
+	end
+
+	local function caseCard(crate: Crates.Crate, order: number)
+		local card = UI.Frame(list, { BackgroundColor3 = Color3.fromRGB(35, 38, 46), LayoutOrder = order })
+		UI.Corner(card, 8)
+		UI.Label(card, { Position = UDim2.new(0, 10, 0, 8), Size = UDim2.new(1, -20, 0, 26), Text = crate.Name, TextColor3 = UI.Accent })
+		local priceText
+		if crate.Currency == "Points" then
+			priceText = `{crate.Price} Points`
+		else
+			local price = productPrices[crate.ProductId]
+			if not price then
+				fetchPrice(crate.ProductId)
+			end
+			priceText = `R$ {price or crate.SuggestedRobux or "?"}`
+		end
+		UI.Label(card, { Position = UDim2.new(0, 10, 0, 36), Size = UDim2.new(1, -20, 0, 18), Text = priceText, TextColor3 = if crate.Currency == "Robux" then Color3.fromRGB(120, 230, 120) else Color3.fromRGB(200, 200, 200) })
+		UI.Button(card, {
+			Position = UDim2.new(0, 10, 1, -46),
+			Size = UDim2.new(0.4, -10, 0, 36),
+			Text = "Odds",
+			BackgroundColor3 = Color3.fromRGB(90, 90, 90),
+		}, function()
+			oddsFor = crate
+			setStatus("")
+			refresh()
+		end)
+		UI.Button(card, {
+			Position = UDim2.new(0.4, 5, 1, -46),
+			Size = UDim2.new(0.6, -15, 0, 36),
+			Text = "Open",
+			BackgroundColor3 = Color3.fromRGB(255, 200, 60),
+		}, function()
+			local ok, message = Remotes.Function("Crate"):InvokeServer(if crate.Currency == "Points" then "Open" else "Buy", crate.Id)
+			if not ok then
+				setStatus(message or "Couldn't do that.")
+			end
+		end)
+	end
+
+	-- Every drop of a case and its exact chance, shown before buying (paid random items policy).
+	local function oddsView(crate: Crates.Crate)
+		local header = UI.Frame(list, { BackgroundTransparency = 1, LayoutOrder = 0 })
+		UI.Button(header, { Position = UDim2.new(0, 0, 0, 8), Size = UDim2.new(0, 90, 0, 36), Text = "Back" }, function()
+			oddsFor = nil
+			refresh()
+		end)
+		UI.Label(header, { Position = UDim2.new(0, 100, 0, 8), Size = UDim2.new(1, -100, 0, 36), Text = `{crate.Name} odds`, TextXAlignment = Enum.TextXAlignment.Left })
+		for i, drop in Crates.Odds() do
+			local row = UI.Frame(list, { BackgroundColor3 = Color3.fromRGB(35, 38, 46), LayoutOrder = i })
+			UI.Corner(row, 8)
+			swatchOf(row, drop.Item, { Position = UDim2.new(0, 8, 0.5, -16), Size = UDim2.new(0, 32, 0, 32) }, Crates.TierColor[drop.Tier])
+			UI.Label(row, { Position = UDim2.new(0, 48, 0, 6), Size = UDim2.new(1, -54, 0, 20), Text = drop.Item.Name, TextXAlignment = Enum.TextXAlignment.Left })
+			UI.Label(row, {
+				Position = UDim2.new(0, 48, 0, 28),
+				Size = UDim2.new(1, -54, 0, 16),
+				Text = `{drop.Tier}  {Crates.FormatChance(drop.Chance)}`,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextColor3 = Crates.TierColor[drop.Tier],
+			})
+		end
+		local dupe = if crate.Currency == "Robux" then "coins" else "points"
+		setStatus(`Duplicates turn into {dupe}. Odds never change.`)
+	end
+
 	local function coinCard(pack: CoinProducts.CoinPack, order: number)
 		local card = UI.Frame(list, { BackgroundColor3 = Color3.fromRGB(35, 38, 46), LayoutOrder = order })
 		UI.Corner(card, 8)
@@ -121,15 +250,7 @@ function ShopController.Start()
 			MarketplaceService:PromptProductPurchase(player, pack.ProductId)
 		end)
 		if not price then
-			task.spawn(function()
-				local ok, info = pcall(MarketplaceService.GetProductInfo, MarketplaceService, pack.ProductId, Enum.InfoType.Product)
-				if ok and info and info.PriceInRobux then
-					productPrices[pack.ProductId] = info.PriceInRobux
-					if tab == "Coins" then
-						refresh()
-					end
-				end
-			end)
+			fetchPrice(pack.ProductId)
 		end
 	end
 
@@ -140,16 +261,31 @@ function ShopController.Start()
 			end
 		end
 		wallet.Text = `Points: {player:GetAttribute("BankPoints") or 0}    Coins: {player:GetAttribute("Coins") or 0}`
+		grid.CellSize = if tab == "Cases" and oddsFor then UDim2.new(0, 190, 0, 52) else CARD
 		if tab == "Coins" then
-			local any = false
+			convertCard(0)
 			for i, pack in CoinProducts.Packs do
 				if pack.ProductId ~= 0 then
-					any = true
 					coinCard(pack, i)
 				end
 			end
-			if not any then
-				setStatus("Coin packs aren't set up yet (see CoinProducts).")
+		elseif tab == "Cases" then
+			local crate = oddsFor
+			if crate then
+				oddsView(crate)
+			else
+				local hidden = false
+				for i, c in Crates.List do
+					local shown = c.Currency == "Points" or (c.ProductId ~= 0 and paidAllowed())
+					if shown then
+						caseCard(c, i)
+					elseif c.ProductId ~= 0 then
+						hidden = true -- paid random items restricted for this player
+					end
+				end
+				if hidden then
+					setStatus("Robux cases aren't available for your account. Points cases are!")
+				end
 			end
 		else
 			for i, item in Cosmetics.List do
@@ -158,7 +294,7 @@ function ShopController.Start()
 		end
 	end
 
-	local tabs = { { "Blaster", "Blasters" }, { "Skin", "Skins" }, { "Coins", "Get Coins" } }
+	local tabs = { { "Blaster", "Blasters" }, { "Skin", "Skins" }, { "Cases", "Cases" }, { "Coins", "Get Coins" } }
 	for i, info in tabs do
 		UI.Button(panel, {
 			Position = UDim2.new((i - 1) / #tabs, 20, 0, 60),
@@ -166,6 +302,8 @@ function ShopController.Start()
 			Text = info[2],
 		}, function()
 			tab = info[1]
+			oddsFor = nil
+			convertArmed = false
 			setStatus("")
 			refresh()
 		end)
@@ -194,7 +332,77 @@ function ShopController.Start()
 		return Enum.ContextActionResult.Sink
 	end, false, Enum.KeyCode.B, Enum.KeyCode.ButtonSelect)
 
-	for _, attr in { "Coins", "BankPoints", "Blaster", "Skin", "OwnedBlasters", "OwnedSkins" } do
+	-- The reveal: a strip of drops spins past and stops on what the server rolled.
+	local revealing = false
+	local function reveal(result: any)
+		if type(result) ~= "table" then
+			return
+		end
+		local item = Cosmetics.Get(result.Id)
+		if not item or revealing then
+			if item then
+				setStatus(`Got {item.Name}!`)
+			end
+			return
+		end
+		revealing = true
+		local tier = result.Tier
+		local overlay = UI.Frame(gui, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 620, 0, 300), ZIndex = 10 })
+		UI.Corner(overlay, 12)
+		local title = UI.Label(overlay, { Position = UDim2.new(0, 20, 0, 12), Size = UDim2.new(1, -40, 0, 36), Text = "Opening...", ZIndex = 11 })
+		local window = UI.Frame(overlay, { Position = UDim2.new(0, 20, 0, 60), Size = UDim2.new(1, -40, 0, 120), BackgroundColor3 = Color3.fromRGB(35, 38, 46), ClipsDescendants = true, ZIndex = 11 })
+		UI.Corner(window, 8)
+		local STEP, COUNT, WIN = 110, 40, 30 -- cell width, cells, the result's index
+		local strip = UI.Frame(window, { BackgroundTransparency = 1, Size = UDim2.new(0, STEP * COUNT, 1, 0), ZIndex = 11 })
+		local odds = Crates.Odds()
+		local rng = Random.new()
+		for i = 1, COUNT do
+			local drop: Cosmetics.Cosmetic = item
+			local dropTier = tier
+			if i ~= WIN then
+				local r, pick = rng:NextNumber(), odds[#odds]
+				for _, d in odds do
+					r -= d.Chance
+					if r <= 0 then
+						pick = d
+						break
+					end
+				end
+				drop, dropTier = pick.Item, pick.Tier
+			end
+			local s = swatchOf(strip, drop, { Position = UDim2.new(0, (i - 1) * STEP + 15, 0.5, -40), Size = UDim2.new(0, 80, 0, 80), ZIndex = 12 }, Crates.TierColor[dropTier])
+			for _, d in s:GetDescendants() do
+				if d:IsA("GuiObject") then
+					d.ZIndex = 13
+				end
+			end
+		end
+		local marker = UI.Frame(window, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.new(0, 4, 1, 0), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 14 })
+		marker.BorderSizePixel = 0
+		-- Lands the result's cell under the marker, a little off-centre so it doesn't look staged.
+		local jitter = rng:NextNumber(-35, 35)
+		local target = UDim2.new(0.5, -((WIN - 1) * STEP + STEP / 2 + jitter), 0, 0)
+		local tween = TweenService:Create(strip, TweenInfo.new(4.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = target })
+		tween:Play()
+		tween.Completed:Wait()
+		local slotName = if result.Slot == "Blaster" then "Blaster" else "Skin"
+		title.Text = `{tier}: {item.Name} {slotName}!`
+		title.TextColor3 = Crates.TierColor[tier] or Color3.new(1, 1, 1)
+		if result.Duplicate then
+			UI.Label(overlay, { Position = UDim2.new(0, 20, 0, 190), Size = UDim2.new(1, -40, 0, 28), Text = `Duplicate: +{result.Refund} {result.RefundCurrency}`, ZIndex = 11 })
+		else
+			UI.Label(overlay, { Position = UDim2.new(0, 20, 0, 190), Size = UDim2.new(1, -40, 0, 28), Text = "New! Equip it from the store.", ZIndex = 11 })
+		end
+		UI.Button(overlay, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.new(0, 160, 0, 44), Text = "Nice!", ZIndex = 11 }, function()
+			overlay:Destroy()
+			revealing = false
+		end)
+	end
+	Remotes.Event("CrateOpened").OnClientEvent:Connect(function(result)
+		task.spawn(reveal, result)
+	end)
+
+	for _, attr in { "Coins", "BankPoints", "Blaster", "Skin", "OwnedBlasters", "OwnedSkins", "PaidCratesAllowed" } do
 		player:GetAttributeChangedSignal(attr):Connect(function()
 			if panel.Visible then
 				refresh()
