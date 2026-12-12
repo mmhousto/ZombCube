@@ -45,10 +45,10 @@ function HudController.Start()
 		powerupRows[i] = { Attribute = info[1], Row = row, Timer = timer }
 	end
 
-	-- Top middle: health bar, as in Unity.
-	local healthBack = UI.Frame(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 16), Size = UDim2.new(0, 360, 0, 22), BackgroundColor3 = Color3.fromRGB(50, 10, 10) })
+	-- Top middle: health bar, as in Unity (HUDCanvas HealthBar: red background, green fill).
+	local healthBack = UI.Frame(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 16), Size = UDim2.new(0, 360, 0, 22), BackgroundColor3 = Color3.new(1, 0, 0) })
 	UI.Corner(healthBack, 6)
-	local healthFill = UI.Frame(healthBack, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(220, 50, 50) })
+	local healthFill = UI.Frame(healthBack, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0.016, 1, 0) })
 	UI.Corner(healthFill, 6)
 
 	-- Bottom right: weapon, ammo and grenades.
