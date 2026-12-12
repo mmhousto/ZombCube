@@ -45,8 +45,8 @@ function HudController.Start()
 		powerupRows[i] = { Attribute = info[1], Row = row, Timer = timer }
 	end
 
-	-- Bottom left: health bar.
-	local healthBack = UI.Frame(gui, { Position = UDim2.new(0, 20, 1, -50), Size = UDim2.new(0, 300, 0, 22), BackgroundColor3 = Color3.fromRGB(50, 10, 10) })
+	-- Top middle: health bar, as in Unity.
+	local healthBack = UI.Frame(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 16), Size = UDim2.new(0, 360, 0, 22), BackgroundColor3 = Color3.fromRGB(50, 10, 10) })
 	UI.Corner(healthBack, 6)
 	local healthFill = UI.Frame(healthBack, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(220, 50, 50) })
 	UI.Corner(healthFill, 6)
@@ -73,8 +73,8 @@ function HudController.Start()
 	local notice = UI.Label(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.62, 0), Size = UDim2.new(0, 500, 0, 34), TextColor3 = Color3.fromRGB(255, 230, 120) })
 	local downLabel = UI.Label(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.3, 0), Size = UDim2.new(0, 600, 0, 40), Text = "You're down! Back next wave.", Visible = false })
 
-	-- Boss health bar.
-	local bossBack = UI.Frame(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 50), Size = UDim2.new(0, 500, 0, 18), BackgroundColor3 = Color3.fromRGB(30, 30, 30), Visible = false })
+	-- Boss health bar, under the player's.
+	local bossBack = UI.Frame(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.new(0, 500, 0, 18), BackgroundColor3 = Color3.fromRGB(30, 30, 30), Visible = false })
 	UI.Corner(bossBack, 6)
 	local bossFill = UI.Frame(bossBack, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(170, 40, 200) })
 	UI.Corner(bossFill, 6)
