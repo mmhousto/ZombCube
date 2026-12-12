@@ -3,6 +3,7 @@
 -- grenades, multiplier, power-up timers, "Next Wave in N...", boss health, game over screen
 -- with the next-level vote, and the boss "Continue?" screen.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -28,14 +29,17 @@ function HudController.Start()
 	gui.IgnoreGuiInset = true
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	-- Top left: score and wave.
-	local score = UI.Label(gui, { Position = UDim2.new(0, 20, 0, 50), Size = UDim2.new(0, 300, 0, 36), TextXAlignment = Enum.TextXAlignment.Left })
-	local wave = UI.Label(gui, { Position = UDim2.new(0, 20, 0, 88), Size = UDim2.new(0, 300, 0, 30), TextXAlignment = Enum.TextXAlignment.Left })
-	local multiplier = UI.Label(gui, { Position = UDim2.new(0, 20, 0, 120), Size = UDim2.new(0, 300, 0, 26), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.Accent })
-	-- Active power-ups: the Unity icon and seconds left, one row each.
+	-- Top right, under Roblox's top bar: score, wave and multiplier (the Shop and Stats buttons sit
+	-- below them).
+	local top = GuiService:GetGuiInset().Y
+	local right = Enum.TextXAlignment.Right
+	local score = UI.Label(gui, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, top + 6), Size = UDim2.new(0, 300, 0, 36), TextXAlignment = right })
+	local wave = UI.Label(gui, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, top + 44), Size = UDim2.new(0, 300, 0, 30), TextXAlignment = right })
+	local multiplier = UI.Label(gui, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, top + 76), Size = UDim2.new(0, 300, 0, 26), TextXAlignment = right, TextColor3 = UI.Accent })
+	-- Active power-ups: the Unity icon and seconds left, one row each, under the minimap (top left).
 	local powerupRows = {}
 	for i, info in { { "TripleShotUntil", "TripleShot" }, { "FullAutoUntil", "FullyAuto" }, { "SpeedUntil", "SpeedBoost" } } do
-		local row = UI.Frame(gui, { Position = UDim2.new(0, 20, 0, 116 + i * 34), Size = UDim2.new(0, 160, 0, 30), BackgroundTransparency = 1, Visible = false })
+		local row = UI.Frame(gui, { Position = UDim2.new(0, 20, 0, top + 200 + i * 34), Size = UDim2.new(0, 160, 0, 30), BackgroundTransparency = 1, Visible = false })
 		local icon = Instance.new("ImageLabel")
 		icon.BackgroundTransparency = 1
 		icon.Size = UDim2.new(0, 30, 0, 30)

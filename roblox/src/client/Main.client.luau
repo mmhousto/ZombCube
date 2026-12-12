@@ -2,6 +2,7 @@
 -- Client entry point.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Controllers = script.Parent:WaitForChild("Controllers")
@@ -15,6 +16,17 @@ local function setFov()
 end
 setFov()
 workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(setFov)
+
+-- Roblox's own health bar (top right) duplicates the HUD's; hide it. The call can fail while the
+-- core scripts are still starting, so it retries.
+task.spawn(function()
+	for _ = 1, 20 do
+		if pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.Health, false) then
+			return
+		end
+		task.wait(0.5)
+	end
+end)
 
 require(Controllers.ProjectileRenderer).Start()
 require(Controllers.WeaponController).Start()

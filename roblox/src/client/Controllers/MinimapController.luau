@@ -31,7 +31,7 @@ local function global(name: string): any
 end
 
 -- Shapes and dots are flat parts in a ViewportFrame seen from straight above: a ViewportFrame
--- only ever draws inside its own (rounded) frame, so nothing spills over the screen.
+-- only ever draws inside its own frame, so nothing spills over the screen.
 local FOV = 10 -- degrees; narrow so the view is nearly flat
 local HEIGHT = (VIEW / 2) / math.tan(math.rad(FOV / 2))
 local SHAPE_THICKNESS = 0.2
@@ -68,8 +68,7 @@ function MinimapController.Start()
 
 	local map = Instance.new("ViewportFrame")
 	map.Name = "Minimap"
-	map.AnchorPoint = Vector2.new(0, 1)
-	map.Position = UDim2.new(0, 20, 1, -84)
+	map.Position = UDim2.fromOffset(20, 16) -- top left, under Roblox's top bar
 	map.Size = UDim2.fromOffset(SIZE, SIZE)
 	map.BackgroundColor3 = BACKGROUND
 	map.BorderSizePixel = 0
@@ -77,9 +76,6 @@ function MinimapController.Start()
 	map.Ambient = Color3.new(1, 1, 1)
 	map.LightColor = Color3.new(0, 0, 0)
 	map.Parent = gui
-	local round = Instance.new("UICorner")
-	round.CornerRadius = UDim.new(0.5, 0)
-	round.Parent = map
 	local border = Instance.new("UIStroke")
 	border.Color = Color3.new(0, 0, 0) -- MiniMapBorder
 	border.Thickness = 3
@@ -182,8 +178,8 @@ function MinimapController.Start()
 		end
 		p.CFrame = CFrame.new(position.X, DOT_Y, position.Z) * UPRIGHT
 	end
-	-- Only what can be on the map: the circle's radius plus a big dot's half.
-	local REACH = VIEW / 2 + 30 / SCALE / 2
+	-- Only what can be on the map: out to the square's corners (it turns with you) plus a big dot's half.
+	local REACH = VIEW / 2 * math.sqrt(2) + 30 / SCALE / 2
 
 	RunService.RenderStepped:Connect(function()
 		local phase = global("Phase")
