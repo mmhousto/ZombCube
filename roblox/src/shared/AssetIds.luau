@@ -96,7 +96,7 @@ AssetIds.EnemyFace = id(70965311875531) -- ZombCube.png
 -- BulletTrail.png (roblox/assets/textures, made from firesheet2's blue-white and pink flames) is
 -- the trail's speed-driven flipbook baked over time. Upload it and put its ID here; 0 falls back to
 -- firesheet2's first frame.
-local BULLET_TRAIL = 0
+local BULLET_TRAIL = 134350841261316
 AssetIds.Particles = {
 	Fire = id(135641182525345),
 	Trail = if BULLET_TRAIL ~= 0 then id(BULLET_TRAIL) else nil,
