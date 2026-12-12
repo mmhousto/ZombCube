@@ -114,7 +114,7 @@ function ShopController.Start()
 			Position = UDim2.new(0, 10, 1, -46),
 			Size = UDim2.new(1, -20, 0, 36),
 			Text = label,
-			BackgroundColor3 = if owned then UI.Cyan else UI.Orange, -- Equip / Equipped: cyan
+			BackgroundColor3 = if equipped then UI.Cyan else UI.Orange, -- Equipped: cyan; Buy, Equip: orange
 		}, function()
 			if equipped then
 				return

@@ -46,7 +46,7 @@ function StatsController.Start()
 	local sizeLimit = Instance.new("UISizeConstraint")
 	sizeLimit.MaxSize = Vector2.new(900, 620)
 	sizeLimit.Parent = panel
-	UI.Label(panel, { Position = UDim2.new(0, 20, 0, 12), Size = UDim2.new(0.5, 0, 0, 40), Text = "STATS", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.Accent })
+	UI.Label(panel, { Position = UDim2.new(0, 20, 0, 12), Size = UDim2.new(0.5, 0, 0, 40), Text = "STATS", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.Orange })
 
 	-- Board picker (leaderboards tab only), down the left.
 	local picker = Instance.new("ScrollingFrame")
@@ -97,7 +97,7 @@ function StatsController.Start()
 	end
 
 	local function heading(order: number, text: string)
-		UI.Label(content, { Size = UDim2.new(1, -12, 0, 28), Text = text, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.Accent, LayoutOrder = order })
+		UI.Label(content, { Size = UDim2.new(1, -12, 0, 28), Text = text, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.Orange, LayoutOrder = order })
 	end
 
 	local function message(text: string)
@@ -133,14 +133,14 @@ function StatsController.Start()
 			end
 			local f = UI.Frame(content, { Size = UDim2.new(1, -12, 0, 64), BackgroundColor3 = ROW, LayoutOrder = i + 1 })
 			UI.Corner(f, 6)
-			UI.Label(f, { Position = UDim2.new(0, 12, 0, 6), Size = UDim2.new(0.7, -12, 0, 26), Text = a.Name, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = if unlocked then UI.Accent else Color3.new(1, 1, 1) })
+			UI.Label(f, { Position = UDim2.new(0, 12, 0, 6), Size = UDim2.new(0.7, -12, 0, 26), Text = a.Name, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = if unlocked then UI.Orange else Color3.new(1, 1, 1) })
 			UI.Label(f, { Position = UDim2.new(0, 12, 0, 34), Size = UDim2.new(0.7, -12, 0, 22), Text = a.Description, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = DIM, TextStrokeTransparency = 1 })
 			local status = if unlocked then "Unlocked" elseif a.Stat then `{commas(math.min(data.Progress[a.Id] or 0, a.Target))} / {commas(a.Target)}` else "Locked"
-			UI.Label(f, { Position = UDim2.new(0.7, 0, 0, 6), Size = UDim2.new(0.3, -12, 0, 26), Text = status, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = if unlocked then UI.Accent else DIM })
+			UI.Label(f, { Position = UDim2.new(0.7, 0, 0, 6), Size = UDim2.new(0.3, -12, 0, 26), Text = status, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = if unlocked then UI.Orange else DIM })
 			if a.Stat and not unlocked then
 				local back = UI.Frame(f, { Position = UDim2.new(0.7, 0, 0, 42), Size = UDim2.new(0.3, -12, 0, 8), BackgroundColor3 = Color3.fromRGB(55, 58, 70) })
 				UI.Corner(back, 4)
-				local fill = UI.Frame(back, { Size = UDim2.fromScale(math.clamp((data.Progress[a.Id] or 0) / a.Target, 0, 1), 1), BackgroundColor3 = UI.Accent })
+				local fill = UI.Frame(back, { Size = UDim2.fromScale(math.clamp((data.Progress[a.Id] or 0) / a.Target, 0, 1), 1), BackgroundColor3 = UI.Orange })
 				UI.Corner(fill, 4)
 			end
 		end
@@ -151,12 +151,12 @@ function StatsController.Start()
 		clear()
 		local info = Leaderboards.Get(data.Key)
 		heading(1, if info then `{info.Group}: {info.Name}` else "")
-		row(2, "You", if (data.Mine or 0) > 0 then commas(data.Mine) else "-", UI.Accent)
+		row(2, "You", if (data.Mine or 0) > 0 then commas(data.Mine) else "-", UI.Orange)
 		if #data.Rows == 0 then
 			UI.Label(content, { Size = UDim2.new(1, -12, 0, 30), Text = "No scores yet.", TextColor3 = DIM, LayoutOrder = 3 })
 		end
 		for _, r in data.Rows do
-			row(10 + r.Rank, `{r.Rank}. {r.Name}`, commas(r.Value), if r.UserId == player.UserId then UI.Accent else nil)
+			row(10 + r.Rank, `{r.Rank}. {r.Name}`, commas(r.Value), if r.UserId == player.UserId then UI.Orange else nil)
 		end
 	end
 
@@ -204,7 +204,7 @@ function StatsController.Start()
 	for i, b in Leaderboards.List do
 		if b.Group ~= lastGroup then
 			lastGroup = b.Group
-			UI.Label(picker, { Size = UDim2.new(1, -10, 0, 24), Text = b.Group, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.Accent, LayoutOrder = i * 2 - 1 })
+			UI.Label(picker, { Size = UDim2.new(1, -10, 0, 24), Text = b.Group, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.Orange, LayoutOrder = i * 2 - 1 })
 		end
 		boardButtons[b.Key] = UI.Button(picker, { Size = UDim2.new(1, -10, 0, 32), Text = b.Name, LayoutOrder = i * 2, TextScaled = true }, function()
 			board = b.Key
