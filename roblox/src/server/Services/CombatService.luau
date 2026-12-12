@@ -46,8 +46,9 @@ local function validate(player: Player, origin: any, direction: any): (GameState
 	return run, origin, direction.Unit
 end
 
+-- Fully Auto (HandlePowerups.FullAutoActive) and Triple Shot: no ammo used while they last.
 local function infiniteAmmo(run: GameState.Run): boolean
-	return #run.FullAutoEnds > 0 -- HandlePowerups.FullAutoActive
+	return #run.FullAutoEnds > 0 or run.TripleShotUntil > os.clock()
 end
 
 local soundEvent = Remotes.Event("Sound")

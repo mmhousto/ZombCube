@@ -62,7 +62,8 @@ local function tryFire()
 		return
 	end
 	local clip = player:GetAttribute("Clip") or -1
-	local infinite = (player:GetAttribute("FullAutoUntil") or 0) > workspace:GetServerTimeNow()
+	local serverNow = workspace:GetServerTimeNow()
+	local infinite = (player:GetAttribute("FullAutoUntil") or 0) > serverNow or (player:GetAttribute("TripleShotUntil") or 0) > serverNow
 	if clip == 0 and not infinite then
 		if (player:GetAttribute("Reserve") or 0) > 0 then
 			reloadEvent:FireServer()

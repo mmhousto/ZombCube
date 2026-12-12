@@ -160,8 +160,8 @@ function HudController.Start()
 		local def = Config.Weapons[weaponId]
 		weaponName.Text = if def then def.Name else ""
 		local clip = player:GetAttribute("Clip") or -1
-		if (player:GetAttribute("FullAutoUntil") or 0) > now or clip < 0 then
-			ammo.Text = "" -- pistol and Fully Auto: unlimited
+		if (player:GetAttribute("FullAutoUntil") or 0) > now or (player:GetAttribute("TripleShotUntil") or 0) > now or clip < 0 then
+			ammo.Text = "" -- pistol, Fully Auto and Triple Shot: unlimited
 		elseif player:GetAttribute("Reloading") then
 			ammo.Text = "Reloading..."
 		else

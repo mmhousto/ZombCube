@@ -23,28 +23,99 @@ local STYLE: { [string]: { Size: number, Color: Color3 } } = {
 }
 
 -- The fire trail every projectile but the grenade has in Unity (Trail.prefab): 15 particles per
--- unit travelled, living 1.5 s, 0.3 units across, one pass through the flipbook. Capped per frame
--- so fast shots don't flood the screen.
+-- unit travelled, spread through a 0.5-unit sphere, living 1.5 s. Unity sizes and picks each
+-- particle's flipbook frame from its own speed: it's born with a tenth of the shot's speed
+-- (InheritVelocity), clamped back to 1 unit/s (ClampVelocity, dampen 0.47). So it starts big and
+-- blue-white, then drops to small pink specks shrinking to nothing (SizeOverLifetime (1-t)^2).
+-- Roblox can't drive size or frame by speed, so the same curves are worked out per launch speed:
+-- the size as a NumberSequence, the frames baked over time into BulletTrail.png (8x8).
 local TRAIL_PER_STUD = 15 / U(1)
-local TRAIL_MAX_PER_FRAME = 3
+local TRAIL_MAX_PER_FRAME = 5 -- spaced along the frame's path, so fast shots don't leave gaps
 local TRAIL_LIFETIME = 1.5
+local TRAIL_SIZE = 0.3 -- startSize (units)
+local INHERIT = 0.1 -- InheritVelocityModule multiplier
+local START_SPEED = 1.1 -- startSpeed (backward, cone of 25 degrees)
+local CLAMP = 1 -- ClampVelocityModule magnitude (units/s)
+local DAMPEN = 0.47 -- fraction of the excess removed per 1/30 s
+local SIZE_SPEED_MAX = 5 -- SizeBySpeed range 0..5: linear
 
-local function addTrail(part: BasePart, kind: string, size: number): ParticleEmitter
+-- A particle's speed (units/s) t seconds after it's born with speed v0.
+local function particleSpeed(v0: number, t: number): number
+	if v0 <= CLAMP then
+		return v0
+	end
+	return CLAMP + (v0 - CLAMP) * (1 - DAMPEN) ^ (30 * t)
+end
+
+local SIZE_TIMES = { 0, 0.01, 0.02, 0.035, 0.05, 0.07, 0.1, 0.13, 0.17, 0.22, 0.3, 0.4, 0.55, 0.7, 0.85, 1 }
+local sizeCache: { [number]: NumberSequence } = {}
+
+-- Size over a particle's life for a shot moving at `shotSpeed` studs/s (cached per unit/s).
+local function trailSize(shotSpeed: number): NumberSequence
+	local v0 = math.max(INHERIT * shotSpeed / U(1) - START_SPEED * math.cos(math.rad(12.5)), START_SPEED)
+	local key = math.floor(v0)
+	local cached = sizeCache[key]
+	if cached then
+		return cached
+	end
+	local points = {}
+	for _, tau in SIZE_TIMES do
+		local v = particleSpeed(key + 0.5, tau * TRAIL_LIFETIME)
+		local size = TRAIL_SIZE * math.min(v / SIZE_SPEED_MAX, 1) * (1 - tau) ^ 2
+		table.insert(points, NumberSequenceKeypoint.new(tau, U(size)))
+	end
+	local seq = NumberSequence.new(points)
+	sizeCache[key] = seq
+	return seq
+end
+
+local trailTexture: string? = AssetIds.Particles.Trail
+
+-- Emits from its own invisible 1-unit part, moved along the shot's path for each particle.
+local function addTrail(kind: string, size: number): ParticleEmitter
+	local holder = Instance.new("Part")
+	holder.Name = "TrailEmitter"
+	holder.Size = Vector3.one * U(1)
+	holder.Transparency = 1
+	holder.Anchored = true
+	holder.CanCollide = false
+	holder.CanQuery = false
+	holder.CanTouch = false
+	holder.CastShadow = false
+	holder.Parent = workspace.CurrentCamera
+
 	local e = Instance.new("ParticleEmitter")
 	e.Name = "Trail"
-	e.Texture = AssetIds.Particles.Fire
-	e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid2x2
-	e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
 	e.Rate = 0 -- emitted by distance in the render loop
 	e.Lifetime = NumberRange.new(TRAIL_LIFETIME)
-	e.Speed = NumberRange.new(U(1.1))
-	e.SpreadAngle = Vector2.new(45, 45)
-	e.Size = NumberSequence.new(if kind == "Boss" then size else U(0.3))
-	e.Transparency = NumberSequence.new(0, 1)
-	e.LightEmission = 1
-	e.Rotation = NumberRange.new(0, 360)
-	e.EmissionDirection = Enum.NormalId.Back
-	e.Parent = part
+	e.Shape = Enum.ParticleEmitterShape.Sphere
+	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	e.EmissionDirection = Enum.NormalId.Front -- forward: the inherited speed outweighs startSpeed
+	e.SpreadAngle = Vector2.new(4, 4)
+	e.Drag = 8 -- slows like the clamp: about 2 units travelled over the life, as in Unity
+	e.LightEmission = 0.4
+	e.LightInfluence = 0
+	if kind == "Boss" then
+		e.Texture = AssetIds.Particles.Fire
+		e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid2x2
+		e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+		e.Size = NumberSequence.new(size)
+		e.Speed = NumberRange.new(U(START_SPEED))
+		e.EmissionDirection = Enum.NormalId.Back
+		e.SpreadAngle = Vector2.new(25, 25)
+		e.Drag = 0
+	elseif trailTexture then
+		e.Texture = trailTexture
+		e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid8x8
+		e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+	else
+		-- Not uploaded yet: the whole sheet, held on its first (blue-white) frame.
+		e.Texture = AssetIds.Particles.Fire
+		e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid2x2
+		e.FlipbookMode = Enum.ParticleFlipbookMode.Loop
+		e.FlipbookFramerate = NumberRange.new(0)
+	end
+	e.Parent = holder
 	return e
 end
 
@@ -58,6 +129,7 @@ type Shown = {
 	params: RaycastParams,
 	born: number,
 	trail: ParticleEmitter?,
+	trailPart: BasePart?,
 	owed: number,
 	claims: RaycastParams?, -- own shots: reports the cubes it hits to the server
 	claimed: { [Instance]: boolean },
@@ -71,6 +143,11 @@ local claimEvent = Remotes.Event("ClaimHit")
 -- Spent projectile parts (with their trail emitters), by kind, ready for the next shot: firing
 -- doesn't create and destroy an instance per bullet.
 type Pooled = { part: BasePart, trail: ParticleEmitter? }
+
+local function holderOf(item: Pooled): BasePart?
+	local t = item.trail
+	return if t then (t.Parent :: any) else nil
+end
 local pools: { [string]: { Pooled } } = {}
 local POOL_MAX = 40 -- per kind; beyond this spent parts are destroyed
 
@@ -93,7 +170,7 @@ local function takePart(kind: string): Pooled
 	p.CanTouch = false
 	p.CastShadow = false
 	p.Parent = workspace.CurrentCamera
-	return { part = p, trail = if kind == "Grenade" then nil else addTrail(p, kind, style.Size) }
+	return { part = p, trail = if kind == "Grenade" then nil else addTrail(kind, style.Size) }
 end
 
 local function returnPart(kind: string, item: Pooled)
@@ -104,6 +181,10 @@ local function returnPart(kind: string, item: Pooled)
 	end
 	if #pool >= POOL_MAX or not item.part.Parent then
 		item.part:Destroy()
+		local holder = holderOf(item)
+		if holder then
+			holder:Destroy()
+		end
 		return
 	end
 	item.part.Transparency = 1
@@ -114,6 +195,11 @@ local function onSpawned(id: number, origin: Vector3, velocity: Vector3, kind: s
 	local item = takePart(kind)
 	local p = item.part
 	p.Position = origin
+	local trail = item.trail
+	if trail and kind ~= "Boss" then
+		trail.Speed = NumberRange.new(INHERIT * velocity.Magnitude)
+		trail.Size = trailSize(velocity.Magnitude)
+	end
 
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -147,7 +233,8 @@ local function onSpawned(id: number, origin: Vector3, velocity: Vector3, kind: s
 		bounciness = bounciness or 1,
 		params = params,
 		born = os.clock(),
-		trail = item.trail,
+		trail = trail,
+		trailPart = holderOf(item),
 		owed = 0,
 		claims = nil,
 		claimed = {},

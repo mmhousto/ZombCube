@@ -93,8 +93,13 @@ AssetIds.EnemyFace = id(70965311875531) -- ZombCube.png
 
 -- Particle textures. firesheet2.png (Assets/MATTS) is the projectile trail (Assets/Items/Trail.prefab);
 -- its first four flames sit roughly in the sheet's quarters, so it plays as a 2x2 flipbook.
+-- BulletTrail.png (roblox/assets/textures, made from firesheet2's blue-white and pink flames) is
+-- the trail's speed-driven flipbook baked over time. Upload it and put its ID here; 0 falls back to
+-- firesheet2's first frame.
+local BULLET_TRAIL = 0
 AssetIds.Particles = {
 	Fire = id(135641182525345),
+	Trail = if BULLET_TRAIL ~= 0 then id(BULLET_TRAIL) else nil,
 }
 
 return AssetIds
