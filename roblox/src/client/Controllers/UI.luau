@@ -76,4 +76,90 @@ function UI.Corner(parent: Instance, px: number)
 	c.Parent = parent
 end
 
+-- Screen scaling, like Unity's CanvasScaler: the HUD and menus are laid out in pixels for a
+-- 1280 x 720 screen and shrink on smaller ones (phones), never grow. Each element whose size is in
+-- pixels gets a UIScale, and its offset from the screen edge it's placed against shrinks by the same
+-- amount, so the layout keeps its shape. Elements sized as a fraction of the screen (full-screen
+-- backdrops) are left alone and the elements inside them are scaled instead.
+
+local REFERENCE = Vector2.new(1280, 720)
+
+function UI.ScreenScale(minScale: number?): number
+	local cam = workspace.CurrentCamera
+	local view = if cam then cam.ViewportSize else REFERENCE
+	local s = math.sqrt((view.X / REFERENCE.X) * (view.Y / REFERENCE.Y))
+	return math.clamp(s, minScale or 0.5, 1)
+end
+
+type Scaled = { obj: GuiObject, base: UDim2, scale: UIScale, writing: boolean }
+local scaledGuis: { { items: { Scaled }, min: number? } } = {}
+
+local function place(item: Scaled, s: number)
+	local b = item.base
+	item.writing = true
+	item.obj.Position = UDim2.new(b.X.Scale, b.X.Offset * s, b.Y.Scale, b.Y.Offset * s)
+	item.writing = false
+	item.scale.Scale = s
+end
+
+-- Scales everything in a ScreenGui to the screen, now and as elements are added.
+function UI.AutoScale(gui: LayerCollector, minScale: number?)
+	local entry = { items = {} :: { Scaled }, min = minScale }
+	table.insert(scaledGuis, entry)
+	local function track(obj: Instance)
+		if not obj:IsA("GuiObject") or obj:FindFirstChild("AutoScale") then
+			return
+		end
+		local size = obj.Size
+		if size.X.Scale ~= 0 or size.Y.Scale ~= 0 then
+			for _, child in obj:GetChildren() do
+				track(child)
+			end
+			obj.ChildAdded:Connect(track)
+			return
+		end
+		local uiScale = Instance.new("UIScale")
+		uiScale.Name = "AutoScale"
+		uiScale.Parent = obj
+		local item: Scaled = { obj = obj, base = obj.Position, scale = uiScale, writing = false }
+		table.insert(entry.items, item)
+		-- A position set later (a panel moving over) is the new unscaled layout.
+		obj:GetPropertyChangedSignal("Position"):Connect(function()
+			if not item.writing then
+				item.base = obj.Position
+				place(item, UI.ScreenScale(entry.min))
+			end
+		end)
+		place(item, UI.ScreenScale(entry.min))
+	end
+	for _, child in gui:GetChildren() do
+		track(child)
+	end
+	gui.ChildAdded:Connect(track)
+end
+
+local function rescaleAll()
+	for _, entry in scaledGuis do
+		local s = UI.ScreenScale(entry.min)
+		for _, item in entry.items do
+			place(item, s)
+		end
+	end
+end
+
+local viewportConn: RBXScriptConnection? = nil
+local function watchCamera()
+	if viewportConn then
+		viewportConn:Disconnect()
+		viewportConn = nil
+	end
+	local cam = workspace.CurrentCamera
+	if cam then
+		viewportConn = cam:GetPropertyChangedSignal("ViewportSize"):Connect(rescaleAll)
+	end
+	rescaleAll()
+end
+workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera)
+watchCamera()
+
 return UI

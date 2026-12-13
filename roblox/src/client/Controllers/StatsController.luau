@@ -36,6 +36,7 @@ end
 
 function StatsController.Start()
 	local gui = Instance.new("ScreenGui")
+	UI.AutoScale(gui) -- shrink to fit small screens (UI.AutoScale)
 	gui.Name = "ZombCubeStats"
 	gui.ResetOnSpawn = false
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- y = 0 is just below Roblox's UI

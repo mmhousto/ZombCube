@@ -243,12 +243,12 @@ function WeaponController.Start()
 		Enum.UserInputType.MouseWheel
 	)
 	ContextActionService:BindAction("ZC_Grenade", handleGrenade, false, Enum.KeyCode.G, Enum.KeyCode.ButtonL2)
-	-- Touch buttons, above and left of Roblox's jump button (TouchControls; the Dev panel can show
-	-- them on a PC).
-	TouchControls.Bind("Fire", "Fire", UDim2.new(1, -195, 1, -135), 96, handleFire)
-	TouchControls.Bind("Reload", "Reload", UDim2.new(1, -85, 1, -215), 64, handleReload)
-	TouchControls.Bind("Swap", "Swap", UDim2.new(1, -175, 1, -245), 64, handleSwap)
-	TouchControls.Bind("Grenade", "Nade", UDim2.new(1, -290, 1, -195), 64, handleGrenade)
+	-- Touch buttons round the Jump button (MovementController), all above the ammo and grenade
+	-- counters in the bottom-right corner (TouchControls; the Dev panel can show them on a PC).
+	TouchControls.Bind("Fire", "Fire", UDim2.new(1, -180, 1, -215), 100, handleFire)
+	TouchControls.Bind("Reload", "Reload", UDim2.new(1, -70, 1, -275), 64, handleReload)
+	TouchControls.Bind("Swap", "Swap", UDim2.new(1, -170, 1, -325), 64, handleSwap)
+	TouchControls.Bind("Grenade", "Nade", UDim2.new(1, -290, 1, -185), 64, handleGrenade)
 
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed or not inPlay() then

@@ -24,6 +24,7 @@ local function ensureGui(): ScreenGui
 	end
 	local g = Instance.new("ScreenGui")
 	g.Name = "ZombCubeTouch"
+	UI.AutoScale(g, 0.7) -- shrink on small screens, but stay easy to hit
 	g.ResetOnSpawn = false
 	g.DisplayOrder = 5
 	g.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets

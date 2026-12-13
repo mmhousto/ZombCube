@@ -23,6 +23,7 @@ end
 
 function HudController.Start()
 	local gui = Instance.new("ScreenGui")
+	UI.AutoScale(gui) -- shrink to fit small screens (UI.AutoScale)
 	gui.Name = "ZombCubeHud"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
@@ -31,6 +32,7 @@ function HudController.Start()
 	-- The corners under Roblox's own buttons: a ScreenGui that keeps clear of them (y = 0 is just
 	-- below Roblox's UI, whatever its height).
 	local corner = Instance.new("ScreenGui")
+	UI.AutoScale(corner) -- shrink to fit small screens (UI.AutoScale)
 	corner.Name = "ZombCubeHudTop"
 	corner.ResetOnSpawn = false
 	corner.IgnoreGuiInset = false
@@ -42,6 +44,7 @@ function HudController.Start()
 	-- Wave: in the top bar itself, at its right end (above Roblox's player list), in the part of the
 	-- bar Roblox's buttons leave free.
 	local bar = Instance.new("ScreenGui")
+	UI.AutoScale(bar) -- shrink to fit small screens (UI.AutoScale)
 	bar.Name = "ZombCubeHudBar"
 	bar.ResetOnSpawn = false
 	bar.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets

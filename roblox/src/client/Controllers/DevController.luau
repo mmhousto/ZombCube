@@ -28,6 +28,7 @@ function DevController.Start()
 		local dev = remote :: RemoteFunction
 
 		local gui = Instance.new("ScreenGui")
+		UI.AutoScale(gui) -- shrink to fit small screens (UI.AutoScale)
 		gui.Name = "ZombCubeDev"
 		gui.ResetOnSpawn = false
 		gui.DisplayOrder = 50

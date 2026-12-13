@@ -62,6 +62,7 @@ end
 
 function MinimapController.Start()
 	local gui = Instance.new("ScreenGui")
+	UI.AutoScale(gui) -- shrink to fit small screens (UI.AutoScale)
 	gui.Name = "ZombCubeMinimap"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = false

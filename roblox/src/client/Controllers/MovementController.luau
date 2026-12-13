@@ -10,12 +10,50 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local TouchControls = require(script.Parent.TouchControls)
+
 local player = Players.LocalPlayer
 local MovementController = {}
 
 local MARGIN = 1.1 -- a little over the limits, so normal movement is never touched
 
+-- Roblox's touch jump button sits in the very corner, over the ammo and grenade counters, and
+-- doesn't look like the other buttons: it's hidden, and a TouchControls Jump button takes its place.
+local jumpHeld = false
+
+local function hideRobloxJump()
+	task.spawn(function()
+		local gui = player:WaitForChild("PlayerGui")
+		local touchGui = gui:WaitForChild("TouchGui", 60)
+		local frame = touchGui and touchGui:WaitForChild("TouchControlFrame", 10)
+		local jump = frame and frame:WaitForChild("JumpButton", 10)
+		if jump and jump:IsA("GuiObject") then
+			jump.Visible = false
+			-- Roblox's touch scripts show it again when the character changes.
+			jump:GetPropertyChangedSignal("Visible"):Connect(function()
+				if jump.Visible then
+					jump.Visible = false
+				end
+			end)
+		end
+	end)
+end
+
 function MovementController.Start()
+	TouchControls.Bind("Jump", "Jump", UDim2.new(1, -70, 1, -170), 80, function(_, state)
+		jumpHeld = state == Enum.UserInputState.Begin
+	end)
+	hideRobloxJump()
+	-- Held: jump again on landing, as Roblox's button does.
+	RunService.RenderStepped:Connect(function()
+		if jumpHeld then
+			local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if hum and hum.Health > 0 then
+				hum.Jump = true
+			end
+		end
+	end)
+
 	RunService.PostSimulation:Connect(function()
 		local character = player.Character
 		local hum = character and character:FindFirstChildOfClass("Humanoid")
