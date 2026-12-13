@@ -100,6 +100,20 @@ function HudController.Start()
 		bossBars[i] = { back = back, fill = fill, label = label }
 	end
 
+	-- The countdown and the "You're down!" line sit at a fraction of the screen height, but go
+	-- below the boss bars when those reach that far (several bosses). Positions are written only
+	-- when they change: AutoScale takes a new Position as the new unscaled layout and rescales it.
+	local GAP = 12
+	local function placeBelow(label: GuiObject, scaleY: number, belowPx: number)
+		local s = UI.ScreenScale()
+		local want = if belowPx * s > scaleY * gui.AbsoluteSize.Y then UDim2.new(0.5, 0, 0, belowPx) else UDim2.new(0.5, 0, scaleY, 0)
+		local placed = label:GetAttribute("PlacedAt")
+		if placed ~= want then
+			label:SetAttribute("PlacedAt", want)
+			label.Position = want
+		end
+	end
+
 	-- Game over screen.
 	local over = UI.Frame(gui, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 520, 0, 430), BackgroundTransparency = 0.1, Visible = false })
 	UI.Corner(over, 12)
@@ -206,6 +220,12 @@ function HudController.Start()
 				bossBar.label.Text = name
 			end
 		end
+		-- Under the last bar shown, in unscaled pixels (bar i's top is 74 + (i - 1) * 44, 18 tall).
+		local shown = math.min(#entries, MAX_BOSS_BARS)
+		local barsBottom = if shown > 0 then 74 + (shown - 1) * 44 + 18 + GAP else 0
+		placeBelow(countdown, 0.18, barsBottom)
+		local countdownBottom = if countdown.Text ~= "" then countdown.AbsolutePosition.Y / UI.ScreenScale() + 50 + GAP else 0
+		placeBelow(downLabel, 0.3, math.max(barsBottom, countdownBottom))
 
 		over.Visible = phase == "GameOver"
 		if over.Visible then
