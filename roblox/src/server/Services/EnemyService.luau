@@ -78,6 +78,23 @@ local MAX_OVER = 20 -- Unity units: the highest wall a cube will climb
 local DIRECT_RATIO = 1.5 -- a route this many times longer than the straight line...
 local DIRECT_MARGIN = 6 -- ... plus this (Unity units) makes a cube go straight instead
 local ROUTE_ONLY_TIME = 6 -- seconds of routes only after meeting a wall it can't get over
+local FALL_MARGIN = 10 -- Unity units below the level's lowest part: a cube this low fell out
+
+-- The height below which a cube has fallen out of the level, worked out once per loaded map.
+local fallMap: Instance? = nil
+local fallY = -math.huge
+local function fallHeight(): number
+	local map = GameState.MapRoot
+	if map ~= fallMap then
+		fallMap = map
+		fallY = -math.huge
+		if map and map:IsA("Model") then
+			local box, size = map:GetBoundingBox()
+			fallY = box.Position.Y - size.Y / 2 - U(FALL_MARGIN)
+		end
+	end
+	return fallY
+end
 
 local bossDied = Instance.new("BindableEvent")
 EnemyService.BossDied = bossDied.Event -- (killer: Player?)
@@ -1061,6 +1078,13 @@ function EnemyService.Start()
 			table.insert(list, enemy)
 		end
 		buildGrid(list)
+		-- Cubes that fell out of the level (over an outer wall, through a gap) are removed: no points.
+		local lowest = fallHeight()
+		for _, enemy in list do
+			if enemy.Def.Id ~= "BossCube" and enemy.Root.Position.Y < lowest then
+				remove(enemy)
+			end
+		end
 		for i, enemy in list do
 			if enemies[enemy.Model] and not checkContact(enemy, players, roots) then
 				if now >= enemy.NextThink then
