@@ -10,6 +10,7 @@
 --    and press Run. For every level and every boss spawn point it spawns the boss, checks it
 --    hovers at its height over the floor (as in Unity), that the roof lifts, that it can path
 --    to the player spawns, kills it and checks the death signals, the boss bar and that the roof comes back.
+--    Then it spawns two bosses at once and checks there are two bars and the roof waits for the last one.
 --    Results go to the Output window and the Workspace attribute BossSmokeTestResult.
 
 local PathfindingService = game:GetService("PathfindingService")
@@ -79,15 +80,15 @@ local function handle(player: Player, action: unknown, arg: unknown): (boolean, 
 		return true, `Wave {arg} after the countdown`
 	elseif action == "Boss" then
 		if GameService.DevSpawnBoss() then
-			return true, "Boss spawned"
+			return true, `Boss spawned ({EnemyService.BossCount()} alive)`
 		end
-		return false, "A boss is already alive"
+		return false, "Couldn't spawn a boss"
 	elseif action == "BossLow" then
 		if not EnemyService.Boss() then
 			return false, "No boss"
 		end
 		EnemyService.SetBossHealth(5)
-		return true, "Boss at 5 health: shoot it"
+		return true, "Oldest boss at 5 health: shoot it"
 	elseif action == "KillBoss" then
 		local boss = EnemyService.Boss()
 		if not boss then
@@ -95,7 +96,7 @@ local function handle(player: Player, action: unknown, arg: unknown): (boolean, 
 		end
 		EnemyService.SetBossHealth(1)
 		EnemyService.HitByProjectile(boss.Root, player)
-		return true, "Boss killed"
+		return true, `Boss killed ({EnemyService.BossCount()} left)`
 	elseif action == "ClearCubes" then
 		EnemyService.ClearRegular()
 		return true, "Cubes cleared"
@@ -186,7 +187,7 @@ local function testSpawn(report: Report, level: Levels.Level, index: number, at:
 	end
 	local root = boss.Root
 	local size = root.Size.Y
-	if (ReplicatedStorage:GetAttribute("BossHealth") or 0) <= 0 then
+	if (ReplicatedStorage:GetAttribute("Bosses") or "") == "" then
 		fail("boss bar health not set")
 	end
 
@@ -300,7 +301,7 @@ local function testSpawn(report: Report, level: Levels.Level, index: number, at:
 	if root:IsDescendantOf(workspace) then
 		fail("boss model not removed")
 	end
-	if (ReplicatedStorage:GetAttribute("BossHealth") or 0) ~= 0 then
+	if (ReplicatedStorage:GetAttribute("Bosses") or "") ~= "" then
 		fail("boss bar not cleared")
 	end
 
@@ -317,6 +318,68 @@ local function testSpawn(report: Report, level: Levels.Level, index: number, at:
 	end
 	c1:Disconnect()
 	c2:Disconnect()
+end
+
+-- Two bosses at once: two health bars, and the roof stays up until the last one is gone.
+local function testTwoBosses(report: Report, at: Vector3)
+	local function fail(msg: string)
+		table.insert(report.fails, `two bosses: {msg}`)
+	end
+	EnemyService.ClearAll()
+	task.wait(LIFT_WAIT) -- roof back down from the last test
+	local first = EnemyService.Spawn("BossCube", at)
+	local second = EnemyService.Spawn("BossCube", at + Vector3.new(U(6), 0, 0))
+	if not first or not second then
+		fail("Spawn returned nothing")
+		EnemyService.ClearAll()
+		return
+	end
+	local function bars(): number
+		local list = ReplicatedStorage:GetAttribute("Bosses") or ""
+		return if list == "" then 0 else #string.split(list, ",")
+	end
+	if EnemyService.BossCount() ~= 2 or bars() ~= 2 then
+		fail(`expected 2 bosses and 2 bars, got {EnemyService.BossCount()} and {bars()}`)
+	end
+	task.wait(LIFT_WAIT)
+
+	local function kill(boss)
+		local hits = 0
+		while boss.Root:IsDescendantOf(workspace) and hits < 5000 do
+			EnemyService.HitByProjectile(boss.Root, nil)
+			hits += 1
+		end
+		task.wait()
+	end
+	local roof = MapService.RoofParts()
+	local function down(): number
+		local n = 0
+		for _, r in roof do
+			if (r.part.Position - r.rest.Position).Magnitude < 0.05 and r.part.CanCollide then
+				n += 1
+			end
+		end
+		return n
+	end
+
+	kill(first)
+	if EnemyService.BossCount() ~= 1 or bars() ~= 1 then
+		fail(`after the first died: {EnemyService.BossCount()} boss(es) and {bars()} bar(s); expected 1 and 1`)
+	end
+	task.wait(LIFT_WAIT)
+	if #roof > 0 and down() > 0 then
+		fail(`{down()} of {#roof} roof parts came back while a boss was still alive`)
+	end
+
+	kill(second)
+	if EnemyService.BossCount() ~= 0 or bars() ~= 0 then
+		fail(`after both died: {EnemyService.BossCount()} boss(es) and {bars()} bar(s)`)
+	end
+	task.wait(LIFT_WAIT)
+	if down() ~= #roof then
+		fail(`{#roof - down()} of {#roof} roof parts didn't come back`)
+	end
+	EnemyService.ClearAll()
 end
 
 local function smokeTest()
@@ -345,6 +408,10 @@ local function smokeTest()
 			end
 			for i, at in MapService.BossSpawns() do
 				testSpawn(report, loaded, i, at, playerSpawns)
+			end
+			local first = MapService.BossSpawns()[1]
+			if first then
+				testTwoBosses(report, first)
 			end
 		end)
 		if not ok then

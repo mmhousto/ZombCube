@@ -89,10 +89,16 @@ function HudController.Start()
 	local notice = UI.Label(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.62, 0), Size = UDim2.new(0, 500, 0, 34), TextColor3 = Color3.fromRGB(255, 230, 120) })
 	local downLabel = UI.Label(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.3, 0), Size = UDim2.new(0, 600, 0, 40), Text = "You're down! Back next wave.", Visible = false })
 
-	-- Boss health bar, under the player's.
-	local bossBack = UI.Frame(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.new(0, 500, 0, 18), BackgroundColor3 = Color3.fromRGB(30, 30, 30), Visible = false })
-	local bossFill = UI.Frame(bossBack, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 0, 0) })
-	UI.Label(bossBack, { Position = UDim2.new(0, 0, 0, -22), Size = UDim2.new(1, 0, 0, 20), Text = "BOSS CUBE" })
+	-- Boss health bars under the player's: one per living boss, oldest on top, each new one under
+	-- the last. Past MAX_BOSS_BARS the last bar's label counts the rest.
+	local MAX_BOSS_BARS = 5
+	local bossBars = {}
+	for i = 1, MAX_BOSS_BARS do
+		local back = UI.Frame(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 74 + (i - 1) * 44), Size = UDim2.new(0, 500, 0, 18), BackgroundColor3 = Color3.fromRGB(30, 30, 30), Visible = false })
+		local fill = UI.Frame(back, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 0, 0) })
+		local label = UI.Label(back, { Position = UDim2.new(0, 0, 0, -22), Size = UDim2.new(1, 0, 0, 20), Text = "BOSS CUBE" })
+		bossBars[i] = { back = back, fill = fill, label = label }
+	end
 
 	-- Game over screen.
 	local over = UI.Frame(gui, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 520, 0, 430), BackgroundTransparency = 0.1, Visible = false })
@@ -183,9 +189,23 @@ function HudController.Start()
 		notice.Visible = os.clock() < noticeUntil
 		downLabel.Visible = player:GetAttribute("Down") == true and phase ~= "GameOver"
 
-		local bossHp, bossMax = global("BossHealth") or 0, global("BossMaxHealth") or 1
-		bossBack.Visible = bossHp > 0
-		bossFill.Size = UDim2.fromScale(math.clamp(bossHp / math.max(1, bossMax), 0, 1), 1)
+		-- "hp/max,hp/max" from EnemyService, oldest boss first.
+		local list = global("Bosses")
+		local entries = if type(list) == "string" and list ~= "" then string.split(list, ",") else {}
+		for i, bossBar in bossBars do
+			local entry = entries[i]
+			bossBar.back.Visible = entry ~= nil
+			if entry then
+				local bossHp, bossMax = string.match(entry, "^([%d%.]+)/([%d%.]+)$")
+				local frac = (tonumber(bossHp) or 0) / math.max(1, tonumber(bossMax) or 1)
+				bossBar.fill.Size = UDim2.fromScale(math.clamp(frac, 0, 1), 1)
+				local name = if #entries > 1 then `BOSS CUBE {i}` else "BOSS CUBE"
+				if i == MAX_BOSS_BARS and #entries > MAX_BOSS_BARS then
+					name ..= ` (+{#entries - MAX_BOSS_BARS} more)`
+				end
+				bossBar.label.Text = name
+			end
+		end
 
 		over.Visible = phase == "GameOver"
 		if over.Visible then

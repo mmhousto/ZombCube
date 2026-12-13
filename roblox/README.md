@@ -80,6 +80,8 @@ The first-person blasters play their Unity Animator clips (fire, reload, out of 
 - **Leaving banks your points** so far (in Unity, points are banked at game over only).
 - **After a boss dies** the game just carries on (Unity asked whether to keep playing). Bosses come on wave 50,
   then every 10 waves up to 100 (as in Unity), then every 5 waves after that (Unity had none past 100).
+  A boss still alive when the next boss wave comes stays, so several can be up at once: each gets its own
+  health bar, stacked under the first, and the roof stays lifted until the last one dies.
 - **Next level** is chosen by vote on the game-over screen instead of a level-select menu.
 - Grenades are thrown with their own key instead of being swapped to like a weapon.
 - Achievements, leaderboards, ads, rewarded ads, sign-in and Steam features are not ported.
@@ -145,7 +147,7 @@ These tools only exist in Studio: the server never creates them in a live game, 
 every request itself. A game that used them isn't saved to your profile.
 
 - **Dev panel:** press Play, then click **Dev (K)** under Stats, or press **K**. Pick a level, jump to wave 49 or 50 (or any wave),
-  spawn the boss now, drop it to 5 health to test the kill by shooting, kill it, clear the
+  spawn a boss now (again for several at once), drop the oldest to 5 health to test the kill by shooting, kill it, clear the
   cubes, turn on god mode, get **3 random weapons** (replacing the ones you carry), or show the
   **mobile controls** on your PC (the on-screen Fire / Reload / Swap / Nade buttons phones get; the mouse is
   freed to click them, so hold the right mouse button to look around). For the thumbstick and real touch,
@@ -154,7 +156,8 @@ every request itself. A game that used them isn't saved to your profile.
   true, and press **Run** (F8, not Play; in Play the attribute is ignored). For every level and every boss spawn point it spawns
   the boss and checks that it hovers at its Unity height over the floor, isn't stuck in a wall, lifts
   the roof, can walk to the player spawns, and that killing it fires the death signals, clears
-  the boss bar and brings the roof back. The results are printed in Output as PASS, WARN or FAIL
+  the boss bar and brings the roof back. Then it spawns two bosses at once and checks there are two bars
+  and that the roof stays up until both are dead. The results are printed in Output as PASS, WARN or FAIL
   per level, and kept in the Workspace attribute `BossSmokeTestResult`. Remove the attribute
   before you publish (it's ignored outside Studio anyway).
 

@@ -253,8 +253,8 @@ local function spawnWave(token: number)
 		end
 	end
 
-	-- One boss at a time: one still alive from an earlier boss wave stays the boss.
-	if Config.IsBossWave(round) and not EnemyService.Boss() then
+	-- Every boss wave brings a boss, even with one still alive from an earlier boss wave.
+	if Config.IsBossWave(round) then
 		EnemyService.Spawn("BossCube", pickSpawn(MapService.BossSpawns()))
 	end
 	if round > 2 then
@@ -357,7 +357,7 @@ function GameService.StartGame(levelId: string)
 	GameState.PointsPerHit = Config.Powerups.BasePoints
 	GameState.SetGlobal("Wave", 1)
 	GameState.SetGlobal("Multiplier", 1)
-	GameState.SetGlobal("BossHealth", 0)
+	GameState.SetGlobal("Bosses", "")
 	cubesToSpawn = math.max(1, #Players:GetPlayers()) * W.StartCubesPerPlayer
 	armorChance = W.ArmorChanceStart
 
@@ -402,7 +402,7 @@ end
 
 -- Spawns a boss now, where boss waves spawn one.
 function GameService.DevSpawnBoss(): boolean
-	if GameState.Phase ~= "Playing" and GameState.Phase ~= "Countdown" or EnemyService.Boss() then
+	if GameState.Phase ~= "Playing" and GameState.Phase ~= "Countdown" then
 		return false
 	end
 	return EnemyService.Spawn("BossCube", pickSpawn(MapService.BossSpawns())) ~= nil
@@ -531,12 +531,19 @@ function GameService.Start()
 	EnemyService.BossDied:Connect(function()
 		task.spawn(onBossDied)
 	end)
-	EnemyService.BossSpawned:Connect(function()
-		MapService.LiftRoof(true)
-	end)
-	EnemyService.BossGone:Connect(function()
-		MapService.LiftRoof(false)
-	end)
+	-- The roof lifts for the first boss and comes back once the last one is gone. Signals are
+	-- deferred, so this reads the live count (two bosses spawned in one frame both see 2) and
+	-- only moves the roof when that changes whether it should be up.
+	local roofUp = false
+	local function syncRoof()
+		local want = EnemyService.BossCount() > 0
+		if want ~= roofUp then
+			roofUp = want
+			MapService.LiftRoof(want)
+		end
+	end
+	EnemyService.BossSpawned:Connect(syncRoof)
+	EnemyService.BossGone:Connect(syncRoof)
 
 	-- Swapping weapons swaps the blaster in the hand.
 	local function watchWeapon(player: Player)

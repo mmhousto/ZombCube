@@ -35,6 +35,7 @@ export type Enemy = {
 	Armor: { BasePart }, -- the armor plates still on it (top and bottom)
 	Shield: BasePart?,
 	Health: number, -- boss only
+	MaxHealth: number, -- boss only
 	NextThink: number,
 	Path: { Vector3 }?,
 	PathIndex: number,
@@ -110,6 +111,19 @@ local bossSpawned = Instance.new("BindableEvent")
 EnemyService.BossSpawned = bossSpawned.Event
 local bossGone = Instance.new("BindableEvent")
 EnemyService.BossGone = bossGone.Event
+
+-- The live bosses, oldest first (several can be alive: boss waves don't wait for the last one).
+local bosses: { Enemy } = {}
+
+-- Tells the HUD every boss's health: the global "Bosses" is "health/max,health/max,..." in the
+-- order they came, "" with none.
+local function publishBosses()
+	local parts = {}
+	for _, b in bosses do
+		table.insert(parts, `{math.max(0, b.Health)}/{b.MaxHealth}`)
+	end
+	GameState.SetGlobal("Bosses", table.concat(parts, ","))
+end
 
 local losParams = RaycastParams.new()
 losParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -198,6 +212,7 @@ function EnemyService.Spawn(kind: string, position: Vector3, armored: boolean?):
 		Armor = {},
 		Shield = nil,
 		Health = 0,
+		MaxHealth = 0,
 		NextThink = os.clock() + math.random() * THINK_INTERVAL,
 		Path = nil,
 		PathIndex = 1,
@@ -251,8 +266,7 @@ function EnemyService.Spawn(kind: string, position: Vector3, armored: boolean?):
 		local players = math.max(1, #GameState.ActivePlayers())
 		enemy.Health = Config.Boss.BaseHealth + players * Config.Boss.HealthPerPlayer
 		enemy.NextAttack = os.clock() + Config.Boss.FirstAttackDelay
-		GameState.SetGlobal("BossMaxHealth", enemy.Health)
-		GameState.SetGlobal("BossHealth", enemy.Health)
+		enemy.MaxHealth = enemy.Health
 	end
 
 	partToEnemy[root] = enemy
@@ -266,6 +280,8 @@ function EnemyService.Spawn(kind: string, position: Vector3, armored: boolean?):
 		root:SetNetworkOwner(nil)
 	end
 	if isBoss then
+		table.insert(bosses, enemy)
+		publishBosses()
 		bossSpawned:Fire()
 	end
 	return enemy
@@ -285,7 +301,11 @@ local function remove(enemy: Enemy)
 	end
 	enemy.Model:Destroy()
 	if enemy.Def.Id == "BossCube" then
-		GameState.SetGlobal("BossHealth", 0)
+		local i = table.find(bosses, enemy)
+		if i then
+			table.remove(bosses, i)
+		end
+		publishBosses()
 		bossGone:Fire()
 	end
 end
@@ -336,12 +356,13 @@ function EnemyService.HitByProjectile(hitPart: BasePart, shooter: Player?): (Hit
 		return "Shield", enemy
 	elseif enemy.Def.Id == "BossCube" then
 		enemy.Health -= 1
-		GameState.SetGlobal("BossHealth", math.max(0, enemy.Health))
 		if enemy.Health <= 0 then
 			remove(enemy)
 			GameState.AddPoints(shooter, Config.Boss.KillPoints)
 			GameState.CubeEliminated(shooter)
 			bossDied:Fire(shooter)
+		else
+			publishBosses()
 		end
 		return "Boss", enemy
 	elseif enemy.Shield then
@@ -351,22 +372,22 @@ function EnemyService.HitByProjectile(hitPart: BasePart, shooter: Player?): (Hit
 	return "Killed", enemy
 end
 
--- The boss, if one is alive.
+-- The oldest live boss, if any.
 function EnemyService.Boss(): Enemy?
-	for _, e in enemies do
-		if e.Def.Id == "BossCube" then
-			return e
-		end
-	end
-	return nil
+	return bosses[1]
 end
 
--- Studio dev tools: sets the boss's remaining health.
+-- How many bosses are alive.
+function EnemyService.BossCount(): number
+	return #bosses
+end
+
+-- Studio dev tools: sets the oldest boss's remaining health.
 function EnemyService.SetBossHealth(health: number)
 	local boss = EnemyService.Boss()
 	if boss then
 		boss.Health = health
-		GameState.SetGlobal("BossHealth", health)
+		publishBosses()
 	end
 end
 
