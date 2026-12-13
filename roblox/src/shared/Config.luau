@@ -149,7 +149,7 @@ Config.Enemies = {
 	DupeCube = { Id = "DupeCube", Size = 2.4, Speed = 10, ContactDamage = 20, Color = Color3.fromRGB(255, 25, 25), Glow = true },
 	DupedCube = { Id = "DupedCube", Size = 0.8, Speed = 14, ContactDamage = 5, Color = Color3.fromRGB(255, 25, 25), Glow = true },
 	ShieldedCube = { Id = "ShieldedCube", Size = 2.4, Speed = 10, ContactDamage = 25, Color = Color3.fromRGB(230, 60, 50) }, -- a ZombCube with a ShieldCube on its head
-	BossCube = { Id = "BossCube", Size = 13 * (3.4 / 1.8), Speed = 5, ContactDamage = 0, Color = Color3.new(1, 0, 0), Glow = true }, -- ProjectilePowerup: glowing red
+	BossCube = { Id = "BossCube", Size = 13 * (3.4 / 1.8), Speed = 5, ContactDamage = 0, Color = Color3.fromRGB(230, 60, 50) }, -- ZombCube red
 } :: { [string]: EnemyDef }
 
 Config.ArmorDamage = 20 -- touching a cube's armor: PlayerManager.OnTriggerEnter("Armor")
