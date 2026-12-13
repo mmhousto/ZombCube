@@ -230,6 +230,11 @@ end
 
 -- Waves (Spawner.cs) ---------------------------------------------------------------------
 
+-- Cubes that fall out of the level come back like a new spawn.
+EnemyService.SetRespawn(function(kind: string): Vector3
+	return EnemyService.FreeSpot(pickSpawn(MapService.EnemySpawns()), kind)
+end)
+
 local function spawnOne(kind: string, armorFromWave: number?)
 	while EnemyService.Count() >= W.MaxEnemies or GameState.Phase == "BossPause" do
 		task.wait(if GameState.Phase == "BossPause" then 0.25 else 1)

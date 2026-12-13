@@ -80,6 +80,14 @@ local DIRECT_MARGIN = 6 -- ... plus this (Unity units) makes a cube go straight 
 local ROUTE_ONLY_TIME = 6 -- seconds of routes only after meeting a wall it can't get over
 local FALL_MARGIN = 10 -- Unity units below the level's lowest part: a cube this low fell out
 
+-- Where a cube that fell out of the level comes back (a free spot at a spawn point; GameService).
+local respawnAt: ((kind: string) -> Vector3)? = nil
+
+-- Sets where cubes that fell out of the level come back (GameService: a free spot at a spawn point).
+function EnemyService.SetRespawn(pick: (kind: string) -> Vector3)
+	respawnAt = pick
+end
+
 -- The height below which a cube has fallen out of the level, worked out once per loaded map.
 local fallMap: Instance? = nil
 local fallY = -math.huge
@@ -682,6 +690,33 @@ local function walkTo(enemy: Enemy, point: Vector3)
 	enemy.Humanoid:MoveTo(point)
 end
 
+-- Puts a cube that fell out of the level back at a spawn point, as it is (health, armor and
+-- shield kept), with its route and climbing forgotten. Without a spawn point it's removed.
+local function respawn(enemy: Enemy, now: number)
+	local ok, position = pcall(function()
+		return if respawnAt then respawnAt(enemy.Def.Id) else nil
+	end)
+	if not ok or typeof(position) ~= "Vector3" then
+		remove(enemy)
+		return
+	end
+	local root = enemy.Root
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
+	enemy.Model:PivotTo(CFrame.new(position + Vector3.new(0, root.Size.Y / 2, 0)))
+	enemy.Climbing = false
+	enemy.Direct = false
+	enemy.Shortcut = false
+	enemy.Path = nil
+	enemy.PathTime = 0
+	enemy.Goal = nil
+	enemy.ForcedUntil = 0
+	enemy.RouteOnlyUntil = 0
+	enemy.StuckSince = nil
+	enemy.Spot, enemy.SpotTime = root.Position, now
+	enemy.NextThink = now
+end
+
 local function think(enemy: Enemy, players: { Player }, now: number)
 	local _, targetRoot = closestPlayer(enemy.Root.Position, players)
 	if not targetRoot then
@@ -1078,11 +1113,11 @@ function EnemyService.Start()
 			table.insert(list, enemy)
 		end
 		buildGrid(list)
-		-- Cubes that fell out of the level (over an outer wall, through a gap) are removed: no points.
+		-- Cubes that fell out of the level (over an outer wall, through a gap) come back at a spawn point.
 		local lowest = fallHeight()
 		for _, enemy in list do
 			if enemy.Def.Id ~= "BossCube" and enemy.Root.Position.Y < lowest then
-				remove(enemy)
+				respawn(enemy, now)
 			end
 		end
 		for i, enemy in list do
