@@ -32,7 +32,7 @@ export type Run = {
 }
 
 local GameState = {
-	Phase = "Waiting", -- Waiting | Countdown | Playing | BossPause | GameOver
+	Phase = "Waiting", -- Waiting | Countdown | Playing | GameOver
 	Wave = 1,
 	PointsPerHit = Config.Powerups.BasePoints, -- Projectile.pointsToAdd (shared by the team)
 	LevelId = "arena",

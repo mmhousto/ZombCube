@@ -128,9 +128,24 @@ Config.Waves = {
 	MaxEnemies = 500,
 	ArmorChanceStart = 0.05,
 	ArmorChancePerWave = 0.01, -- after wave 5
-	BossWaves = { [50] = true, [60] = true, [70] = true, [80] = true, [90] = true, [100] = true },
+	-- A boss on wave 50 (Unity's first), then every 10 waves up to 100, then every 5 (105, 110, ...).
+	FirstBossWave = 50,
+	BossEvery = 10,
+	BossEveryAfter = 100, -- from this wave on, a boss every BossEveryLate waves
+	BossEveryLate = 5,
 	SafeSpawnDistance = 18, -- SpawnPointPicker.SafeDistance
 }
+
+function Config.IsBossWave(round: number): boolean
+	local w = Config.Waves
+	if round < w.FirstBossWave then
+		return false
+	end
+	if round <= w.BossEveryAfter then
+		return (round - w.FirstBossWave) % w.BossEvery == 0
+	end
+	return (round - w.BossEveryAfter) % w.BossEveryLate == 0
+end
 
 -- Enemies (Prefabs/Enemies/*.prefab NavMeshAgent speed, scale; contact damage from each script)
 export type EnemyDef = {

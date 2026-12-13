@@ -1,7 +1,7 @@
 --!strict
 -- The in-game HUD (PlayerManager / GameManager / Spawner UI): score, wave, health, ammo,
 -- grenades, multiplier, power-up timers, "Next Wave in N...", boss health, game over screen
--- with the next-level vote, and the boss "Continue?" screen.
+-- with the next-level vote.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -135,17 +135,6 @@ function HudController.Start()
 		end)
 	end
 
-	-- Boss defeated: keep going or end the game (GameManager.PauseForContinue).
-	local bossPause = UI.Frame(gui, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 480, 0, 200), BackgroundTransparency = 0.1, Visible = false })
-	UI.Corner(bossPause, 12)
-	UI.Label(bossPause, { Position = UDim2.new(0, 0, 0, 16), Size = UDim2.new(1, 0, 0, 44), Text = "BOSS DEFEATED! Continue?" })
-	UI.Button(bossPause, { Position = UDim2.new(0, 20, 1, -80), Size = UDim2.new(0.5, -30, 0, 56), Text = "Keep Playing", Modal = true }, function()
-		Remotes.Event("BossContinue"):FireServer(true)
-	end)
-	UI.Button(bossPause, { Position = UDim2.new(0.5, 10, 1, -80), Size = UDim2.new(0.5, -30, 0, 56), Text = "End Game", BackgroundColor3 = Color3.fromRGB(220, 70, 60) }, function()
-		Remotes.Event("BossContinue"):FireServer(false)
-	end)
-
 	local noticeUntil = 0
 	Remotes.Event("Notify").OnClientEvent:Connect(function(text: string)
 		notice.Text = text
@@ -206,8 +195,7 @@ function HudController.Start()
 			modeLabel.Text = `This game: {if global("Chill") == false then "Hard" else "Chill"}. Next game:`
 				.. (if vote then ` (you voted {vote})` else "")
 		end
-		bossPause.Visible = phase == "BossPause"
-		crosshair.Visible = not over.Visible and not bossPause.Visible and not WeaponController.MenuOpen
+		crosshair.Visible = not over.Visible and not WeaponController.MenuOpen
 	end)
 end
 

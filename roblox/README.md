@@ -78,7 +78,8 @@ The first-person blasters play their Unity Animator clips (fire, reload, out of 
   rules by default (downed players come back next wave; the game ends when everyone is down); set
   `Config.Coop.Chill = false` for Hardcore. Score is per player, as in Party mode.
 - **Leaving banks your points** so far (in Unity, points are banked at game over only).
-- **After a boss dies** everyone votes to keep playing or end (Unity shows the same choice to one player).
+- **After a boss dies** the game just carries on (Unity asked whether to keep playing). Bosses come on wave 50,
+  then every 10 waves up to 100 (as in Unity), then every 5 waves after that (Unity had none past 100).
 - **Next level** is chosen by vote on the game-over screen instead of a level-select menu.
 - Grenades are thrown with their own key instead of being swapped to like a weapon.
 - Achievements, leaderboards, ads, rewarded ads, sign-in and Steam features are not ported.

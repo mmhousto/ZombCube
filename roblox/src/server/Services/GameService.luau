@@ -30,7 +30,6 @@ local spawning = false
 local gameToken = 0 -- bumps on every new game so old loops stop
 local slots: { [Player]: number } = {}
 local levelVotes: { [Player]: string } = {}
-local bossVotes: { [Player]: boolean } = {}
 local modeVotes: { [Player]: boolean } = {} -- true: Chill, false: Hard
 
 local function setPhase(phase: string)
@@ -236,8 +235,8 @@ EnemyService.SetRespawn(function(kind: string): Vector3
 end)
 
 local function spawnOne(kind: string, armorFromWave: number?)
-	while EnemyService.Count() >= W.MaxEnemies or GameState.Phase == "BossPause" do
-		task.wait(if GameState.Phase == "BossPause" then 0.25 else 1)
+	while EnemyService.Count() >= W.MaxEnemies do
+		task.wait(1)
 	end
 	local armored = armorFromWave ~= nil and GameState.Wave > armorFromWave and math.random() >= 1 - armorChance
 	EnemyService.Spawn(kind, EnemyService.FreeSpot(pickSpawn(MapService.EnemySpawns()), kind), armored)
@@ -254,7 +253,8 @@ local function spawnWave(token: number)
 		end
 	end
 
-	if W.BossWaves[round] then
+	-- One boss at a time: one still alive from an earlier boss wave stays the boss.
+	if Config.IsBossWave(round) and not EnemyService.Boss() then
 		EnemyService.Spawn("BossCube", pickSpawn(MapService.BossSpawns()))
 	end
 	if round > 2 then
@@ -292,9 +292,6 @@ local function countdownThenSpawn(token: number)
 	for t = Config.Waves.CountdownSeconds, 1, -1 do
 		GameState.SetGlobal("Countdown", t)
 		task.wait(1)
-		while GameState.Phase == "BossPause" and token == gameToken do
-			task.wait(0.25) -- the game is paused on the boss "Continue?" screen
-		end
 		if token ~= gameToken then
 			return
 		end
@@ -463,43 +460,10 @@ function GameService.GameOver()
 	end
 end
 
--- BossCube.bossDead -> GameManager.PauseForContinue: keep playing or end the game here.
+-- A boss died: the game carries on (no "Continue?" vote); everyone is told.
 local function onBossDied()
-	if GameState.Phase ~= "Playing" and GameState.Phase ~= "Countdown" then
-		return
-	end
-	setPhase("BossPause")
-	EnemyService.SetFrozen(true)
-	table.clear(bossVotes)
-	local deadline = os.clock() + 15
-	while os.clock() < deadline do
-		local voted, keep = 0, 0
-		for p, v in bossVotes do
-			if p:IsDescendantOf(Players) then
-				voted += 1
-				if v then
-					keep += 1
-				end
-			end
-		end
-		if voted >= #Players:GetPlayers() then
-			break
-		end
-		task.wait(0.25)
-	end
-	local keep, stop = 0, 0
-	for _, v in bossVotes do
-		if v then
-			keep += 1
-		else
-			stop += 1
-		end
-	end
-	if stop > keep then
-		GameService.GameOver()
-	else
-		setPhase(if countingDown then "Countdown" else "Playing")
-		EnemyService.SetFrozen(false)
+	if GameState.Phase == "Playing" or GameState.Phase == "Countdown" then
+		Remotes.Event("Notify"):FireAllClients("BOSS DEFEATED!")
 	end
 end
 
@@ -533,7 +497,6 @@ local function onPlayerRemoving(player: Player)
 	GameState.Runs[player] = nil
 	slots[player] = nil
 	levelVotes[player] = nil
-	bossVotes[player] = nil
 	modeVotes[player] = nil
 	task.defer(function()
 		if #Players:GetPlayers() == 0 then
@@ -603,11 +566,6 @@ function GameService.Start()
 		if GameState.Phase == "GameOver" and type(chill) == "boolean" then
 			modeVotes[player] = chill
 			player:SetAttribute("ModeVote", if chill then "Chill" else "Hard")
-		end
-	end)
-	Remotes.Event("BossContinue").OnServerEvent:Connect(function(player, keep)
-		if GameState.Phase == "BossPause" and type(keep) == "boolean" then
-			bossVotes[player] = keep
 		end
 	end)
 

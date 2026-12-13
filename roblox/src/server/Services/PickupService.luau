@@ -78,7 +78,7 @@ end
 
 local function runOf(player: Player): GameState.Run?
 	local run = GameState.Runs[player]
-	if not run or run.Down or GameState.Phase == "GameOver" or GameState.Phase == "BossPause" then
+	if not run or run.Down or GameState.Phase == "GameOver" then
 		return nil
 	end
 	return run
