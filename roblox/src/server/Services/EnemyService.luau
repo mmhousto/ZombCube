@@ -561,8 +561,87 @@ local function bossAttack(enemy: Enemy, target: BasePart)
 	})
 end
 
+-- Cubes don't collide with each other (they'd climb onto each other and jam doorways), so they
+-- steer apart instead, like Unity's NavMeshAgent avoidance: a cube overlapping others walks a
+-- little away from them on its way to its goal. Only the direction changes, at walking speed,
+-- so it stays smooth. Neighbours are found through a grid rebuilt every frame (positions only).
+local SEPARATION_WEIGHT = 1.5 -- how hard a fully overlapped cube steers away, against its goal (1)
+local SEPARATION_CELL = 2.4 -- Unity units: the biggest regular cube
+local grid: { [number]: { Enemy } } = {}
+
+local function cellKey(cx: number, cz: number): number
+	return (cx + 32768) * 65536 + (cz + 32768)
+end
+
+local function buildGrid(list: { Enemy })
+	local cell = U(SEPARATION_CELL)
+	-- Buckets are emptied and reused rather than made anew every frame (no garbage). A new map
+	-- starts a fresh grid.
+	if next(enemies) == nil then
+		table.clear(grid)
+	end
+	for _, bucket in grid do
+		table.clear(bucket)
+	end
+	for _, e in list do
+		if e.Def.Id ~= "BossCube" then
+			local p = e.Root.Position
+			local key = cellKey(math.floor(p.X / cell), math.floor(p.Z / cell))
+			local bucket = grid[key]
+			if not bucket then
+				bucket = {}
+				grid[key] = bucket
+			end
+			table.insert(bucket, e)
+		end
+	end
+end
+
+-- Which way (flat) and how strongly a cube should steer to get out of the cubes it overlaps.
+local function separation(enemy: Enemy): Vector3
+	local cell = U(SEPARATION_CELL)
+	local p = enemy.Root.Position
+	local cx, cz = math.floor(p.X / cell), math.floor(p.Z / cell)
+	local away = Vector3.zero
+	for dx = -1, 1 do
+		for dz = -1, 1 do
+			local near = grid[cellKey(cx + dx, cz + dz)]
+			if near then
+				for _, o in near do
+					if o ~= enemy and enemies[o.Model] then
+						local d = p - o.Root.Position
+						local apart = (enemy.Root.Size.X + o.Root.Size.X) / 2
+						local flat = Vector3.new(d.X, 0, d.Z)
+						local dist = flat.Magnitude
+						if dist < apart and math.abs(d.Y) < apart then
+							-- Exactly on top of each other: split them in a random direction.
+							local dir = if dist > 0.01 then flat / dist else Vector3.new(math.cos(math.random() * 6.283), 0, math.sin(math.random() * 6.283))
+							away += dir * (1 - dist / apart)
+						end
+					end
+				end
+			end
+		end
+	end
+	return away
+end
+
 local function walkTo(enemy: Enemy, point: Vector3)
-	enemy.Goal = point
+	enemy.Goal = point -- the real goal (negotiate climbs toward it)
+	if enemy.Def.Id ~= "BossCube" then
+		local pos = enemy.Root.Position
+		local flat = Vector3.new(point.X - pos.X, 0, point.Z - pos.Z)
+		local dist = flat.Magnitude
+		local away = separation(enemy)
+		if dist > 0.1 and away.Magnitude > 0.01 then
+			local dir = flat / dist + away * SEPARATION_WEIGHT
+			if dir.Magnitude > 0.01 then
+				-- As far off as the goal, so it doesn't stop short before its next think.
+				local reach = math.max(dist, enemy.Root.Size.X * 2)
+				point = pos + dir.Unit * reach + Vector3.new(0, point.Y - pos.Y, 0)
+			end
+		end
+	end
 	enemy.Humanoid:MoveTo(point)
 end
 
@@ -921,6 +1000,7 @@ function EnemyService.Start()
 		for _, enemy in enemies do
 			table.insert(list, enemy)
 		end
+		buildGrid(list)
 		for i, enemy in list do
 			if enemies[enemy.Model] and not checkContact(enemy, players, roots) then
 				if now >= enemy.NextThink then
