@@ -39,11 +39,9 @@ function ShopController.Start()
 	gui.DisplayOrder = 5
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local panel = UI.Frame(gui, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0.7, 0, 0.75, 0), Visible = false })
+	local panel = UI.Frame(gui, { Visible = false })
+	UI.FitPanel(panel, Vector2.new(900, 620)) -- shrinks evenly to fit phones
 	UI.Corner(panel, 12)
-	local sizeLimit = Instance.new("UISizeConstraint")
-	sizeLimit.MaxSize = Vector2.new(900, 620)
-	sizeLimit.Parent = panel
 
 	UI.Label(panel, { Position = UDim2.new(0, 20, 0, 12), Size = UDim2.new(0.4, 0, 0, 40), Text = "STORE", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.Orange })
 	local wallet = UI.Label(panel, { Position = UDim2.new(0.4, 0, 0, 16), Size = UDim2.new(0.6, -70, 0, 30), TextXAlignment = Enum.TextXAlignment.Right })

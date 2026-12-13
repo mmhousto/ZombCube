@@ -138,6 +138,40 @@ function UI.AutoScale(gui: LayerCollector, minScale: number?)
 	gui.ChildAdded:Connect(track)
 end
 
+-- A centred menu panel laid out at a fixed size in pixels (`size`), scaled as one piece to fit its
+-- ScreenGui with a margin, so on a phone the whole panel shrinks evenly instead of its contents
+-- crowding into a smaller box. AutoScale leaves it alone (it has its own "AutoScale" UIScale).
+function UI.FitPanel(panel: GuiObject, size: Vector2)
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.5)
+	panel.Size = UDim2.fromOffset(size.X, size.Y)
+	local uiScale = Instance.new("UIScale")
+	uiScale.Name = "AutoScale"
+	uiScale.Parent = panel
+	local function fit()
+		local holder = panel.Parent
+		local space = if holder and holder:IsA("GuiBase2d") then holder.AbsoluteSize else Vector2.zero
+		if space.X <= 0 or space.Y <= 0 then
+			return
+		end
+		uiScale.Scale = math.min(1, 0.96 * space.X / size.X, 0.94 * space.Y / size.Y)
+	end
+	local conn: RBXScriptConnection? = nil
+	local function watch()
+		if conn then
+			conn:Disconnect()
+			conn = nil
+		end
+		local holder = panel.Parent
+		if holder and holder:IsA("GuiBase2d") then
+			conn = holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+		end
+		fit()
+	end
+	panel.AncestryChanged:Connect(watch)
+	watch()
+end
+
 local function rescaleAll()
 	for _, entry in scaledGuis do
 		local s = UI.ScreenScale(entry.min)
