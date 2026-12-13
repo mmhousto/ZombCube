@@ -1030,6 +1030,29 @@ local function moveBoss(enemy: Enemy, dt: number)
 			end
 		end
 	end
+	-- Several bosses chasing one player would end up inside each other and look like one:
+	-- each is pushed off the others (toward a different side each if they're exactly together).
+	if #bosses > 1 then
+		local push = Vector3.zero
+		local me = table.find(bosses, enemy) or 1
+		for _, other in bosses do
+			if other ~= enemy then
+				local d = pos - other.Root.Position
+				d = Vector3.new(d.X, 0, d.Z)
+				local apart = (root.Size.X + other.Root.Size.X) / 2 * 1.1
+				if d.Magnitude < apart then
+					local dir = if d.Magnitude > 0.01 then d.Unit else Vector3.new(math.cos(me * 2.4), 0, math.sin(me * 2.4))
+					push += dir * (apart - d.Magnitude)
+				end
+			end
+		end
+		if push.Magnitude > 0.01 then
+			local step = push.Unit * math.min(push.Magnitude, enemy.Humanoid.WalkSpeed * dt)
+			if bossClear(enemy, pos, step) then
+				pos += step
+			end
+		end
+	end
 	local floor = floorBelow(pos)
 	if floor then
 		local want = floor + U(Config.Boss.HoverHeight)
