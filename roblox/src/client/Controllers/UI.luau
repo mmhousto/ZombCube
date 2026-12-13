@@ -91,14 +91,13 @@ function UI.ScreenScale(minScale: number?): number
 	return math.clamp(s, minScale or 0.5, 1)
 end
 
-type Scaled = { obj: GuiObject, base: UDim2, scale: UIScale, writing: boolean }
+type Scaled = { obj: GuiObject, base: UDim2, scale: UIScale, written: UDim2 }
 local scaledGuis: { { items: { Scaled }, min: number? } } = {}
 
 local function place(item: Scaled, s: number)
 	local b = item.base
-	item.writing = true
-	item.obj.Position = UDim2.new(b.X.Scale, b.X.Offset * s, b.Y.Scale, b.Y.Offset * s)
-	item.writing = false
+	item.written = UDim2.new(b.X.Scale, b.X.Offset * s, b.Y.Scale, b.Y.Offset * s)
+	item.obj.Position = item.written
 	item.scale.Scale = s
 end
 
@@ -121,11 +120,12 @@ function UI.AutoScale(gui: LayerCollector, minScale: number?)
 		local uiScale = Instance.new("UIScale")
 		uiScale.Name = "AutoScale"
 		uiScale.Parent = obj
-		local item: Scaled = { obj = obj, base = obj.Position, scale = uiScale, writing = false }
+		local item: Scaled = { obj = obj, base = obj.Position, scale = uiScale, written = obj.Position }
 		table.insert(entry.items, item)
-		-- A position set later (a panel moving over) is the new unscaled layout.
+		-- A position set later (a panel moving over) is the new unscaled layout. Signals are
+		-- deferred, so our own writes are told apart by value, not by a flag set while writing.
 		obj:GetPropertyChangedSignal("Position"):Connect(function()
-			if not item.writing then
+			if obj.Position ~= item.written then
 				item.base = obj.Position
 				place(item, UI.ScreenScale(entry.min))
 			end
