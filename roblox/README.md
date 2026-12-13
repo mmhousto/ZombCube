@@ -60,9 +60,15 @@ Distances are in Unity units in `Config.luau`, converted with `WORLD_SCALE` (1.5
 because the Unity player is 3.4 units tall and a Roblox avatar about 5 studs).
 
 ### Controls
-Hold left mouse to fire (every weapon fires while held, like Unity), **R** reload, **1–5** / scroll / **Q**
-swap, hold **G** to cook a grenade and release to throw, hold **E** at a health pack or weapon to buy,
+Hold left mouse to fire (every weapon fires while held, like Unity), **R** reload, **1–5**, scroll wheel
+(up: next, down: previous) or tap **Q** to swap; hold **Q** (gamepad **Y**, or the Swap touch button) for
+0.75 s to open the weapon wheel (click a weapon, or point the left stick and press **A**; **Q** again
+closes it). Hold **G** to cook a grenade and release to throw, hold **E** at a health pack or weapon to buy,
 **B** for the store. Gamepad and touch buttons are bound too.
+
+The first-person blasters play their Unity Animator clips (fire, reload, out of ammo, the sniper's bolt):
+`shared/BlasterAnims.luau` is generated from `Assets/Prefabs/Gun Prefab/Animations` by
+`tools/extract_unity_layout.py` and played by `client/Controllers/BlasterAnimator.luau`.
 
 ## Differences from Unity (because it's Roblox)
 

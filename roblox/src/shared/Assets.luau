@@ -145,9 +145,19 @@ function Assets.Blaster(weaponId: string, tint: Color3?, pattern: string?, finis
 		local muzzle = centreOf(model, "Inner Muzzle") or centreOf(model, "Muzzle")
 		-- The barrel runs along Z; face it toward -Z (the pivot's front).
 		local turn = if muzzle and muzzle.Z > grip.Z then CFrame.Angles(0, math.pi, 0) else CFrame.identity
+		local scale = if size.Magnitude > 0 then Config.U(1) / IMPORT_STUDS_PER_UNIT else 1
+		-- Where everything was in the import, for the viewmodel's animations (BlasterAnimator).
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") then
+				d:SetAttribute("ImportCFrame", d.CFrame)
+			end
+		end
+		model:SetAttribute("ImportGrip", grip)
+		model:SetAttribute("ImportTurn", turn)
+		model:SetAttribute("ImportScale", scale)
 		model.WorldPivot = CFrame.new(grip) * turn
-		if size.Magnitude > 0 then
-			model:ScaleTo(model:GetScale() * Config.U(1) / IMPORT_STUDS_PER_UNIT)
+		if scale ~= 1 then
+			model:ScaleTo(model:GetScale() * scale)
 		end
 	end
 	applyLook(model, weaponId, tint, pattern, finish) -- after scaling, so the pattern's tile size holds

@@ -550,10 +550,374 @@ def extract_blasters():
     print("looks: %d -> %s" % (len(LOOKS), os.path.relpath(out, ROOT)))
 
 
+# ---------------------------------------------------------------------------------------------
+# Blaster animations: each blaster's Animator clips, baked for the Roblox viewmodel.
+
+ANIM_DIR = os.path.join(ASSETS, "Prefabs", "Gun Prefab", "Animations")
+ANIM_FPS = 30
+
+
+def _m_trs(p, q, s):
+    """3x4 affine matrix (rows) of translate * rotate * scale."""
+    x, y, z, w = q
+    r = [
+        [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+        [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+        [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
+    ]
+    return [[r[i][0] * s[0], r[i][1] * s[1], r[i][2] * s[2], p[i]] for i in range(3)]
+
+
+def _m_mul(a, b):
+    return [[sum(a[i][k] * b[k][j] for k in range(3)) + (a[i][3] if j == 3 else 0) for j in range(4)] for i in range(3)]
+
+
+def _m_inv(m):
+    a = [row[:3] for row in m]
+    det = (a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0])
+           + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]))
+    inv = [[(a[(j + 1) % 3][(i + 1) % 3] * a[(j + 2) % 3][(i + 2) % 3] - a[(j + 1) % 3][(i + 2) % 3] * a[(j + 2) % 3][(i + 1) % 3]) / det
+            for j in range(3)] for i in range(3)]
+    t = [-sum(inv[i][k] * m[k][3] for k in range(3)) for i in range(3)]
+    return [inv[i] + [t[i]] for i in range(3)]
+
+
+def _m_quat(m):
+    """Rotation of a 3x4 matrix as a quaternion (columns normalised and made orthogonal first)."""
+    cols = [[m[r][c] for r in range(3)] for c in range(3)]
+    dot = lambda u, v: sum(u[i] * v[i] for i in range(3))
+    unit = lambda u: [x / dot(u, u) ** 0.5 for x in u]
+    c0 = unit(cols[0])
+    c1 = unit([cols[1][i] - dot(cols[1], c0) * c0[i] for i in range(3)])
+    c2 = [c0[1] * c1[2] - c0[2] * c1[1], c0[2] * c1[0] - c0[0] * c1[2], c0[0] * c1[1] - c0[1] * c1[0]]
+    r = [[c0[i], c1[i], c2[i]] for i in range(3)]
+    tr = r[0][0] + r[1][1] + r[2][2]
+    if tr > 0:
+        k = 0.5 / (tr + 1) ** 0.5
+        q = ((r[2][1] - r[1][2]) * k, (r[0][2] - r[2][0]) * k, (r[1][0] - r[0][1]) * k, 0.25 / k)
+    elif r[0][0] > r[1][1] and r[0][0] > r[2][2]:
+        k = 2 * (1 + r[0][0] - r[1][1] - r[2][2]) ** 0.5
+        q = (0.25 * k, (r[0][1] + r[1][0]) / k, (r[0][2] + r[2][0]) / k, (r[2][1] - r[1][2]) / k)
+    elif r[1][1] > r[2][2]:
+        k = 2 * (1 + r[1][1] - r[0][0] - r[2][2]) ** 0.5
+        q = ((r[0][1] + r[1][0]) / k, 0.25 * k, (r[1][2] + r[2][1]) / k, (r[0][2] - r[2][0]) / k)
+    else:
+        k = 2 * (1 + r[2][2] - r[0][0] - r[1][1]) ** 0.5
+        q = ((r[0][2] + r[2][0]) / k, (r[1][2] + r[2][1]) / k, 0.25 * k, (r[1][0] - r[0][1]) / k)
+    return q if q[3] >= 0 else tuple(-x for x in q)
+
+
+def _euler_quat(e):
+    """Unity Euler angles (degrees, applied Z, then X, then Y) as a quaternion."""
+    half = [math.radians(a) / 2 for a in e]
+    qx = (math.sin(half[0]), 0.0, 0.0, math.cos(half[0]))
+    qy = (0.0, math.sin(half[1]), 0.0, math.cos(half[1]))
+    qz = (0.0, 0.0, math.sin(half[2]), math.cos(half[2]))
+    return qmul(qmul(qy, qx), qz)
+
+
+def _key_value(s):
+    s = s.strip()
+    if s.startswith("{"):
+        return tuple(float(x) for x in re.findall(r"[xyz]: (-?(?:Infinity|[\d.]+(?:e[-+]?\d+)?))", s))
+    return float(s)
+
+
+def load_clip(name):
+    """{(kind, path): keys} of a clip ('pos' / 'euler' vector curves, 'active' m_IsActive), its
+    length and whether it loops. keys: [(time, value, inSlope, outSlope)]."""
+    text = open(os.path.join(ANIM_DIR, name + ".anim"), encoding="utf-8").read()
+    curves = {}
+    for section, kind in (("m_EulerCurves", "euler"), ("m_PositionCurves", "pos"), ("m_FloatCurves", "active")):
+        m = re.search(r"\n  %s:(.*?)\n  m_[A-Za-z]+:" % section, text, re.S)
+        for c in re.split(r"\n  - ", m.group(1))[1:] if m else []:
+            attr = re.search(r"\n    attribute: (.*)", c)
+            if kind == "active" and (not attr or attr.group(1).strip() != "m_IsActive"):
+                continue
+            path = re.search(r"\n    path: ?(.*)", c).group(1).strip()
+            keys = [(float(t), _key_value(v), _key_value(i), _key_value(o)) for t, v, i, o in re.findall(
+                r"time: ([\d.e-]+)\n\s+value: (.*)\n\s+inSlope: (.*)\n\s+outSlope: (.*)", c)]
+            if keys:
+                curves[(kind, path)] = keys
+    length = float(field(text, "m_StopTime") or 0) - float(field(text, "m_StartTime") or 0)
+    loop = (field(text, "m_LoopTime") or "0").strip() == "1"
+    return curves, length, loop
+
+
+def _hermite(keys, t):
+    """A Unity curve at time t (clamped at both ends), per component."""
+    if t <= keys[0][0]:
+        return keys[0][1]
+    if t >= keys[-1][0]:
+        return keys[-1][1]
+    for (t0, v0, _, o0), (t1, v1, i1, _) in zip(keys, keys[1:]):
+        if t0 <= t <= t1:
+            dt = t1 - t0
+            u = (t - t0) / dt if dt > 0 else 0
+            h00, h10, h01, h11 = 2 * u ** 3 - 3 * u ** 2 + 1, u ** 3 - 2 * u ** 2 + u, -2 * u ** 3 + 3 * u ** 2, u ** 3 - u ** 2
+
+            def one(a, b, ma, mb):
+                if math.isinf(ma) or math.isinf(mb):
+                    return a  # a stepped key
+                return h00 * a + h10 * dt * ma + h01 * b + h11 * dt * mb
+            if isinstance(v0, tuple):
+                return tuple(one(v0[i], v1[i], o0[i], i1[i]) for i in range(len(v0)))
+            return one(v0, v1, o0, i1)
+    return keys[-1][1]
+
+
+def load_controller(guid):
+    """The Animator controller with this guid: (states [(name, clip)], default state index,
+    transitions [(from index or 0 for any state, to, trigger or None, exit time or None,
+    duration, duration in seconds?)])."""
+    for f in os.listdir(ANIM_DIR):
+        if f.endswith(".controller.meta") and guid in open(os.path.join(ANIM_DIR, f), encoding="utf-8").read():
+            path = os.path.join(ANIM_DIR, f[:-5])
+            break
+    else:
+        return None
+    docs = load_docs(path)
+    clip_of_guid = {}
+    for f in os.listdir(ANIM_DIR):
+        if f.endswith(".anim.meta"):
+            g = re.search(r"guid: (\w+)", open(os.path.join(ANIM_DIR, f), encoding="utf-8").read()).group(1)
+            clip_of_guid[g] = f[:-len(".anim.meta")]
+    ids = sorted(k for k, (t, _) in docs.items() if t == "1102")
+    index = {k: i + 1 for i, k in enumerate(ids)}
+    states = []
+    for k in ids:
+        b = docs[k][1]
+        m = re.search(r"m_Motion: \{fileID: \d+, guid: (\w+)", b)
+        states.append(((field(b, "m_Name") or "").strip(), clip_of_guid.get(m.group(1)) if m else None))
+
+    def transition(src, tid):
+        b = docs[tid][1]
+        dst = re.search(r"m_DstState: \{fileID: (-?\d+)", b).group(1)
+        if dst not in index:
+            return None
+        conds = re.findall(r"m_ConditionMode: (\d+)\n\s+m_ConditionEvent: (\w+)", b)
+        trigger = conds[0][1] if conds else None
+        exit_time = float(field(b, "m_ExitTime")) if (field(b, "m_HasExitTime") or "0").strip() == "1" else None
+        return (src, index[dst], trigger, exit_time, float(field(b, "m_TransitionDuration") or 0),
+                (field(b, "m_HasFixedDuration") or "1").strip() == "1")
+    transitions = []
+    for k in ids:
+        section = docs[k][1].split("m_Transitions:", 1)[1].split("m_StateMachineBehaviours", 1)[0]
+        transitions += [transition(index[k], t) for t in re.findall(r"- \{fileID: (-?\d+)\}", section)]
+    default = 1
+    for k, (t, b) in docs.items():
+        if t == "1107":
+            d = re.search(r"m_DefaultState: \{fileID: (-?\d+)", b)
+            default = index.get(d.group(1), 1) if d else 1
+            section = b.split("m_AnyStateTransitions:", 1)[1].split("m_EntryTransitions", 1)[0]
+            transitions += [transition(0, t) for t in re.findall(r"- \{fileID: (-?\d+)\}", section)]
+    return states, default, [t for t in transitions if t]
+
+
+class _AnimPose(Hierarchy):
+    """A prefab's hierarchy with the Animator's own transform at the origin (Unity's clips key it
+    there, and the imports were exported that way) and with clip values overriding the rest pose."""
+
+    def __init__(self, docs, root_tid):
+        super().__init__(docs)
+        self.root_tid = root_tid
+        self.override = {}  # tid -> (pos or None, rot or None)
+        self.children = {}
+        for tid, body in self.tr.items():
+            father = re.search(r"m_Father: \{fileID: (-?\d+)", body)
+            if father:  # stripped transforms (of nested prefabs) have none
+                self.children.setdefault(father.group(1), []).append(tid)
+
+    def local(self, tid):
+        pos, rot, scl, parent = Hierarchy.local(self, tid)
+        if tid == self.root_tid:
+            pos, rot = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0]
+        o = self.override.get(tid)
+        if o:
+            pos = list(o[0]) if o[0] is not None else pos
+            rot = list(o[1]) if o[1] is not None else rot
+        return pos, rot, scl, parent
+
+    def matrix(self, tid):
+        m = None
+        while tid != "0" and tid in self.tr:
+            pos, rot, scl, parent = self.local(tid)
+            local = _m_trs(pos, rot, scl)
+            m = local if m is None else _m_mul(local, m)
+            tid = parent
+        return m
+
+    def name(self, tid):
+        g = re.search(r"m_GameObject: \{fileID: (-?\d+)\}", self.tr[tid]).group(1)
+        return (field(self.go[g], "m_Name") or "").strip()
+
+    def find(self, path):
+        tid = self.root_tid
+        for part in [p for p in path.split("/") if p]:
+            tid = next((c for c in self.children.get(tid, []) if self.name(c) == part), None)
+            if tid is None:
+                return None
+        return tid
+
+
+def _to_import(m):
+    """A Unity-space 3x4 transform in import space (100 studs per unit, Z flipped)."""
+    f = [1, 1, -1]
+    return [[f[i] * m[i][j] * f[j] for j in range(3)] + [100 * f[i] * m[i][3]] for i in range(3)]
+
+
+def extract_blaster_anims():
+    """Writes BlasterAnims.luau: each blaster's Animator state machine and its clips, sampled as the
+    movement of each animated node relative to the rest pose, in the import's space."""
+    lines = [
+        "--!strict",
+        "-- GENERATED by roblox/tools/extract_unity_layout.py from the blaster prefabs' Animators",
+        "-- (Assets/Prefabs/Gun Prefab/Animations). Do not edit by hand.",
+        "--   Nodes: animated transforms (paths under the blaster's root; \"\" is the root).",
+        "--   Parts: { name, centre, node } for each rendered part: the import's part of that name",
+        "--     nearest the centre (import space: 100 studs per Unity unit, Z flipped) follows the node.",
+        "--   States: { name, clip or false (a state the Animator never reaches) }; Default: the first.",
+        "--   Transitions: { from (0: any state), to, trigger or false, exit time (normalised) or false,",
+        "--     duration, duration is in seconds (else normalised) }.",
+        "--   Clips: Length, Loop, Fps, Tracks[node] = { x, y, z, qx, qy, qz, qw, ... } per frame: the node's",
+        "--     movement from its rest pose (import space, applied on the left); Hidden[node] = \"0101..\"",
+        "--     per frame (1: hidden, with everything under it).",
+        "return {",
+    ]
+    for weapon in ["Pistol", "SMB", "AB", "Shotblaster", "Sniper"]:
+        docs = load_docs(os.path.join(ASSETS, LOOKS[weapon]))
+        animator = next(((k, b) for k, (t, b) in docs.items() if t == "95"), None)
+        if not animator:
+            continue
+        gid = re.search(r"m_GameObject: \{fileID: (-?\d+)\}", animator[1]).group(1)
+        guid = re.search(r"m_Controller: \{fileID: \d+, guid: (\w+)", animator[1])
+        controller = guid and load_controller(guid.group(1))
+        if not controller:
+            continue
+        states, default, transitions = controller
+        h = _AnimPose(docs, None)
+        h.root_tid = h.tr_of_go[gid]
+        # Only the states the Animator can reach (the controllers keep a few unused ones).
+        reach, todo = {default}, [default]
+        while todo:
+            src = todo.pop()
+            for t in transitions:
+                if t[0] in (src, 0) and t[1] not in reach:
+                    reach.add(t[1])
+                    todo.append(t[1])
+        states = [(n, c if i + 1 in reach else None) for i, (n, c) in enumerate(states)]
+        clips = {}
+        for _, clip in states:
+            if clip and clip not in clips:
+                clips[clip] = load_clip(clip)
+        paths = sorted({path for curves, _, _ in clips.values() for _, path in curves})
+        nodes = [(p, h.find(p)) for p in paths]
+        nodes = [(p, t) for p, t in nodes if t]
+        node_index = {t: i + 1 for i, (_, t) in enumerate(nodes)}
+        node_tids = {t for _, t in nodes}
+
+        # Every rendered part, by the node it moves with (its nearest animated ancestor).
+        centres = {}
+        for name, verts, tid, _ in h.meshes():
+            pts = [h.world_point(tid, v) for v in verts]
+            centres[tid] = tuple((min(q[i] for q in pts) + max(q[i] for q in pts)) / 2 for i in range(3))
+        parts = []
+        for g in h.renderers:
+            tid = h.tr_of_go.get(g)
+            if not tid:
+                continue
+            node, t = None, tid
+            while t != "0" and t in h.tr:
+                if t in node_tids:
+                    node = node_index[t]
+                    break
+                t = h.local(t)[3]
+            if node is None:
+                continue
+            c = centres.get(tid) or h.world(tid)
+            parts.append((h.name(tid), (c[0] * 100, c[1] * 100, -c[2] * 100), node))
+        parts.sort()
+
+        rest = {t: h.matrix(t) for t in node_tids}
+        lines.append("\t%s = {" % weapon)
+        lines.append("\t\tNodes = { %s }," % ", ".join('"%s"' % p for p, _ in nodes))
+        lines.append("\t\tParts = {")
+        vec = lambda v, d=4: "{ %s }" % ", ".join(num(round(x, d)) for x in v)
+        for name, c, node in parts:
+            lines.append("\t\t\t{ \"%s\", %s, %d }," % (name, vec(c), node))
+        lines.append("\t\t},")
+        lines.append("\t\tStates = { %s }," % ", ".join('{ "%s", %s }' % (n, '"%s"' % c if c else "false") for n, c in states))
+        lines.append("\t\tDefault = %d," % default)
+        lines.append("\t\tTransitions = {")
+        for src, dst, trig, exit_time, dur, fixed in transitions:
+            lines.append("\t\t\t{ %d, %d, %s, %s, %s, %s }," % (
+                src, dst, '"%s"' % trig if trig else "false", num(round(exit_time, 4)) if exit_time is not None else "false",
+                num(round(dur, 4)), "true" if fixed else "false"))
+        lines.append("\t\t},")
+        lines.append("\t\tClips = {")
+        for clip, (curves, length, loop) in sorted(clips.items()):
+            frames = max(1, int(round(length * ANIM_FPS))) + 1
+            tracks, hidden = {}, {}
+            for f in range(frames):
+                t = min(length, f / ANIM_FPS)
+                h.override = {}
+                active = {}
+                for (kind, path), keys in curves.items():
+                    tid = h.find(path)
+                    if not tid:
+                        continue
+                    v = _hermite(keys, t)
+                    pos, rot = h.override.get(tid, (None, None))
+                    if kind == "pos":
+                        pos = v
+                    elif kind == "euler":
+                        rot = _euler_quat(v)
+                    else:
+                        active[tid] = v > 0.5
+                    h.override[tid] = (pos, rot)
+                for _, tid in nodes:
+                    d = _to_import(_m_mul(h.matrix(tid), _m_inv(rest[tid])))
+                    q = _m_quat(d)
+                    tracks.setdefault(tid, []).append((d[0][3], d[1][3], d[2][3]) + q)
+                    off, t2 = False, tid
+                    while t2 != "0" and t2 in h.tr:
+                        off = off or active.get(t2) is False
+                        t2 = h.local(t2)[3]
+                    hidden.setdefault(tid, []).append("1" if off else "0")
+            lines.append("\t\t\t[\"%s\"] = {" % clip)
+            lines.append("\t\t\t\tLength = %s, Loop = %s, Fps = %d," % (num(round(length, 4)), "true" if loop else "false", ANIM_FPS))
+            lines.append("\t\t\t\tTracks = {")
+            for _, tid in nodes:
+                rows = tracks[tid]
+                still = all(abs(x) < 1e-4 for r in rows for x in r[:3]) and all(abs(r[3]) + abs(r[4]) + abs(r[5]) < 1e-5 for r in rows)
+                if still:
+                    continue
+                if all(max(abs(a - b) for a, b in zip(r, rows[0])) < 1e-5 for r in rows):
+                    rows = rows[:1]
+                flat = []
+                for r in rows:
+                    flat += [num(round(x, 4)) for x in r[:3]] + [num(round(x, 5)) for x in r[3:]]
+                lines.append("\t\t\t\t\t[%d] = { %s }," % (node_index[tid], ", ".join(flat)))
+            lines.append("\t\t\t\t},")
+            lines.append("\t\t\t\tHidden = {")
+            for _, tid in nodes:
+                if "1" in hidden[tid]:
+                    lines.append("\t\t\t\t\t[%d] = \"%s\"," % (node_index[tid], "".join(hidden[tid])))
+            lines.append("\t\t\t\t},")
+            lines.append("\t\t\t},")
+        lines.append("\t\t},")
+        lines.append("\t},")
+    lines += ["}", ""]
+    out = os.path.join(ROOT, "roblox", "src", "shared", "BlasterAnims.luau")
+    open(out, "w", encoding="utf-8").write("\n".join(lines))
+    print("blaster animations -> %s" % os.path.relpath(out, ROOT))
+
+
 def main():
     for name, (scene_rel, prefab_rel) in LEVELS.items():
         extract(name, scene_rel, prefab_rel)
     extract_blasters()
+    extract_blaster_anims()
 
 
 if __name__ == "__main__":
