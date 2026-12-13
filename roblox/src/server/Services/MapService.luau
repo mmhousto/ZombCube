@@ -3,6 +3,7 @@
 
 local HttpService = game:GetService("HttpService")
 local Lighting = game:GetService("Lighting")
+local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -76,6 +77,21 @@ local function shownColor(p: BasePart): Color3
 	return p.Color
 end
 
+-- Props that are round seen from above (by the name Unity gave the mesh: "Pipe", "Pipe__1_", ...).
+local ROUND_NAMES = { Torus = true, Pipe = true, Icosphere = true, Sphere = true, Cone = true, Cylinder = true, Barrel = true }
+
+-- Whether a part's footprint is a circle: a ball or cylinder part, or a round prop, about as wide
+-- as it is deep (a torus standing on its edge is a bar from above).
+local function isRound(p: BasePart, w: number, d: number): boolean
+	if w <= 0 or d <= 0 or math.max(w, d) / math.min(w, d) > 1.25 then
+		return false
+	end
+	if p:IsA("Part") and (p.Shape == Enum.PartType.Ball or p.Shape == Enum.PartType.Cylinder) then
+		return true
+	end
+	return ROUND_NAMES[string.match(p.Name, "^%a+") or ""] == true
+end
+
 type Footprint = { part: BasePart, minX: number, maxX: number, minZ: number, maxZ: number, area: number }
 
 -- Every visible part's footprint on the ground (its world bounds in X and Z).
@@ -92,19 +108,19 @@ local function footprints(root: Instance): { Footprint }
 	return out
 end
 
--- Colours a minimap square after the part under its middle whose footprint is closest to its size.
-local function colorFor(shape: { any }, parts: { Footprint }): string
+-- The part a minimap square stands for: the one under its middle whose footprint is closest to its size.
+local function partFor(shape: { any }, parts: { Footprint }): Footprint?
 	local x, z, area = shape[1], shape[2], shape[3] * shape[4]
 	local best, bestScore = nil, math.huge
 	for _, f in parts do
 		if x >= f.minX and x <= f.maxX and z >= f.minZ and z <= f.maxZ then
 			local score = math.abs(math.log((f.area + 1) / (area + 1)))
 			if score < bestScore then
-				best, bestScore = f.part, score
+				best, bestScore = f, score
 			end
 		end
 	end
-	return if best then shownColor(best):ToHex() else DEFAULT_SHAPE_COLOR
+	return best
 end
 
 -- Whether a point is on a minimap square { x, z, width, depth, yawDegrees } (with a margin).
@@ -146,7 +162,11 @@ local function fillUncovered(parts: { Footprint }, shapes: { { any } })
 			end
 			if not covered then
 				local color = shownColor(p):ToHex()
-				if math.abs(cf.UpVector.Y) > 0.9 then
+				if isRound(p, w, d) then
+					-- A circle (7th value 1) as wide as the footprint.
+					local size = round1(math.max(w, d))
+					table.insert(shapes, { round1(cf.X), round1(cf.Z), size, size, 0, color, 1 })
+				elseif math.abs(cf.UpVector.Y) > 0.9 then
 					local _, yaw = cf:ToOrientation()
 					table.insert(shapes, { round1(cf.X), round1(cf.Z), round1(p.Size.X), round1(p.Size.Z), round1(math.deg(yaw)), color })
 				else
@@ -167,7 +187,11 @@ local function publishMinimap(root: Instance)
 		local parts = footprints(root)
 		for _, shape in decoded do
 			if #shapes < MAX_SHAPES then
-				table.insert(shapes, { shape[1], shape[2], shape[3], shape[4], shape[5], colorFor(shape, parts) })
+				local f = partFor(shape, parts)
+				local color = if f then shownColor(f.part):ToHex() else DEFAULT_SHAPE_COLOR
+				-- Unity's square icon over a round prop: drawn as a circle.
+				local round = f ~= nil and isRound(f.part, f.maxX - f.minX, f.maxZ - f.minZ)
+				table.insert(shapes, { shape[1], shape[2], shape[3], shape[4], shape[5], color, if round then 1 else 0 })
 			end
 		end
 		fillUncovered(parts, shapes)
@@ -191,6 +215,36 @@ local function publishMinimap(root: Instance)
 	(value :: StringValue).Value = HttpService:JSONEncode(shapes)
 end
 
+-- Doors (Arena's "Door", "Door__3_", Spaceship's "Hangar Door", Theatre's "Fire Door East",
+-- "Entrance Doors", ...; not their frames or floor stripes): the cubes go through them, players
+-- don't. They join the Doors collision group, which doesn't collide with Enemies (EnemyService's
+-- raycasts use that group too, so cubes see through them), and routes may pass through them.
+local function isDoor(p: BasePart): boolean
+	local name = string.lower(p.Name)
+	return string.find(name, "%f[%a]door") ~= nil -- "Fire Door", "Door__3_"; not "Indoor"
+		and string.find(name, "frame", 1, true) == nil
+		and string.find(name, "stripe", 1, true) == nil
+end
+
+local function openDoorsToCubes(root: Instance)
+	for _, group in { "Doors", "Enemies" } do
+		if not PhysicsService:IsCollisionGroupRegistered(group) then
+			PhysicsService:RegisterCollisionGroup(group)
+		end
+	end
+	PhysicsService:CollisionGroupSetCollidable("Doors", "Enemies", false)
+	for _, d in root:GetDescendants() do
+		if d:IsA("BasePart") and isDoor(d) then
+			d.CollisionGroup = "Doors"
+			if not d:FindFirstChildOfClass("PathfindingModifier") then
+				local modifier = Instance.new("PathfindingModifier")
+				modifier.PassThrough = true
+				modifier.Parent = d
+			end
+		end
+	end
+end
+
 function MapService.Load(levelId: string): Levels.Level
 	local level = Levels.Get(levelId) or Levels.List[1]
 	local old = workspace:FindFirstChild("Map")
@@ -201,6 +255,7 @@ function MapService.Load(levelId: string): Levels.Level
 	local root = Instance.new("Model")
 	root.Name = "Map"
 	level.Build(root)
+	openDoorsToCubes(root)
 	publishMinimap(root)
 	root.Parent = workspace
 	GameState.MapRoot = root

@@ -31,7 +31,7 @@ export type Enemy = {
 	Model: Model,
 	Root: BasePart,
 	Humanoid: Humanoid,
-	Armor: BasePart?,
+	Armor: { BasePart }, -- the armor plates still on it (top and bottom)
 	Shield: BasePart?,
 	Health: number, -- boss only
 	NextThink: number,
@@ -83,6 +83,7 @@ EnemyService.BossGone = bossGone.Event
 
 local losParams = RaycastParams.new()
 losParams.FilterType = Enum.RaycastFilterType.Exclude
+losParams.CollisionGroup = "Enemies" -- what cubes collide with: they see through doors (MapService)
 
 local function part(name: string, size: Vector3, color: Color3, cf: CFrame, parent: Instance): Part
 	local p = Instance.new("Part")
@@ -164,7 +165,7 @@ function EnemyService.Spawn(kind: string, position: Vector3, armored: boolean?):
 		Model = model,
 		Root = root,
 		Humanoid = hum,
-		Armor = nil,
+		Armor = {},
 		Shield = nil,
 		Health = 0,
 		NextThink = os.clock() + math.random() * THINK_INTERVAL,
@@ -189,13 +190,18 @@ function EnemyService.Spawn(kind: string, position: Vector3, armored: boolean?):
 	}
 
 	if armored then
-		-- Armor.prefab: a 1.2 x 0.5 x 1.2 plate on top of the cube.
-		local armor = part("Armor", Vector3.new(size * 1.2, size * 0.5, size * 1.2), Color3.fromRGB(120, 120, 130), cf * CFrame.new(0, size * 0.75, 0), model)
-		armor.Material = Enum.Material.Metal
-		armor.Massless = true
-		weld(root, armor)
-		enemy.Armor = armor
-		partToEnemy[armor] = enemy
+		-- Armor.prefab: two black 1.2 x 0.5 x 1.2 plates, centred 0.5 above and 0.275 below the
+		-- cube's middle. The band of cube between them is open: a shot there still destroys it.
+		-- Each plate breaks on its own.
+		for _, y in { 0.5, -0.275 } do
+			local armor = part("Armor", Vector3.new(size * 1.2, size * 0.5, size * 1.2), Color3.new(0, 0, 0), cf * CFrame.new(0, size * y, 0), model)
+			armor.Material = Enum.Material.SmoothPlastic
+			armor.Massless = true
+			armor.CanCollide = false -- shots still hit it (CanQuery); the cube moves as before
+			weld(root, armor)
+			table.insert(enemy.Armor, armor)
+			partToEnemy[armor] = enemy
+		end
 	end
 
 	if kind == "ShieldedCube" then
@@ -240,8 +246,8 @@ local function remove(enemy: Enemy)
 	end
 	enemies[enemy.Model] = nil
 	partToEnemy[enemy.Root] = nil
-	if enemy.Armor then
-		partToEnemy[enemy.Armor] = nil
+	for _, armor in enemy.Armor do
+		partToEnemy[armor] = nil
 	end
 	if enemy.Shield then
 		partToEnemy[enemy.Shield] = nil
@@ -282,10 +288,11 @@ function EnemyService.HitByProjectile(hitPart: BasePart, shooter: Player?): (Hit
 	if not enemy then
 		return "None", nil
 	end
-	if hitPart == enemy.Armor then
-		-- CheckHitArmor: the armor breaks; no points.
+	local plate = table.find(enemy.Armor, hitPart)
+	if plate then
+		-- CheckHitArmor: that plate breaks; no points.
 		partToEnemy[hitPart] = nil
-		enemy.Armor = nil
+		table.remove(enemy.Armor, plate)
 		hitPart:Destroy()
 		return "Armor", enemy
 	elseif hitPart == enemy.Shield then
@@ -775,7 +782,7 @@ local function checkContact(enemy: Enemy, players: { Player }, roots: { BasePart
 			local d = r.Position - here
 			if math.abs(d.X) < half + 1.5 and math.abs(d.Z) < half + 1.5 and math.abs(d.Y) < half + 3 then
 				local damage = enemy.Def.ContactDamage
-				if enemy.Armor then
+				if #enemy.Armor > 0 then
 					damage += Config.ArmorDamage
 				end
 				if enemy.Def.Id == "DupeCube" then

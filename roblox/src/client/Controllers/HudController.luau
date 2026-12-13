@@ -88,7 +88,7 @@ function HudController.Start()
 
 	-- Boss health bar, under the player's.
 	local bossBack = UI.Frame(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.new(0, 500, 0, 18), BackgroundColor3 = Color3.fromRGB(30, 30, 30), Visible = false })
-	local bossFill = UI.Frame(bossBack, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(170, 40, 200) })
+	local bossFill = UI.Frame(bossBack, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 0, 0) })
 	UI.Label(bossBack, { Position = UDim2.new(0, 0, 0, -22), Size = UDim2.new(1, 0, 0, 20), Text = "BOSS CUBE" })
 
 	-- Game over screen.

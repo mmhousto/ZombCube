@@ -127,9 +127,17 @@ function MinimapController.Start()
 		end)
 		for i, s in valid do
 			local part = flatPart(hexColor(s[6]))
-			part.Size = Vector3.new(math.max(0.05, s[3]), SHAPE_THICKNESS, math.max(0.05, s[4]))
 			local layer = math.floor((i - 1) / #valid * LAYERS)
-			part.CFrame = CFrame.new(s[1], layer * LAYER_GAP, s[2]) * CFrame.Angles(0, math.rad(s[5]), 0)
+			if s[7] == 1 then
+				-- Round props: a flat disc (a cylinder on end; its axis is X).
+				local diameter = math.max(0.05, s[3], s[4])
+				part.Shape = Enum.PartType.Cylinder
+				part.Size = Vector3.new(SHAPE_THICKNESS, diameter, diameter)
+				part.CFrame = CFrame.new(s[1], layer * LAYER_GAP, s[2]) * CFrame.Angles(0, 0, math.rad(90))
+			else
+				part.Size = Vector3.new(math.max(0.05, s[3]), SHAPE_THICKNESS, math.max(0.05, s[4]))
+				part.CFrame = CFrame.new(s[1], layer * LAYER_GAP, s[2]) * CFrame.Angles(0, math.rad(s[5]), 0)
+			end
 			part.Parent = shapes
 		end
 	end

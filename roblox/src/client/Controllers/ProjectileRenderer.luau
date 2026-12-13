@@ -36,6 +36,9 @@ local TRAIL_LIFETIME = 1.5
 local TRAIL_RADIUS = U(0.04) -- tight to the path, so the specks read as one line
 local rng = Random.new()
 local TRAIL_SIZE = 0.3 -- startSize (units)
+-- BossProjectile.prefab uses the same Trail with startSize 1 and a 1.5-unit emission sphere.
+local BOSS_TRAIL_SIZE = 1
+local BOSS_TRAIL_RADIUS = U(1.5)
 local INHERIT = 0.1 -- InheritVelocityModule multiplier
 local START_SPEED = 1.1 -- startSpeed (backward, cone of 25 degrees)
 local CLAMP = 1 -- ClampVelocityModule magnitude (units/s)
@@ -53,18 +56,19 @@ end
 local SIZE_TIMES = { 0, 0.01, 0.02, 0.035, 0.05, 0.07, 0.1, 0.13, 0.17, 0.22, 0.3, 0.4, 0.55, 0.7, 0.85, 1 }
 local sizeCache: { [number]: NumberSequence } = {}
 
--- Size over a particle's life for a shot moving at `shotSpeed` studs/s (cached per unit/s).
-local function trailSize(shotSpeed: number): NumberSequence
+-- Size over a particle's life for a shot moving at `shotSpeed` studs/s (cached per unit/s),
+-- from a start size of `startSize` units.
+local function trailSize(shotSpeed: number, startSize: number): NumberSequence
 	local v0 = math.max(INHERIT * shotSpeed / U(1) - START_SPEED * math.cos(math.rad(12.5)), START_SPEED)
-	local key = math.floor(v0)
+	local key = math.floor(v0) + startSize * 100000
 	local cached = sizeCache[key]
 	if cached then
 		return cached
 	end
 	local points = {}
 	for _, tau in SIZE_TIMES do
-		local v = particleSpeed(key + 0.5, tau * TRAIL_LIFETIME)
-		local size = TRAIL_SIZE * math.min(v / SIZE_SPEED_MAX, 1) * (1 - tau) ^ 2
+		local v = particleSpeed(math.floor(v0) + 0.5, tau * TRAIL_LIFETIME)
+		local size = startSize * math.min(v / SIZE_SPEED_MAX, 1) * (1 - tau) ^ 2
 		table.insert(points, NumberSequenceKeypoint.new(tau, U(size)))
 	end
 	local seq = NumberSequence.new(points)
@@ -76,7 +80,7 @@ local trailTexture: string? = AssetIds.Particles.Trail
 
 -- Emits from an attachment on the shot, moved along the frame's path for each particle (an
 -- attachment's emitter spawns where the attachment is when Emit runs).
-local function addTrail(part: BasePart, kind: string, size: number): ParticleEmitter
+local function addTrail(part: BasePart): ParticleEmitter
 	local holder = Instance.new("Attachment")
 	holder.Name = "Trail"
 	holder.Parent = part
@@ -90,16 +94,7 @@ local function addTrail(part: BasePart, kind: string, size: number): ParticleEmi
 	e.Drag = 8 -- slows like the clamp: about 2 units travelled over the life, as in Unity
 	e.LightEmission = 0.4
 	e.LightInfluence = 0
-	if kind == "Boss" then
-		e.Texture = AssetIds.Particles.Fire
-		e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid2x2
-		e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
-		e.Size = NumberSequence.new(size)
-		e.Speed = NumberRange.new(U(START_SPEED))
-		e.EmissionDirection = Enum.NormalId.Back
-		e.SpreadAngle = Vector2.new(25, 25)
-		e.Drag = 0
-	elseif trailTexture then
+	if trailTexture then
 		e.Texture = trailTexture
 		e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid8x8
 		e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
@@ -177,7 +172,7 @@ local function takePart(kind: string): Pooled
 		p.Transparency = 1 -- the ball still carries the position; the model is what's seen
 		model.Parent = workspace.CurrentCamera
 	end
-	return { part = p, trail = if kind == "Grenade" then nil else addTrail(p, kind, style.Size), model = model }
+	return { part = p, trail = if kind == "Grenade" then nil else addTrail(p), model = model }
 end
 
 local function returnPart(kind: string, item: Pooled)
@@ -205,9 +200,9 @@ local function onSpawned(id: number, origin: Vector3, velocity: Vector3, kind: s
 	local p = item.part
 	p.Position = origin
 	local trail = item.trail
-	if trail and kind ~= "Boss" then
+	if trail then
 		trail.Speed = NumberRange.new(INHERIT * velocity.Magnitude)
-		trail.Size = trailSize(velocity.Magnitude)
+		trail.Size = trailSize(velocity.Magnitude, if kind == "Boss" then BOSS_TRAIL_SIZE else TRAIL_SIZE)
 	end
 
 	local params = RaycastParams.new()
@@ -349,7 +344,8 @@ function ProjectileRenderer.Start()
 					-- Spread along the path like Unity's distance-rate emission, kept close to it.
 					local facing = s.part.CFrame.Rotation
 					for k = 1, n do
-						local offset = rng:NextUnitVector() * (TRAIL_RADIUS * rng:NextNumber() ^ (1 / 3))
+						local radius = if s.kind == "Boss" then BOSS_TRAIL_RADIUS else TRAIL_RADIUS
+						local offset = rng:NextUnitVector() * (radius * rng:NextNumber() ^ (1 / 3))
 						holder.WorldCFrame = facing + from + path * (k / n) + offset
 						trail:Emit(1)
 					end
