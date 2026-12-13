@@ -94,6 +94,41 @@ local function centreOf(model: Model, prefix: string): Vector3?
 	return if n > 0 then sum / n else nil
 end
 
+-- Builds the box-shaped parts the 3D importer dropped (the pistol's Hand Guard, Trigger and Trigger
+-- Guards) from the prefab's geometry (BlasterLook.Boxes, in the import's space). Parts already in
+-- the model are left as they are.
+local function addDroppedParts(model: Model, weaponId: string)
+	local boxes = BlasterLook.Boxes[weaponId]
+	if not boxes then
+		return
+	end
+	local have: { [string]: boolean } = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			have[(string.gsub(d.Name, "_%d+$", ""))] = true
+		end
+	end
+	for _, b in boxes do
+		local name = b[1] :: string
+		if not have[name] then
+			local c, e1, e2, e3 = b[3] :: { number }, b[4] :: { number }, b[5] :: { number }, b[6] :: { number }
+			local x, y = Vector3.new(e1[1], e1[2], e1[3]), Vector3.new(e2[1], e2[2], e2[3])
+			local z = Vector3.new(e3[1], e3[2], e3[3])
+			local p = Instance.new("Part")
+			p.Name = name
+			p.Size = Vector3.new(x.Magnitude, y.Magnitude, z.Magnitude)
+			p.CFrame = CFrame.fromMatrix(Vector3.new(c[1], c[2], c[3]), x.Unit, y.Unit) -- z = x cross y
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.CastShadow = false
+			p.Massless = true
+			p.Parent = model
+		end
+	end
+end
+
 -- A fresh copy of a weapon's blaster model, coloured, with its pivot at the grip, or nil.
 function Assets.Blaster(weaponId: string, tint: Color3?, pattern: string?, finish: Finish?): Model?
 	local blasters = folder("Blasters")
@@ -103,6 +138,7 @@ function Assets.Blaster(weaponId: string, tint: Color3?, pattern: string?, finis
 		return nil
 	end
 	if source:GetAttribute("KeepPivot") ~= true then
+		addDroppedParts(model, weaponId)
 		local box, size = model:GetBoundingBox()
 		local centre = box.Position
 		local grip = centreOf(model, "Grip") or centreOf(model, "Trigger") or centre

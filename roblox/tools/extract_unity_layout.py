@@ -461,6 +461,34 @@ def material_colour(name):
     return (1.0, 1.0, 1.0, 1.0, False)
 
 
+# Blasters whose dropped parts are rebuilt from Boxes. Only the pistol is missing any, and only its
+# import shares the prefab's origin (the others were exported in place, far off it).
+BLASTERS = ["Pistol"]
+
+
+def box_edges(pts):
+    """The three edges of a box (any rotation) from one of its 8 corners, or None if it isn't one:
+    three mutually perpendicular vectors to other corners that add up to the opposite corner."""
+    o = pts[0]
+    vs = [tuple(q[i] - o[i] for i in range(3)) for q in pts[1:]]
+    dot = lambda a, b: sum(a[i] * b[i] for i in range(3))
+    size = max(dot(v, v) for v in vs) ** 0.5
+    if size == 0:
+        return None
+    for a in range(7):
+        for b in range(a + 1, 7):
+            for c in range(b + 1, 7):
+                e = (vs[a], vs[b], vs[c])
+                if min(dot(v, v) for v in e) < (1e-4 * size) ** 2:
+                    continue
+                if max(abs(dot(e[0], e[1])), abs(dot(e[0], e[2])), abs(dot(e[1], e[2]))) > 1e-4 * size * size:
+                    continue
+                far = tuple(e[0][i] + e[1][i] + e[2][i] for i in range(3))
+                if any(all(abs(far[i] - v[i]) < 1e-3 * size for i in range(3)) for v in vs):
+                    return e
+    return None
+
+
 def extract_blasters():
     """Writes BlasterLook.luau: which material each blaster part has (the import loses colours)."""
     used = set(EXTRA_MATERIALS)
@@ -486,6 +514,31 @@ def extract_blasters():
             mat = LOOK_OVERRIDES.get(weapon, {}).get(name, mat)
             used.add(mat)
             lines.append("\t\t\t[\"%s\"] = \"%s\"," % (name, mat))
+        lines.append("\t\t},")
+    lines += [
+        "\t},",
+        "\t-- Box-shaped parts of each blaster, so ones the 3D importer dropped (the pistol's Hand Guard,",
+        "\t-- Trigger and Trigger Guards) can be built as Parts: { name, material, centre, edge1, edge2, edge3 }",
+        "\t-- in the import's space (100 studs per Unity unit, Z flipped), the edges full length.",
+        "\tBoxes = {",
+    ]
+    for weapon in BLASTERS:
+        h = Hierarchy(load_docs(os.path.join(ASSETS, LOOKS[weapon])))
+        lines.append("\t\t%s = {" % weapon)
+        for name, verts, tid, mat in h.meshes():
+            if len(verts) != 8:
+                continue
+            pts = [h.world_point(tid, v) for v in verts]
+            edges = box_edges(pts)
+            if not edges:
+                continue
+            to_import = lambda v: (v[0] * 100, v[1] * 100, -v[2] * 100)
+            centre = to_import(tuple(sum(q[i] for q in pts) / 8 for i in range(3)))
+            mat = LOOK_OVERRIDES.get(weapon, {}).get(name, mat) or "DefaultBlaster"
+            used.add(mat)
+            vec = lambda v: "{ %s }" % ", ".join(num(round(x, 4)) for x in v)
+            lines.append("\t\t\t{ \"%s\", \"%s\", %s, %s, %s, %s }," % (
+                name, mat, vec(centre), vec(to_import(edges[0])), vec(to_import(edges[1])), vec(to_import(edges[2]))))
         lines.append("\t\t},")
     lines += ["\t},", "\t-- Material colours {r, g, b, alpha, glows}.", "\tMaterials = {"]
     for mat in sorted(used):

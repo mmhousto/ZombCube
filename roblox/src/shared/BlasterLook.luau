@@ -113,6 +113,29 @@ return {
 			["Torus"] = "GernadeMetalic",
 		},
 	},
+	-- Box-shaped parts of each blaster, so ones the 3D importer dropped (the pistol's Hand Guard,
+	-- Trigger and Trigger Guards) can be built as Parts: { name, material, centre, edge1, edge2, edge3 }
+	-- in the import's space (100 studs per Unity unit, Z flipped), the edges full length.
+	Boxes = {
+		Pistol = {
+			{ "Reflext Sight Lens", "Red Lens", { -0, 22.92, 18 }, { 0, 0, -6 }, { 0, 4.5, -0 }, { 4.5, 0, -0 } },
+			{ "Trigger", "Black", { 0, 4.53, 5.1 }, { 0, 0.746, -1.963 }, { 0, 4.207, 1.598 }, { 1.8, 0, -0 } },
+			{ "Trigger Guard (1)", "DefaultBlaster", { 0, -1.2, 5.4 }, { 0, 0, -13.2 }, { 0, 3.6, -0 }, { 3.6, 0, -0 } },
+			{ "Magazine (Top)", "Black", { 0, -5.351, 19.977 }, { 0, -1.516, -14.923 }, { 0, 23.877, -2.426 }, { 4.5, 0, -0 } },
+			{ "Magazine (Bottom)", "Black", { 0, -16.433, 21.013 }, { 0, 0.157, -14.999 }, { 0, 3, 0.031 }, { 9, 0, -0 } },
+			{ "Reflext Sight (Left)", "Black", { -3, 22.17, 18 }, { 0, 0, -6 }, { 0, 6, 0 }, { 1.5, 0, -0 } },
+			{ "Reflext Sight (Top)", "Black", { 0, 25.92, 18 }, { 0, -0, -6 }, { 0, 1.5, -0 }, { 7.5, 0, -0 } },
+			{ "Grip Bottom", "DefaultBlaster", { 0, -13.369, 21.143 }, { 0, -0.26, -15.898 }, { 0, 3, -0.049 }, { 9, 0, -0 } },
+			{ "Slide", "DefaultBlaster", { 0, 9, -19.5 }, { 0, 0, -21 }, { 0, 6, -0 }, { 9, 0, -0 } },
+			{ "Front Sight", "Black", { 0, 21.75, -28.2 }, { 0, 0, -3.6 }, { 0, 1.8, -0 }, { 1.5, 0, -0 } },
+			{ "Back Sight", "Black", { 3, 19.5, 24 }, { 0, 0, -6 }, { 0, 6, 0 }, { 1.5, 0, -0 } },
+			{ "Back Sight", "Black", { -3, 19.5, 24 }, { 0, 0, -6 }, { 0, 6, 0 }, { 1.5, 0, -0 } },
+			{ "Hand Guard", "DefaultBlaster", { 0, 9, 10.5 }, { 0, 0, -39 }, { 0, 6, -0 }, { 10.5, 0, -0 } },
+			{ "Grip", "DefaultBlaster", { 0, -1.266, 19.583 }, { 0, -2.239, -15.742 }, { 0, 23.761, -3.379 }, { 9, 0, -0 } },
+			{ "Reflext Sight (Right)", "Black", { 3, 22.17, 18 }, { 0, 0, -6 }, { 0, 6, 0 }, { 1.5, 0, -0 } },
+			{ "Trigger Guard", "DefaultBlaster", { 0, 1.5, -3 }, { 0, 0, -3.6 }, { 0, 9, -0 }, { 3.6, 0, -0 } },
+		},
+	},
 	-- Material colours {r, g, b, alpha, glows}.
 	Materials = {
 		["Black"] = { 0, 0, 0, 1, false },
