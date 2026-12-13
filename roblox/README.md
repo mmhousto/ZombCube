@@ -145,7 +145,10 @@ every request itself. A game that used them isn't saved to your profile.
 
 - **Dev panel:** press Play, then click **Dev (K)** under Stats, or press **K**. Pick a level, jump to wave 49 or 50 (or any wave),
   spawn the boss now, drop it to 5 health to test the kill by shooting, kill it, clear the
-  cubes, or turn on god mode.
+  cubes, turn on god mode, get **3 random weapons** (replacing the ones you carry), or show the
+  **mobile controls** on your PC (the on-screen Fire / Reload / Swap / Nade buttons phones get; the mouse is
+  freed to click them, so hold the right mouse button to look around). For the thumbstick and real touch,
+  use Studio's device emulator (Test > Device), where the buttons show on their own.
 - **Automatic boss test:** select **Workspace**, add a boolean attribute `BossSmokeTest` set to
   true, and press **Run** (F8, not Play; in Play the attribute is ignored). For every level and every boss spawn point it spawns
   the boss and checks that it hovers at its Unity height over the floor, isn't stuck in a wall, lifts

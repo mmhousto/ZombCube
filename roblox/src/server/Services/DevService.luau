@@ -4,7 +4,8 @@
 -- checked again on the server. A game that used them is kept out of saved profiles
 -- (GameState.DevGame).
 --
--- 1. Dev panel (Play mode; the Dev button or K): pick a level, jump to a wave, spawn or kill the boss, god mode.
+-- 1. Dev panel (Play mode; the Dev button or K): pick a level, jump to a wave, spawn or kill the boss,
+--    god mode, a random full loadout; the client side also toggles the mobile controls.
 -- 2. Boss smoke test (Run mode, no players): set the Workspace attribute BossSmokeTest = true
 --    and press Run. For every level and every boss spawn point it spawns the boss, checks it
 --    hovers at its height over the floor (as in Unity), that the roof lifts, that it can path
@@ -22,6 +23,7 @@ local GameState = require(script.Parent.GameState)
 local EnemyService = require(script.Parent.EnemyService)
 local MapService = require(script.Parent.MapService)
 local GameService = require(script.Parent.GameService)
+local PickupService = require(script.Parent.PickupService)
 
 local U = Config.U
 
@@ -97,6 +99,34 @@ local function handle(player: Player, action: unknown, arg: unknown): (boolean, 
 	elseif action == "ClearCubes" then
 		EnemyService.ClearRegular()
 		return true, "Cubes cleared"
+	elseif action == "RandomWeapons" then
+		local run = GameState.Runs[player]
+		if not run or run.Down then
+			return false, "You're not in the game"
+		end
+		-- Drop the bought weapons, then buy a random full set (fresh ammo) as if from the pickups.
+		for _, id in run.Slots do
+			local w = run.Weapons[id]
+			if w then
+				w.Owned = false
+				w.Reserve = Config.Weapons[id].StartReserve or 0 -- as in a new run
+			end
+		end
+		table.clear(run.Slots)
+		run.Current = "Pistol"
+		local pool = {}
+		for _, id in Config.WeaponOrder do
+			if id ~= "Pistol" then
+				table.insert(pool, id)
+			end
+		end
+		local picked = {}
+		for _ = 1, math.min(Config.WeaponSlots, #pool) do
+			local id = table.remove(pool, math.random(#pool))
+			PickupService.GiveWeapon(player, run, id)
+			table.insert(picked, id)
+		end
+		return true, table.concat(picked, ", ")
 	end
 	return false, "Unknown action"
 end

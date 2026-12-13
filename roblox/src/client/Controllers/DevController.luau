@@ -9,6 +9,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local RunService = game:GetService("RunService")
 
 local Levels = require(ReplicatedStorage.Shared.Levels)
+local TouchControls = require(script.Parent.TouchControls)
 local UI = require(script.Parent.UI)
 
 local DevController = {}
@@ -141,6 +142,20 @@ function DevController.Start()
 			{ "Kill boss", act("KillBoss") },
 			{ "Clear cubes", act("ClearCubes") },
 		})
+		local mobileButton: TextButton
+		mobileButton = row({
+			{ "3 random weapons", act("RandomWeapons") },
+			{
+				"Mobile controls",
+				function()
+					TouchControls.SetForced(not TouchControls.Forced)
+					UI.Select(mobileButton, TouchControls.Forced)
+					status.Text = if TouchControls.Forced
+						then "Mobile controls on (hold right mouse to look)"
+						else "Mobile controls off"
+				end,
+			},
+		})[2]
 		-- Modal: while the panel is open the mouse is free even in first person.
 		row({ { "God mode", act("God") } })[1].Modal = true
 

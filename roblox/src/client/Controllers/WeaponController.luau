@@ -17,6 +17,7 @@ local BlasterAnimator = require(script.Parent.BlasterAnimator)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local TouchControls = require(script.Parent.TouchControls)
 local WeaponWheel = require(script.Parent.WeaponWheel)
 
 local player = Players.LocalPlayer
@@ -231,13 +232,9 @@ local function setHidden(vm: PVInstance, hidden: boolean)
 end
 
 function WeaponController.Start()
-	ContextActionService:BindAction("ZC_Fire", handleFire, true, Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2)
-	ContextActionService:SetTitle("ZC_Fire", "Fire")
-	ContextActionService:SetPosition("ZC_Fire", UDim2.new(1, -150, 1, -170))
-	ContextActionService:BindAction("ZC_Reload", handleReload, true, Enum.KeyCode.R, Enum.KeyCode.ButtonB) -- X is the buy prompt
-	ContextActionService:SetTitle("ZC_Reload", "Reload")
-	ContextActionService:BindAction("ZC_Swap", handleSwap, true, Enum.KeyCode.Q, Enum.KeyCode.ButtonY)
-	ContextActionService:SetTitle("ZC_Swap", "Swap")
+	ContextActionService:BindAction("ZC_Fire", handleFire, false, Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2)
+	ContextActionService:BindAction("ZC_Reload", handleReload, false, Enum.KeyCode.R, Enum.KeyCode.ButtonB) -- X is the buy prompt
+	ContextActionService:BindAction("ZC_Swap", handleSwap, false, Enum.KeyCode.Q, Enum.KeyCode.ButtonY)
 	ContextActionService:BindActionAtPriority(
 		"ZC_SwapWheel",
 		handleWheel,
@@ -245,8 +242,13 @@ function WeaponController.Start()
 		Enum.ContextActionPriority.High.Value,
 		Enum.UserInputType.MouseWheel
 	)
-	ContextActionService:BindAction("ZC_Grenade", handleGrenade, true, Enum.KeyCode.G, Enum.KeyCode.ButtonL2)
-	ContextActionService:SetTitle("ZC_Grenade", "Nade")
+	ContextActionService:BindAction("ZC_Grenade", handleGrenade, false, Enum.KeyCode.G, Enum.KeyCode.ButtonL2)
+	-- Touch buttons, above and left of Roblox's jump button (TouchControls; the Dev panel can show
+	-- them on a PC).
+	TouchControls.Bind("Fire", "Fire", UDim2.new(1, -195, 1, -135), 96, handleFire)
+	TouchControls.Bind("Reload", "Reload", UDim2.new(1, -85, 1, -215), 64, handleReload)
+	TouchControls.Bind("Swap", "Swap", UDim2.new(1, -175, 1, -245), 64, handleSwap)
+	TouchControls.Bind("Grenade", "Nade", UDim2.new(1, -290, 1, -195), 64, handleGrenade)
 
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed or not inPlay() then
