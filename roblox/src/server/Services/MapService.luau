@@ -19,6 +19,7 @@ local LIFT_SECONDS = 2.5 -- BossRoof.LiftSeconds
 local current: Levels.Level? = nil
 local roofParts: { { part: BasePart, rest: CFrame } } = {}
 local roofSet: { [Instance]: boolean } = {}
+local roofLift = 0 -- studs the roof is lifted by while a boss is alive (liftHeight)
 
 -- Level models left in Workspace (the 3D Importer puts imports there) are unanchored, so they fall
 -- and pile up under the real map. The game loads levels from ServerStorage, so take them out of
@@ -340,12 +341,49 @@ function MapService.RoofParts(): { { part: BasePart, rest: CFrame } }
 	return table.clone(roofParts)
 end
 
+-- How far the roof lifts: Unity's 60 units, or more where that wouldn't clear the hovering boss
+-- (the Spaceship's ceilings are higher off its decks than the boss's 60-unit clearance assumes).
+-- Every roof part's bottom ends above the top of a boss hovering over the floor beneath it.
+local function liftHeight(): number
+	local lift = Config.U(LIFT_HEIGHT)
+	local root = GameState.MapRoot
+	if not root then
+		return lift
+	end
+	local bossTop = Config.U(Config.Boss.HoverHeight) + Config.U(Config.Enemies.BossCube.Size) / 2 + Config.U(2)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { root }
+	params.RespectCanCollide = true
+	for _, r in roofParts do
+		local part = r.part
+		local cf, half = part.CFrame, part.Size / 2
+		local ey = math.abs(cf.RightVector.Y) * half.X + math.abs(cf.UpVector.Y) * half.Y + math.abs(cf.LookVector.Y) * half.Z
+		local bottom = cf.Y - ey
+		-- The floor under it, skipping the rest of the roof.
+		local origin = Vector3.new(cf.X, bottom - 0.05, cf.Z)
+		for _ = 1, 8 do
+			local hit = workspace:Raycast(origin, Vector3.new(0, -Config.U(300), 0), params)
+			if not hit then
+				break
+			end
+			if not roofSet[hit.Instance] then
+				lift = math.max(lift, hit.Position.Y + bossTop - bottom)
+				break
+			end
+			origin = hit.Position - Vector3.new(0, 0.05, 0)
+		end
+	end
+	return lift
+end
+
 function MapService.LiftRoof(off: boolean)
 	if off then
 		collectRoof()
+		roofLift = liftHeight()
 	end
 	local info = TweenInfo.new(LIFT_SECONDS, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-	local lift = Config.U(LIFT_HEIGHT)
+	local lift = roofLift
 	for _, r in roofParts do
 		local goal = if off then r.rest + Vector3.new(0, lift, 0) else r.rest
 		if not off then

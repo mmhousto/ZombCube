@@ -205,6 +205,21 @@ local function testSpawn(report: Report, level: Levels.Level, index: number, at:
 	if stuck > 0 then
 		fail(`{stuck} of {#roof} roof parts didn't lift`)
 	end
+	-- Lifted clear of the boss: nothing of the roof over it hangs below its top.
+	if root:IsDescendantOf(workspace) then
+		local top = root.Position.Y + size / 2
+		local low = 0
+		for _, r in roof do
+			local p = r.part
+			local lp = p.CFrame:PointToObjectSpace(Vector3.new(root.Position.X, p.Position.Y, root.Position.Z))
+			if math.abs(lp.X) <= p.Size.X / 2 and math.abs(lp.Z) <= p.Size.Z / 2 and p.Position.Y - p.Size.Y / 2 < top then
+				low += 1
+			end
+		end
+		if low > 0 then
+			fail(`{low} lifted roof part(s) still hang below the boss's top`)
+		end
+	end
 	if index == 1 then
 		table.insert(report.notes, `{#roof} roof parts`)
 	end
