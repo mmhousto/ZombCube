@@ -16,6 +16,7 @@ export type Run = {
 	Points: number, -- this game's score; spent on health packs and weapons
 	Down: boolean,
 	Weapons: { [string]: WeaponState },
+	Slots: { string }, -- bought weapons, in slot order (Config.WeaponSlots at most; the Pistol is not one)
 	Current: string,
 	Grenades: number,
 	NextFire: number,
@@ -58,11 +59,10 @@ local function syncWeapons(player: Player, run: Run)
 	player:SetAttribute("Weapon", run.Current)
 	player:SetAttribute("Clip", if w and w.Clip >= 0 then w.Clip else -1)
 	player:SetAttribute("Reserve", if w then w.Reserve else 0)
-	local owned = {}
-	for _, id in Config.WeaponOrder do
-		if run.Weapons[id] and run.Weapons[id].Owned then
-			table.insert(owned, id)
-		end
+	-- In slot order: the Pistol, then the bought weapons (swapping cycles through them in this order).
+	local owned = { "Pistol" }
+	for _, id in run.Slots do
+		table.insert(owned, id)
 	end
 	player:SetAttribute("OwnedWeapons", table.concat(owned, ","))
 	player:SetAttribute("Grenades", run.Grenades)
@@ -105,6 +105,7 @@ function GameState.NewRun(player: Player): Run
 		Points = 0,
 		Down = false,
 		Weapons = weapons,
+		Slots = {},
 		Current = "Pistol",
 		Grenades = Config.Grenade.StartCount,
 		NextFire = 0,

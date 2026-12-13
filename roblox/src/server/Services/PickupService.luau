@@ -134,13 +134,27 @@ local function addHealthPack(unityPos: { number })
 end
 
 -- Buying a weapon: gives it (with the first-purchase ammo) or refills it (FullyAuto.GetAmmo).
+-- A new weapon takes a free slot; with every slot full it replaces the weapon in hand, or the
+-- first slot when the Pistol is in hand (SwapManager.GetWeapon). The Pistol is never replaced.
 function PickupService.GiveWeapon(player: Player, run: GameState.Run, weaponId: string)
 	local def = Config.Weapons[weaponId]
 	local w = run.Weapons[weaponId]
-	if not def or not w then
+	if not def or not w or weaponId == "Pistol" then
 		return
 	end
 	local amount = if w.Owned then def.RefillReserve or 0 else def.PickupReserve or 0
+	if not w.Owned then
+		if #run.Slots < Config.WeaponSlots then
+			table.insert(run.Slots, weaponId)
+		else
+			local slot = table.find(run.Slots, run.Current) or 1
+			local dropped = run.Weapons[run.Slots[slot]]
+			if dropped then
+				dropped.Owned = false -- keeps its ammo, as the Unity weapon object does
+			end
+			run.Slots[slot] = weaponId
+		end
+	end
 	w.Owned = true
 	w.Clip = def.ClipSize or -1
 	w.Reserve += amount

@@ -2,7 +2,8 @@
 -- Input and the first-person blaster. Mirrors the Unity controls:
 --   Fire: hold left mouse / gamepad R2 / the touch button (every weapon fires while held)
 --   Reload: R / B     Grenade: hold G / L2, release to throw
---   Swap: 1-5, scroll wheel, tap Q / gamepad Y; hold Q / Y for 0.75 s for the weapon wheel
+--   Swap: 1-3, scroll wheel, tap Q / gamepad Y; hold Q / Y for 0.75 s for the weapon wheel
+--   (the Pistol and up to Config.WeaponSlots bought weapons, in slot order: OwnedWeapons)
 -- Only intents go to the server; it decides what actually happens.
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -251,22 +252,18 @@ function WeaponController.Start()
 		if processed or not inPlay() then
 			return
 		end
+		-- 1: the Pistol, 2 and 3: the bought weapons, in slot order.
 		local index = ({
 			[Enum.KeyCode.One] = 1,
 			[Enum.KeyCode.Two] = 2,
 			[Enum.KeyCode.Three] = 3,
-			[Enum.KeyCode.Four] = 4,
-			[Enum.KeyCode.Five] = 5,
 		})[input.KeyCode]
-		if index then
-			local id = Config.WeaponOrder[index]
-			if id and table.find(owned(), id) then
-				if WeaponWheel.IsOpen() then
-					WeaponWheel.Pick(id)
-				else
-					swapTo(id)
-				end
+		local id = index and owned()[index]
+		if id then
+			if WeaponWheel.IsOpen() then
+				WeaponWheel.Close()
 			end
+			swapTo(id)
 		end
 	end)
 

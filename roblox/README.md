@@ -60,10 +60,12 @@ Distances are in Unity units in `Config.luau`, converted with `WORLD_SCALE` (1.5
 because the Unity player is 3.4 units tall and a Roblox avatar about 5 studs).
 
 ### Controls
-Hold left mouse to fire (every weapon fires while held, like Unity), **R** reload, **1–5**, scroll wheel
+Hold left mouse to fire (every weapon fires while held, like Unity), **R** reload, **1–3**, scroll wheel
 (up: next, down: previous) or tap **Q** to swap; hold **Q** (gamepad **Y**, or the Swap touch button) for
-0.75 s to open the weapon wheel (click a weapon, or point the left stick and press **A**; **Q** again
-closes it). Hold **G** to cook a grenade and release to throw, hold **E** at a health pack or weapon to buy,
+0.75 s to open the weapon wheel (click a slot, press the D-pad toward it, or point the left stick and
+press **A**; **Q** again closes it). As in Unity you carry the Pistol, grenades and two bought weapons
+(`Config.WeaponSlots`): buying a third replaces the one in hand, or the first if the Pistol is in hand.
+The Pistol is never replaced. Hold **G** to cook a grenade and release to throw, hold **E** at a health pack or weapon to buy,
 **B** for the store. Gamepad and touch buttons are bound too.
 
 The first-person blasters play their Unity Animator clips (fire, reload, out of ammo, the sniper's bolt):
