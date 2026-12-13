@@ -831,82 +831,6 @@ local function moveBoss(enemy: Enemy, dt: number)
 	end
 end
 
--- Cubes don't collide with each other (physics collisions would let them climb onto each other and
--- jam doorways), so overlapping ones are pushed apart sideways a little each frame instead, like
--- Unity's NavMeshAgent avoidance. The boss isn't pushed. Neighbours are found through a grid.
-local SEPARATION_RATE = 10 -- share of an overlap removed per second
-local SEPARATION_MAX = 0.4 -- Unity units a cube can be pushed per frame
-local SEPARATION_CELL = 2.4 -- Unity units: the biggest regular cube
-local grid: { [number]: { Enemy } } = {}
-local pushes: { [Enemy]: Vector3 } = {}
-
-local function cellKey(cx: number, cz: number): number
-	return (cx + 32768) * 65536 + (cz + 32768)
-end
-
-local function separate(list: { Enemy }, dt: number)
-	local cell = U(SEPARATION_CELL)
-	table.clear(grid)
-	table.clear(pushes)
-	for _, e in list do
-		if enemies[e.Model] and e.Def.Id ~= "BossCube" then
-			local p = e.Root.Position
-			local key = cellKey(math.floor(p.X / cell), math.floor(p.Z / cell))
-			local bucket = grid[key]
-			if not bucket then
-				bucket = {}
-				grid[key] = bucket
-			end
-			table.insert(bucket, e)
-		end
-	end
-	for _, bucket in grid do
-		for _, e in bucket do
-			local p = e.Root.Position
-			local cx, cz = math.floor(p.X / cell), math.floor(p.Z / cell)
-			local push = Vector3.zero
-			for dx = -1, 1 do
-				for dz = -1, 1 do
-					local near = grid[cellKey(cx + dx, cz + dz)]
-					if near then
-						for _, o in near do
-							if o ~= e then
-								local d = p - o.Root.Position
-								local apart = (e.Root.Size.X + o.Root.Size.X) / 2
-								if math.abs(d.Y) < apart then
-									local flat = Vector3.new(d.X, 0, d.Z)
-									local dist = flat.Magnitude
-									if dist < apart then
-										-- Exactly on top of each other: split them in a random direction.
-										local dir = if dist > 0.01 then flat / dist else Vector3.new(math.random() - 0.5, 0, math.random() - 0.5).Unit
-										push += dir * ((apart - dist) / 2)
-									end
-								end
-							end
-						end
-					end
-				end
-			end
-			if push.Magnitude > 0.01 then
-				pushes[e] = push
-			end
-		end
-	end
-	local rate = math.min(1, dt * SEPARATION_RATE)
-	local most = U(SEPARATION_MAX)
-	for e, push in pushes do
-		local step = push * rate
-		if step.Magnitude > most then
-			step = step.Unit * most
-		end
-		local root = e.Root
-		-- Not into a wall.
-		if not workspace:Raycast(root.Position, step.Unit * (root.Size.X / 2 + step.Magnitude), losParams) then
-			root.CFrame += step
-		end
-	end
-end
-
 -- Contact: OnTriggerEnter with a player destroys the cube and damages the player.
 -- `roots`: each active player's root part, looked up once per frame.
 local function checkContact(enemy: Enemy, players: { Player }, roots: { BasePart }): boolean
@@ -1012,7 +936,6 @@ function EnemyService.Start()
 				end
 			end
 		end
-		separate(list, dt)
 	end)
 end
 
