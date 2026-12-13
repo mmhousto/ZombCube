@@ -731,6 +731,20 @@ local function think(enemy: Enemy, players: { Player }, now: number)
 	end
 end
 
+-- A wall (anything steeper than a walkable slope) ahead of the cube at height y within `look`:
+-- three rays, from its middle and both sides, so a corner it would catch on is seen too.
+local function wallAhead(root: BasePart, y: number, dir: Vector3, look: number): RaycastResult?
+	local side = Vector3.new(-dir.Z, 0, dir.X) * (root.Size.X * 0.45)
+	local origin = Vector3.new(root.Position.X, y, root.Position.Z)
+	for _, offset in { Vector3.zero, side, -side } do
+		local hit = workspace:Raycast(origin + offset, dir * look, losParams)
+		if hit and hit.Normal.Y <= 0.7 then
+			return hit
+		end
+	end
+	return nil
+end
+
 -- How far up the top of whatever is just ahead (at `ahead`) is, from `bottom`; nil if there's
 -- nothing to stand on within `reach`.
 local function ledgeHeight(ahead: Vector3, bottom: number, reach: number): number?
@@ -751,15 +765,15 @@ local function canGoOver(enemy: Enemy, wall: RaycastResult, dir: Vector3, bottom
 	end
 	local root = enemy.Root
 	local size = root.Size.Y
-	local reach = size / 2 + U(1)
-	local up = workspace:Raycast(root.Position, Vector3.new(0, U(MAX_OVER) + size, 0), losParams)
-	local ceiling = if up then up.Position.Y else root.Position.Y + U(MAX_OVER) + size
+	local reach = size * 0.75 + U(1)
+	-- The ceiling over the wall's face (not over the cube, which may stand under an overhang).
+	local face = Vector3.new(wall.Position.X, root.Position.Y, wall.Position.Z) - dir * 0.2
+	local up = workspace:Raycast(face, Vector3.new(0, U(MAX_OVER) + size, 0), losParams)
+	local ceiling = if up then up.Position.Y else face.Y + U(MAX_OVER) + size
 	local result = false
 	local y = bottom + size * 0.5
 	while y + size < ceiling - 0.1 and y - bottom <= U(MAX_OVER) do
-		local origin = Vector3.new(root.Position.X, y, root.Position.Z)
-		if not workspace:Raycast(origin, dir * reach, losParams)
-			and not workspace:Raycast(origin + Vector3.new(0, size * 0.9, 0), dir * reach, losParams) then
+		if not wallAhead(root, y, dir, reach) and not wallAhead(root, y + size * 0.9, dir, reach) then
 			result = true
 			break
 		end
@@ -793,13 +807,12 @@ local function negotiate(enemy: Enemy, now: number)
 	dir = dir.Unit
 	local half = size / 2
 	local bottom = root.Position.Y - half - hum.HipHeight
-	local look = half + U(0.6)
-	-- Something in the way at foot height?
-	local foot = Vector3.new(root.Position.X, bottom + 0.3, root.Position.Z)
-	local blocked = workspace:Raycast(foot, dir * look, losParams)
-	if blocked and blocked.Normal.Y > 0.7 then
-		blocked = nil -- a slope it can walk up (stair ramps, ...)
-	end
+	-- Far enough to see a wall met at an angle (a corner reaches out to half * sqrt 2) before it
+	-- stops the cube.
+	local look = half * 1.45 + U(0.6)
+	-- Something in the way at foot height? (Walkable slopes such as stair ramps don't count.)
+	local foot = bottom + 0.3
+	local blocked = wallAhead(root, foot, dir, look)
 	local speed = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude
 	if speed < hum.WalkSpeed * 0.2 then
 		enemy.StuckSince = enemy.StuckSince or now
@@ -810,23 +823,19 @@ local function negotiate(enemy: Enemy, now: number)
 	if stuck and not blocked then
 		-- A ridge lower than the foot ray (the Theatre's Stage Lip, door sills, trims) can still
 		-- catch a cube: it only floats HipHeight off the floor. Look right at floor level.
-		blocked = workspace:Raycast(Vector3.new(root.Position.X, bottom + 0.03, root.Position.Z), dir * look, losParams)
-		if blocked and blocked.Normal.Y > 0.7 then
-			blocked = nil
-		end
+		blocked = wallAhead(root, bottom + 0.03, dir, look)
 	end
-	local forced = (now < enemy.ForcedUntil or enemy.Direct) and now >= enemy.RouteOnlyUntil
-	if forced and stuck and not blocked then
-		-- Caught on something its feet don't see: look for it higher up.
-		local mid = Vector3.new(root.Position.X, bottom + size * 0.5, root.Position.Z)
-		blocked = workspace:Raycast(mid, dir * look, losParams)
-			or workspace:Raycast(mid + Vector3.new(0, size * 0.4, 0), dir * look, losParams)
+	-- Taking shortcuts: stuck for a while, a much shorter way straight, or a level where the cubes
+	-- always go straight over walls (ClimbWalls).
+	local forced = (now < enemy.ForcedUntil or enemy.Direct or climbWalls) and now >= enemy.RouteOnlyUntil
+	if forced and not blocked then
+		-- Something its feet don't see (an overhanging ledge, a raised box): look higher up.
+		blocked = wallAhead(root, bottom + size * 0.5, dir, look) or wallAhead(root, bottom + size * 0.9, dir, look)
 	end
 
 	if enemy.Climbing then
 		-- Keep climbing while the wall is still there, then step forward onto the top.
-		local chest = Vector3.new(root.Position.X, bottom + size * 0.5, root.Position.Z)
-		local wall = workspace:Raycast(chest, dir * look, losParams) or workspace:Raycast(foot, dir * look, losParams)
+		local wall = wallAhead(root, bottom + size * 0.5, dir, look) or wallAhead(root, foot, dir, look)
 		local climbable = wall ~= nil and wall.Instance:GetAttribute("NoClimb") ~= true
 		-- Pressed against something overhead (a ceiling or overhang): it isn't getting over this way.
 		local head = workspace:Raycast(root.Position, Vector3.new(0, half + U(0.3), 0), losParams)
@@ -849,13 +858,18 @@ local function negotiate(enemy: Enemy, now: number)
 	local grounded = hum.FloorMaterial ~= Enum.Material.Air
 	local ahead = (if blocked then blocked.Position else root.Position + dir * look) + dir * 0.2
 	local rise = ledgeHeight(ahead, bottom, size * 1.6)
+	local close = blocked == nil or blocked.Distance <= half + U(0.6)
 	if rise and rise > 0.05 and rise <= size * 0.45 and grounded and not noClimb then
+		if not close then
+			return -- a step a little way ahead: lift onto it once there
+		end
 		-- A step (stairs, kerbs): lift onto it.
 		root.CFrame += Vector3.new(0, rise + 0.05, 0) + dir * 0.2
 	elseif not (enemy.Shortcut or forced) or noClimb then
 		return -- a normal route goes around it (or it's an outer wall)
-	elseif rise and rise > 0.05 and grounded then
-		-- Shortcut, up to about its own height: hop.
+	elseif rise and rise > 0.05 and rise <= size * 0.75 and grounded then
+		-- Shortcut, a low ledge or box: hop. (Anything taller is climbed: a hop against a wall
+		-- about the cube's height catches its edge and drops back.)
 		hum.JumpPower = math.sqrt(2 * workspace.Gravity * (rise + 0.5))
 		hum.Jump = true
 	elseif blocked and not canGoOver(enemy, blocked, dir, bottom, now) then
