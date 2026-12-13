@@ -135,7 +135,7 @@ The Luau here hasn't been run in Studio yet. Before publishing, play-test in Stu
 These tools only exist in Studio: the server never creates them in a live game, and it checks
 every request itself. A game that used them isn't saved to your profile.
 
-- **Dev panel:** press Play, then **F7**. Pick a level, jump to wave 49 or 50 (or any wave),
+- **Dev panel:** press Play, then click **Dev (K)** under Stats, or press **K**. Pick a level, jump to wave 49 or 50 (or any wave),
   spawn the boss now, drop it to 5 health to test the kill by shooting, kill it, clear the
   cubes, or turn on god mode.
 - **Automatic boss test:** select **Workspace**, add a boolean attribute `BossSmokeTest` set to

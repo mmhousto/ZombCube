@@ -1,12 +1,12 @@
 --!strict
--- Studio-only dev panel (F7) for the server's DevService: pick a level, jump to a wave, spawn or
+-- Studio-only dev panel (Dev button, K or F7) for the server's DevService: pick a level, jump to a wave, spawn or
 -- kill the boss, god mode. Only shown when the server made the "Dev" remote, which it does only
 -- in Studio; the server checks every request itself.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ContextActionService = game:GetService("ContextActionService")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local Levels = require(ReplicatedStorage.Shared.Levels)
 local UI = require(script.Parent.UI)
@@ -21,6 +21,7 @@ function DevController.Start()
 		local remotes = ReplicatedStorage:WaitForChild("Remotes")
 		local remote = remotes:WaitForChild("Dev", 10)
 		if not remote or not remote:IsA("RemoteFunction") then
+			warn("[Dev] no Dev remote from the server: the dev panel is off (see DevService in Output)")
 			return
 		end
 		local dev = remote :: RemoteFunction
@@ -56,7 +57,7 @@ function DevController.Start()
 			order += 1
 			return order
 		end
-		UI.Label(panel, { Text = "DEV (Studio only) - F7", Size = UDim2.new(1, 0, 0, 20), TextColor3 = UI.Orange, LayoutOrder = nextOrder() })
+		UI.Label(panel, { Text = "DEV (Studio only) - K", Size = UDim2.new(1, 0, 0, 20), TextColor3 = UI.Orange, LayoutOrder = nextOrder() })
 		local status = UI.Label(panel, { Text = "Not saved to your profile", Size = UDim2.new(1, 0, 0, 18), LayoutOrder = 1000 })
 
 		local busy = false
@@ -143,12 +144,24 @@ function DevController.Start()
 		-- Modal: while the panel is open the mouse is free even in first person.
 		row({ { "God mode", act("God") } })[1].Modal = true
 
+		-- A button under Stats, and K (F7 is a media key on many keyboards without Fn).
+		local function toggle()
+			panel.Visible = not panel.Visible
+		end
+		UI.MenuButton(gui, {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -20, 0, 104),
+			Size = UDim2.new(0, 110, 0, 40),
+			Text = "Dev (K)",
+		}, toggle)
 		gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-		UserInputService.InputBegan:Connect(function(input, processed)
-			if not processed and input.KeyCode == Enum.KeyCode.F7 then
-				panel.Visible = not panel.Visible
+		ContextActionService:BindAction("ZC_Dev", function(_, state)
+			if state == Enum.UserInputState.Begin then
+				toggle()
 			end
-		end)
+			return Enum.ContextActionResult.Sink
+		end, false, Enum.KeyCode.K, Enum.KeyCode.F7)
+		print("[Dev] Studio dev panel ready: click Dev or press K")
 	end)
 end
 

@@ -4,7 +4,7 @@
 -- checked again on the server. A game that used them is kept out of saved profiles
 -- (GameState.DevGame).
 --
--- 1. Dev panel (Play mode, F7): pick a level, jump to a wave, spawn or kill the boss, god mode.
+-- 1. Dev panel (Play mode; the Dev button or K): pick a level, jump to a wave, spawn or kill the boss, god mode.
 -- 2. Boss smoke test (Run mode, no players): set the Workspace attribute BossSmokeTest = true
 --    and press Run. For every level and every boss spawn point it spawns the boss, checks it
 --    hovers at its height over the floor (as in Unity), that the roof lifts, that it can path
