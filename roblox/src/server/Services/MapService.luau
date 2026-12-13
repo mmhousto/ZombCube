@@ -271,6 +271,11 @@ local function collectRoof()
 	end
 end
 
+-- The parts LiftRoof moves, with their resting CFrames (for the boss smoke test).
+function MapService.RoofParts(): { { part: BasePart, rest: CFrame } }
+	return table.clone(roofParts)
+end
+
 function MapService.LiftRoof(off: boolean)
 	if off then
 		collectRoof()

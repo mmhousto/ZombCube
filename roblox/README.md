@@ -129,3 +129,21 @@ These need the Unity Editor or your Roblox account, so they couldn't be done fro
 The Luau here hasn't been run in Studio yet. Before publishing, play-test in Studio (solo, and
 **Test → Clients and Servers** with 2–4 players) and run a linter such as
 [selene](https://github.com/Kampfkarren/selene) (`selene src`) or [luau-lsp](https://github.com/JohnnyMorganz/luau-lsp).
+
+## Testing the boss (Studio only)
+
+These tools only exist in Studio: the server never creates them in a live game, and it checks
+every request itself. A game that used them isn't saved to your profile.
+
+- **Dev panel:** press Play, then **F7**. Pick a level, jump to wave 49 or 50 (or any wave),
+  spawn the boss now, drop it to 5 health to test the kill by shooting, kill it, clear the
+  cubes, or turn on god mode.
+- **Automatic boss test:** select **Workspace**, add a boolean attribute `BossSmokeTest` set to
+  true, and press **Run** (F8, not Play). For every level and every boss spawn point it spawns
+  the boss and checks that it lands on the floor and stays there, isn't stuck in a wall, lifts
+  the roof, can walk to the player spawns, and that killing it fires the death signals, clears
+  the boss bar and brings the roof back. The results are printed in Output as PASS, WARN or FAIL
+  per level, and kept in the Workspace attribute `BossSmokeTestResult`. Remove the attribute
+  before you publish (it's ignored outside Studio anyway).
+
+  The boss's attacks need a player to aim at, so check those by hand with the dev panel.

@@ -326,6 +326,16 @@ end
 
 -- Game lifecycle ---------------------------------------------------------------------------
 
+-- Starts the next wave whenever this one's cubes are all gone (bosses don't hold it up).
+local function watchWaves(token: number)
+	while token == gameToken do
+		task.wait(0.25)
+		if GameState.Phase == "Playing" and not countingDown and not spawning and EnemyService.CountRegular() == 0 then
+			nextWave(token)
+		end
+	end
+end
+
 function GameService.StartGame(levelId: string)
 	gameToken += 1
 	local token = gameToken
@@ -349,20 +359,51 @@ function GameService.StartGame(levelId: string)
 	cubesToSpawn = math.max(1, #Players:GetPlayers()) * W.StartCubesPerPlayer
 	armorChance = W.ArmorChanceStart
 
+	GameState.DevGame = false
+	table.clear(GameState.God)
 	for _, player in Players:GetPlayers() do
 		GameState.NewRun(player)
 		task.spawn(spawnCharacter, player)
 	end
 
 	task.spawn(countdownThenSpawn, token)
-	task.spawn(function()
-		while token == gameToken do
-			task.wait(0.25)
-			if GameState.Phase == "Playing" and not countingDown and not spawning and EnemyService.CountRegular() == 0 then
-				nextWave(token)
-			end
+	task.spawn(watchWaves, token)
+end
+
+-- Studio dev tools (DevService) -------------------------------------------------------------
+
+-- Ends this wave and starts `wave` after the usual countdown, with that wave's cube count and
+-- armor chance (as if every wave before it had been played).
+function GameService.DevJumpToWave(wave: number)
+	if GameState.Phase ~= "Playing" and GameState.Phase ~= "Countdown" then
+		return
+	end
+	gameToken += 1
+	local token = gameToken
+	countingDown, spawning = false, false
+	EnemyService.ClearAll()
+	cubesToSpawn = math.max(1, #Players:GetPlayers()) * W.StartCubesPerPlayer
+	armorChance = W.ArmorChanceStart
+	for round = 1, wave - 1 do
+		cubesToSpawn += cubesToSpawn // round
+		if round > 5 then
+			armorChance += W.ArmorChancePerWave
 		end
-	end)
+	end
+	GameState.Wave = wave
+	GameState.SetGlobal("Wave", wave)
+	GameState.FireWaveStarted()
+	respawnDowned()
+	task.spawn(countdownThenSpawn, token)
+	task.spawn(watchWaves, token)
+end
+
+-- Spawns a boss now, where boss waves spawn one.
+function GameService.DevSpawnBoss(): boolean
+	if GameState.Phase ~= "Playing" and GameState.Phase ~= "Countdown" or EnemyService.Boss() then
+		return false
+	end
+	return EnemyService.Spawn("BossCube", pickSpawn(MapService.BossSpawns())) ~= nil
 end
 
 function GameService.GameOver()

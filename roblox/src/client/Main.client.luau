@@ -38,3 +38,4 @@ require(Controllers.SoundController).Start()
 require(Controllers.MovementController).Start()
 require(Controllers.EnergyController).Start()
 require(Controllers.PickupController).Start()
+require(Controllers.DevController).Start() -- Studio only

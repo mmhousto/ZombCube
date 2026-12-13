@@ -304,6 +304,25 @@ function EnemyService.HitByProjectile(hitPart: BasePart, shooter: Player?): (Hit
 	return "Killed", enemy
 end
 
+-- The boss, if one is alive.
+function EnemyService.Boss(): Enemy?
+	for _, e in enemies do
+		if e.Def.Id == "BossCube" then
+			return e
+		end
+	end
+	return nil
+end
+
+-- Studio dev tools: sets the boss's remaining health.
+function EnemyService.SetBossHealth(health: number)
+	local boss = EnemyService.Boss()
+	if boss then
+		boss.Health = health
+		GameState.SetGlobal("BossHealth", health)
+	end
+end
+
 -- Regular cubes within `radius` studs of a point (bosses aren't tagged "Enemy" in Unity).
 function EnemyService.InRadius(position: Vector3, radius: number): { Enemy }
 	local list = {}
@@ -337,6 +356,19 @@ function EnemyService.ClearAll()
 	local list = {}
 	for _, e in enemies do
 		table.insert(list, e)
+	end
+	for _, e in list do
+		remove(e)
+	end
+end
+
+-- Studio dev tools: removes every cube but the boss (no dupes, no points).
+function EnemyService.ClearRegular()
+	local list = {}
+	for _, e in enemies do
+		if e.Def.Id ~= "BossCube" then
+			table.insert(list, e)
+		end
 	end
 	for _, e in list do
 		remove(e)

@@ -38,6 +38,9 @@ local GameState = {
 	Chill = Config.Coop.Chill, -- this game's mode: Chill, or Hard (voted for at game over)
 	Runs = {} :: { [Player]: Run },
 	MapRoot = nil :: Model?,
+	-- Studio dev tools (DevService) were used in this game: nothing from it is saved to profiles.
+	DevGame = false,
+	God = {} :: { [Player]: boolean }, -- Studio dev tools: players who take no damage
 }
 
 local waveStarted = Instance.new("BindableEvent")
@@ -131,7 +134,7 @@ function GameState.AddPoints(player: Player?, amount: number)
 	end
 	run.Points += amount
 	local profile = DataService.Get(player)
-	if profile then
+	if profile and not GameState.DevGame then
 		profile.Stats.TotalPointsEarned += amount
 	end
 	player:SetAttribute("Score", run.Points)
@@ -147,7 +150,7 @@ function GameState.CubeEliminated(player: Player?)
 		player:SetAttribute("RunCubes", run.CubesEliminated)
 	end
 	local profile = DataService.Get(player)
-	if profile then
+	if profile and not GameState.DevGame then
 		profile.Stats.CubesEliminated += 1
 		StatsService.Check(player)
 	end
@@ -190,7 +193,7 @@ function GameState.ActivePlayers(): { Player }
 end
 
 function GameState.DamagePlayer(player: Player, amount: number)
-	if GameState.Phase ~= "Playing" and GameState.Phase ~= "Countdown" then
+	if GameState.Phase ~= "Playing" and GameState.Phase ~= "Countdown" or GameState.God[player] then
 		return
 	end
 	local hum = GameState.Humanoid(player)
@@ -204,6 +207,12 @@ function GameState.BankRun(player: Player, skipSave: boolean?)
 	local run = GameState.Runs[player]
 	local profile = DataService.Get(player)
 	if not run or not profile then
+		return
+	end
+	if GameState.DevGame then
+		-- A Studio test game (waves skipped, god mode, ...): keep it out of the saved profile.
+		run.Points = 0
+		run.ShotsFired = 0
 		return
 	end
 	profile.Points += run.Points
