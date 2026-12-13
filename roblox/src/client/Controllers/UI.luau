@@ -79,8 +79,8 @@ end
 -- Screen scaling, like Unity's CanvasScaler: the HUD and menus are laid out in pixels for a
 -- 1280 x 720 screen and shrink on smaller ones (phones), never grow. Each element whose size is in
 -- pixels gets a UIScale, and its offset from the screen edge it's placed against shrinks by the same
--- amount, so the layout keeps its shape. Elements sized as a fraction of the screen (full-screen
--- backdrops) are left alone and the elements inside them are scaled instead.
+-- amount, so the layout keeps its shape. Elements sized as a fraction of the screen both ways
+-- (full-screen backdrops) are left alone and the elements inside them are scaled instead.
 
 local REFERENCE = Vector2.new(1280, 720)
 
@@ -109,8 +109,10 @@ function UI.AutoScale(gui: LayerCollector, minScale: number?)
 		if not obj:IsA("GuiObject") or obj:FindFirstChild("AutoScale") then
 			return
 		end
+		-- Only containers sized to the screen both ways (full-screen backdrops) are looked into;
+		-- anything else, even sized to the screen one way (the wave label's height), is scaled.
 		local size = obj.Size
-		if size.X.Scale ~= 0 or size.Y.Scale ~= 0 then
+		if size.X.Scale ~= 0 and size.Y.Scale ~= 0 then
 			for _, child in obj:GetChildren() do
 				track(child)
 			end
