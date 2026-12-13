@@ -21,6 +21,7 @@ local CombatService = {}
 
 local MAX_ORIGIN_OFFSET = 8 -- studs between the claimed muzzle and the character's head
 local FIRE_JITTER = 0.1 -- seconds of network jitter tolerated on fire rate
+local SWAP_GAP = 0.05 -- seconds: quicker swaps than fast scrolling are ignored
 
 local function validVector(v: any): boolean
 	return typeof(v) == "Vector3" and v.X == v.X and v.Y == v.Y and v.Z == v.Z and v.Magnitude < 1e6
@@ -217,6 +218,7 @@ function CombatService.Reload(player: Player)
 		return
 	end
 	run.Reloading = true
+	w.ReloadUntil = os.clock() + Config.ReloadSeconds -- swapping away and back doesn't skip it
 	local weaponId = run.Current
 	local total = w.Clip + w.Reserve
 	w.Clip = math.min(clipSize, total)
@@ -236,11 +238,23 @@ local function swap(player: Player, weaponId: any)
 		return
 	end
 	local w = run.Weapons[weaponId]
-	if not w or not w.Owned or run.Current == weaponId then
+	local now = os.clock()
+	if not w or not w.Owned or run.Current == weaponId or now < run.NextSwap then
 		return
 	end
+	run.NextSwap = now + SWAP_GAP
 	run.Current = weaponId
-	run.Reloading = false
+	-- Still reloading if this weapon's reload hasn't run its time (the clip was filled at its start).
+	local left = (w.ReloadUntil or 0) - os.clock()
+	run.Reloading = left > 0
+	if left > 0 then
+		task.delay(left, function()
+			if GameState.Runs[player] == run and run.Current == weaponId and os.clock() >= (w.ReloadUntil or 0) then
+				run.Reloading = false
+				GameState.Sync(player)
+			end
+		end)
+	end
 	GameState.Sync(player)
 end
 

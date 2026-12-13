@@ -158,6 +158,7 @@ function PickupService.GiveWeapon(player: Player, run: GameState.Run, weaponId: 
 	w.Owned = true
 	w.Clip = def.ClipSize or -1
 	w.Reserve += amount
+	w.ReloadUntil = nil -- a fresh clip
 	run.Current = weaponId
 	run.Reloading = false
 	GameState.Sync(player)

@@ -10,7 +10,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local DataService = require(script.Parent.DataService)
 local StatsService = require(script.Parent.StatsService)
 
-export type WeaponState = { Owned: boolean, Clip: number, Reserve: number }
+export type WeaponState = { Owned: boolean, Clip: number, Reserve: number, ReloadUntil: number? }
 
 export type Run = {
 	Points: number, -- this game's score; spent on health packs and weapons
@@ -21,6 +21,7 @@ export type Run = {
 	Grenades: number,
 	NextFire: number,
 	NextGrenade: number,
+	NextSwap: number, -- os.clock(): swaps faster than this are ignored (each one replicates attributes)
 	Reloading: boolean,
 	FireRateDivisor: number, -- FullyAuto power-up halves fire time per pickup
 	FullAutoEnds: { number },
@@ -110,6 +111,7 @@ function GameState.NewRun(player: Player): Run
 		Grenades = Config.Grenade.StartCount,
 		NextFire = 0,
 		NextGrenade = 0,
+		NextSwap = 0,
 		Reloading = false,
 		FireRateDivisor = 1,
 		FullAutoEnds = {},
