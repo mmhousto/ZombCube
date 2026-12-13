@@ -235,7 +235,7 @@ local function spawnOne(kind: string, armorFromWave: number?)
 		task.wait(if GameState.Phase == "BossPause" then 0.25 else 1)
 	end
 	local armored = armorFromWave ~= nil and GameState.Wave > armorFromWave and math.random() >= 1 - armorChance
-	EnemyService.Spawn(kind, pickSpawn(MapService.EnemySpawns()), armored)
+	EnemyService.Spawn(kind, EnemyService.FreeSpot(pickSpawn(MapService.EnemySpawns()), kind), armored)
 end
 
 local function spawnWave(token: number)
@@ -244,8 +244,8 @@ local function spawnWave(token: number)
 	local spawned = 0
 	local function yieldSometimes()
 		spawned += 1
-		if spawned % 10 == 0 then
-			task.wait() -- spread big waves over a few frames
+		if spawned % 3 == 0 then
+			task.wait(0.05) -- spread waves out a little, so cubes can move off the spawn points
 		end
 	end
 

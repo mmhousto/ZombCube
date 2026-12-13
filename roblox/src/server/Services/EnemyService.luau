@@ -350,6 +350,69 @@ function EnemyService.InRadius(position: Vector3, radius: number): { Enemy }
 	return list
 end
 
+-- A spot near `center` (a spawn point, on the floor) where a `kind` cube can spawn without
+-- landing inside another cube or a wall: the point itself if it's clear, else the clearest of
+-- some random points around it on the same floor. Cubes don't collide with each other, so ones
+-- spawned on the same spot would move as one stack.
+local SPREAD_RADIUS = 8 -- Unity units around the spawn point
+local SPREAD_TRIES = 16
+function EnemyService.FreeSpot(center: Vector3, kind: string): Vector3
+	local def = Config.Enemies[kind]
+	local mapRoot = GameState.MapRoot
+	if not def or not mapRoot then
+		return center
+	end
+	local size = U(def.Size)
+	local rayParams = RaycastParams.new()
+	rayParams.FilterType = Enum.RaycastFilterType.Include
+	rayParams.FilterDescendantsInstances = { mapRoot }
+	rayParams.RespectCanCollide = true
+	local overlap = OverlapParams.new()
+	overlap.FilterType = Enum.RaycastFilterType.Include
+	overlap.FilterDescendantsInstances = { mapRoot }
+	overlap.RespectCanCollide = true
+
+	-- How crowded a spot is: 0 when clear; nil if a cube can't stand there.
+	local function crowding(spot: Vector3): number?
+		local body = CFrame.new(spot + Vector3.new(0, size / 2 + 0.1, 0))
+		if #workspace:GetPartBoundsInBox(body, Vector3.one * size * 0.9, overlap) > 0 then
+			return nil -- in a wall
+		end
+		local n = 0
+		for _, e in enemies do
+			local d = e.Root.Position - body.Position
+			local apart = (size + e.Root.Size.X) / 2
+			if math.abs(d.Y) < apart and Vector3.new(d.X, 0, d.Z).Magnitude < apart * 1.1 then
+				n += 1
+			end
+		end
+		return n
+	end
+
+	local best, bestCrowd = center, crowding(center) or math.huge
+	if bestCrowd == 0 then
+		return center
+	end
+	for _ = 1, SPREAD_TRIES do
+		local angle = math.random() * math.pi * 2
+		local r = U(SPREAD_RADIUS) * math.sqrt(math.random())
+		local guess = center + Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r)
+		-- Onto the floor there, close to the spawn point's height (not up on a ledge or down a hole).
+		local hit = workspace:Raycast(guess + Vector3.new(0, U(3), 0), Vector3.new(0, -U(6), 0), rayParams)
+		if hit and hit.Normal.Y > 0.7 then
+			local spot = hit.Position
+			local crowd = crowding(spot)
+			if crowd and crowd < bestCrowd then
+				best, bestCrowd = spot, crowd
+				if crowd == 0 then
+					break
+				end
+			end
+		end
+	end
+	return best
+end
+
 function EnemyService.CountRegular(): number
 	local n = 0
 	for _, e in enemies do
