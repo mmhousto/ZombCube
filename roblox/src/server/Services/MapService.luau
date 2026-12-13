@@ -218,20 +218,23 @@ end
 
 -- Parts the cubes go through but players don't: doors (Arena's "Door", "Door__3_", Spaceship's
 -- "Hangar Door", Theatre's "Fire Door East", "Entrance Doors", ...; not their frames or floor
--- stripes), the Theatre's seat rows (cubes wedged between them) and its Stage Lip trim (cubes
--- caught on it coming off the stage). They join the Doors collision group, which doesn't collide
+-- stripes), the Theatre's seat rows (cubes wedged between them: they walk over a thinner
+-- stand-in for the seats instead, see addSeatCollider) and its Stage Lip trim (cubes caught on it
+-- coming off the stage). They join the Doors collision group, which doesn't collide
 -- with Enemies (EnemyService's raycasts use that group too, so cubes see through them), and
 -- routes may pass through them.
 local function isDoor(p: BasePart): boolean
 	local name = string.lower(p.Name)
 	if string.find(name, "%f[%a]seat") or string.find(name, "%f[%a]lip%f[%A]") or string.sub(name, -4) == " lip" then
-		return true -- "Seats Row 1 West Back", "Circle Seats 2 East Seat", "Stage Lip"
+		return true -- "Seats Row 1 West Back", "... Seat", "... Arm Ends", "Stage Lip"
 	end
 	return string.find(name, "%f[%a]door") ~= nil -- "Fire Door", "Door__3_"; not "Indoor"
 		and string.find(name, "frame", 1, true) == nil
 		and string.find(name, "stripe", 1, true) == nil
 end
 
+-- Cube-only colliders live in Workspace.CubeRamps (collision group CubeRamps): stairs ramps and
+-- seat rows (addSeatCollider).
 -- Stairs are a smooth ramp for the cubes: an invisible slab over each staircase, laid on the
 -- steps' edges and run down to the floor in front, that only cubes collide with (collision group
 -- CubeRamps). Players walk the steps as before, and shots pass through (Projectiles and the
@@ -415,6 +418,35 @@ local function addRamp(root: Instance, stairs: { BasePart }, folder: Folder)
 	ramp.Parent = folder
 end
 
+-- A seat row's bottom ("Seats Row 1 West Seat", "Circle Seats 2 East Seat") for the cubes: a
+-- cube-only box as tall as the seat cushion but only SEAT_DEPTH of its depth, centred on it.
+-- Cubes step up onto it and walk over the rows, and have more room between them. The real seat,
+-- armrests and backrest are passable for cubes (isDoor); players collide with them as before.
+local SEAT_DEPTH = 0.6
+
+local function isSeatBottom(p: BasePart): boolean
+	local name = string.lower(p.Name)
+	return string.find(name, "%f[%a]seat") ~= nil and string.sub(name, -5) == " seat"
+end
+
+local function addSeatCollider(seat: BasePart, folder: Folder)
+	local size = seat.Size
+	-- A row is long and shallow: its depth is the shorter of its flat sides.
+	local shrunk = if size.X >= size.Z
+		then Vector3.new(size.X, size.Y, size.Z * SEAT_DEPTH)
+		else Vector3.new(size.X * SEAT_DEPTH, size.Y, size.Z)
+	local box = Instance.new("Part")
+	box.Name = "Cube Seat"
+	box.Anchored = true
+	box.CanTouch = false
+	box.Transparency = 1
+	box.CastShadow = false
+	box.CollisionGroup = "CubeRamps"
+	box.Size = shrunk
+	box.CFrame = seat.CFrame
+	box.Parent = folder
+end
+
 local function buildRamps(root: Instance)
 	if not PhysicsService:IsCollisionGroupRegistered("CubeRamps") then
 		PhysicsService:RegisterCollisionGroup("CubeRamps")
@@ -436,6 +468,11 @@ local function buildRamps(root: Instance)
 	(folder :: Folder):ClearAllChildren()
 	for _, stairs in staircases(root) do
 		addRamp(root, stairs, folder :: Folder)
+	end
+	for _, d in root:GetDescendants() do
+		if d:IsA("BasePart") and isSeatBottom(d) then
+			addSeatCollider(d, folder :: Folder)
+		end
 	end
 end
 
