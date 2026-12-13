@@ -344,7 +344,7 @@ function GameService.StartGame(levelId: string)
 	EnemyService.ClearAll()
 
 	local level = MapService.Load(levelId)
-	EnemyService.SetClimbWalls(level.ClimbWalls == true)
+	EnemyService.SetClimbWalls(level.ClimbWalls == true, level.ClimbOuterWalls == true)
 	PickupService.Load(level)
 
 	GameState.SetGlobal("Chill", GameState.Chill)

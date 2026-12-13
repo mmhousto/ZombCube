@@ -28,6 +28,7 @@ local Arena = {
 	Weapons = Layout.Weapons,
 	Lighting = { Ambient = Color3.fromRGB(120, 120, 130), Brightness = 2, ClockTime = 14 },
 	ClimbWalls = true, -- the cubes are too big for its doorways
+	ClimbOuterWalls = true, -- after a player who got up on them
 }
 
 -- Unity-unit bounds of the playable area (all spawn points lie inside it).
@@ -69,7 +70,7 @@ local function wall(parent: Instance, name: string, a: Vector3, b: Vector3)
 	local lo, hi = a:Min(b), a:Max(b)
 	p.Size = hi - lo
 	p.Position = (lo + hi) / 2
-	p:SetAttribute("NoClimb", true) -- the cubes don't climb out of the arena
+	p:SetAttribute("NoClimb", true) -- climbed only toward a player up there (ClimbOuterWalls)
 	p.Parent = parent
 end
 

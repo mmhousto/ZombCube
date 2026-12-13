@@ -7,7 +7,8 @@
 -- steps up low ledges such as stairs. It walks normal paths first; only when there's no walking
 -- route to the player (a "safe spot") does it take shortcuts, hopping onto ledges up to about its
 -- height and climbing anything taller. It never climbs a part with the attribute NoClimb (the
--- levels' outer walls, see Levels/Imported.luau). On levels with ClimbWalls (the Arena, whose
+-- levels' outer walls, see Levels/Imported.luau), except on levels with ClimbOuterWalls (the
+-- Arena) toward a player standing up on one. On levels with ClimbWalls (the Arena, whose
 -- doorways are too narrow for the cubes) it skips routes and goes straight over any wall. A cube
 -- that stays in one spot too long (caught on something) takes shortcuts for a while, too. It only
 -- climbs a wall it can get over (not one up to the ceiling or too tall); meeting one it can't, it
@@ -64,6 +65,7 @@ local partToEnemy: { [BasePart]: Enemy } = {}
 local folder: Folder
 local frozen = false
 local climbWalls = false
+local climbOuterWalls = false
 local computingPaths = 0
 local MAX_PATH_JOBS = 6
 local THINK_INTERVAL = 0.25
@@ -465,9 +467,11 @@ function EnemyService.SetFrozen(value: boolean)
 	end
 end
 
--- Whether the cubes go straight over walls on this level (Level.ClimbWalls) instead of routing.
-function EnemyService.SetClimbWalls(value: boolean)
+-- Whether the cubes go straight over walls on this level (Level.ClimbWalls) instead of routing,
+-- and whether they may climb its outer walls toward a player up high (Level.ClimbOuterWalls).
+function EnemyService.SetClimbWalls(value: boolean, outer: boolean?)
 	climbWalls = value
+	climbOuterWalls = outer == true
 end
 
 -- The cube a part belongs to (its body, armor or shield), or nil.
@@ -745,6 +749,19 @@ local function wallAhead(root: BasePart, y: number, dir: Vector3, look: number):
 	return nil
 end
 
+-- Whether a cube may not climb this part: a NoClimb (outer) wall, unless the level lets cubes climb
+-- those toward a player standing well above the cube (up on the wall).
+local function noClimb(enemy: Enemy, wall: Instance): boolean
+	if wall:GetAttribute("NoClimb") ~= true then
+		return false
+	end
+	if not climbOuterWalls then
+		return true
+	end
+	local goal = enemy.Goal
+	return not (goal and goal.Y > enemy.Root.Position.Y + enemy.Root.Size.Y)
+end
+
 -- How far up the top of whatever is just ahead (at `ahead`) is, from `bottom`; nil if there's
 -- nothing to stand on within `reach`.
 local function ledgeHeight(ahead: Vector3, bottom: number, reach: number): number?
@@ -757,7 +774,7 @@ end
 -- there's room for the cube between it and whatever is overhead (a wall up to the ceiling has none).
 -- Feels up the wall's face with rays until they pass over it. Remembered for a moment per wall.
 local function canGoOver(enemy: Enemy, wall: RaycastResult, dir: Vector3, bottom: number, now: number): boolean
-	if wall.Instance:GetAttribute("NoClimb") == true then
+	if noClimb(enemy, wall.Instance) then
 		return false
 	end
 	if enemy.OverWall == wall.Instance and now - enemy.OverTime < 2 then
@@ -836,7 +853,7 @@ local function negotiate(enemy: Enemy, now: number)
 	if enemy.Climbing then
 		-- Keep climbing while the wall is still there, then step forward onto the top.
 		local wall = wallAhead(root, bottom + size * 0.5, dir, look) or wallAhead(root, foot, dir, look)
-		local climbable = wall ~= nil and wall.Instance:GetAttribute("NoClimb") ~= true
+		local climbable = wall ~= nil and not noClimb(enemy, wall.Instance)
 		-- Pressed against something overhead (a ceiling or overhang): it isn't getting over this way.
 		local head = workspace:Raycast(root.Position, Vector3.new(0, half + U(0.3), 0), losParams)
 		if climbable and head and now - enemy.ClimbStart > 0.3 then
@@ -854,18 +871,18 @@ local function negotiate(enemy: Enemy, now: number)
 	if not blocked and not stuck then
 		return
 	end
-	local noClimb = blocked ~= nil and blocked.Instance:GetAttribute("NoClimb") == true
+	local outerWall = blocked ~= nil and noClimb(enemy, blocked.Instance)
 	local grounded = hum.FloorMaterial ~= Enum.Material.Air
 	local ahead = (if blocked then blocked.Position else root.Position + dir * look) + dir * 0.2
 	local rise = ledgeHeight(ahead, bottom, size * 1.6)
 	local close = blocked == nil or blocked.Distance <= half + U(0.6)
-	if rise and rise > 0.05 and rise <= size * 0.45 and grounded and not noClimb then
+	if rise and rise > 0.05 and rise <= size * 0.45 and grounded and not outerWall then
 		if not close then
 			return -- a step a little way ahead: lift onto it once there
 		end
 		-- A step (stairs, kerbs): lift onto it.
 		root.CFrame += Vector3.new(0, rise + 0.05, 0) + dir * 0.2
-	elseif not (enemy.Shortcut or forced) or noClimb then
+	elseif not (enemy.Shortcut or forced) or outerWall then
 		return -- a normal route goes around it (or it's an outer wall)
 	elseif rise and rise > 0.05 and rise <= size * 0.75 and grounded then
 		-- Shortcut, a low ledge or box: hop. (Anything taller is climbed: a hop against a wall
