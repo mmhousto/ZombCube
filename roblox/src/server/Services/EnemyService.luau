@@ -786,6 +786,14 @@ local function negotiate(enemy: Enemy, now: number)
 		enemy.StuckSince = nil
 	end
 	local stuck = enemy.StuckSince ~= nil and now - enemy.StuckSince > 0.5
+	if stuck and not blocked then
+		-- A ridge lower than the foot ray (the Theatre's Stage Lip, door sills, trims) can still
+		-- catch a cube: it only floats HipHeight off the floor. Look right at floor level.
+		blocked = workspace:Raycast(Vector3.new(root.Position.X, bottom + 0.03, root.Position.Z), dir * look, losParams)
+		if blocked and blocked.Normal.Y > 0.7 then
+			blocked = nil
+		end
+	end
 	local forced = now < enemy.ForcedUntil and now >= enemy.RouteOnlyUntil
 	if forced and stuck and not blocked then
 		-- Caught on something its feet don't see: look for it higher up.
