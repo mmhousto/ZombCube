@@ -7,8 +7,8 @@
 -- 1. Dev panel (Play mode, F7): pick a level, jump to a wave, spawn or kill the boss, god mode.
 -- 2. Boss smoke test (Run mode, no players): set the Workspace attribute BossSmokeTest = true
 --    and press Run. For every level and every boss spawn point it spawns the boss, checks it
---    lands and stays on the floor, that the roof lifts, that it can path to the player spawns,
---    kills it and checks the death signals, the boss bar and that the roof comes back.
+--    hovers at its height over the floor (as in Unity), that the roof lifts, that it can path
+--    to the player spawns, kills it and checks the death signals, the boss bar and that the roof comes back.
 --    Results go to the Output window and the Workspace attribute BossSmokeTestResult.
 
 local PathfindingService = game:GetService("PathfindingService")
@@ -112,6 +112,24 @@ local function rayParams(): RaycastParams
 	return params
 end
 
+-- The floor under a point: the first solid map part below it that isn't part of the roof.
+local function floorUnder(position: Vector3): number?
+	local params = rayParams()
+	params.RespectCanCollide = true
+	local origin = position
+	for _ = 1, 8 do
+		local hit = workspace:Raycast(origin, Vector3.new(0, -U(200), 0), params)
+		if not hit then
+			return nil
+		end
+		if not MapService.IsRoof(hit.Instance) then
+			return hit.Position.Y
+		end
+		origin = hit.Position - Vector3.new(0, 0.05, 0)
+	end
+	return nil
+end
+
 local function testSpawn(report: Report, level: Levels.Level, index: number, at: Vector3, playerSpawns: { Vector3 })
 	local tag = `spawn {index}`
 	local function fail(msg: string)
@@ -144,21 +162,21 @@ local function testSpawn(report: Report, level: Levels.Level, index: number, at:
 
 	task.wait(SETTLE_WAIT)
 
-	-- Landed and staying put.
+	-- Hovering at its height above the floor (BossCube's NavMeshAgent base offset).
+	local floorY: number? = nil
 	if not root:IsDescendantOf(workspace) then
 		fail("boss disappeared before it was killed")
 	else
 		local mapRoot = GameState.MapRoot :: Model
-		local mapCf, mapSize = mapRoot:GetBoundingBox()
-		local mapBottom = mapCf.Position.Y - mapSize.Y / 2
-		if root.Position.Y < mapBottom then
-			fail(`fell through the map (y {math.floor(root.Position.Y)}, map bottom {math.floor(mapBottom)})`)
-		elseif math.abs(root.AssemblyLinearVelocity.Y) > 2 then
-			fail(`still falling after {SETTLE_WAIT}s (vy {math.floor(root.AssemblyLinearVelocity.Y)})`)
+		if not root.Anchored then
+			fail("boss isn't anchored: it would fall")
 		end
-		local hit = workspace:Raycast(root.Position, Vector3.new(0, -(size / 2 + U(2)), 0), rayParams())
-		if not hit then
+		floorY = floorUnder(root.Position)
+		local hover = U(Config.Boss.HoverHeight)
+		if not floorY then
 			fail("no floor under the boss")
+		elseif math.abs(root.Position.Y - floorY - hover) > U(5) then
+			fail(`hovers {math.floor(root.Position.Y - floorY)} studs above the floor; expected {math.floor(hover)}`)
 		end
 		-- Spawned inside a wall: it would be stuck there.
 		local overlap = OverlapParams.new()
@@ -169,8 +187,9 @@ local function testSpawn(report: Report, level: Levels.Level, index: number, at:
 		if #inside > 0 then
 			warnf(`overlaps {inside[1]:GetFullName()} ({#inside} part(s))`)
 		end
-		if (at - root.Position).Magnitude > size * 2 then
-			warnf(`moved {math.floor((at - root.Position).Magnitude)} studs from its spawn with no players`)
+		local drift = Vector3.new(at.X - root.Position.X, 0, at.Z - root.Position.Z).Magnitude
+		if drift > size * 2 then
+			warnf(`moved {math.floor(drift)} studs from its spawn with no players`)
 		end
 	end
 
@@ -191,7 +210,8 @@ local function testSpawn(report: Report, level: Levels.Level, index: number, at:
 	end
 
 	-- Can it walk to the players? (Levels with ClimbWalls go over walls instead.)
-	if root:IsDescendantOf(workspace) then
+	if root:IsDescendantOf(workspace) and floorY then
+		local start = Vector3.new(root.Position.X, floorY + 1, root.Position.Z)
 		for i, target in playerSpawns do
 			local path = PathfindingService:CreatePath({
 				AgentRadius = size / 2,
@@ -200,7 +220,7 @@ local function testSpawn(report: Report, level: Levels.Level, index: number, at:
 				WaypointSpacing = 6,
 			})
 			local ok = pcall(function()
-				path:ComputeAsync(root.Position, target)
+				path:ComputeAsync(start, target)
 			end)
 			local points = if ok and path.Status == Enum.PathStatus.Success then path:GetWaypoints() else {}
 			local last = points[#points]
@@ -261,6 +281,10 @@ local function smokeTest()
 	local lines = {}
 	local failed = 0
 	for _, level in Levels.List do
+		if #Players:GetPlayers() > 0 then
+			table.insert(lines, "[BossSmokeTest] stopped: a player joined")
+			break
+		end
 		local report: Report = { level = level.Id, fails = {}, warns = {}, notes = {} }
 		local ok, err = pcall(function()
 			EnemyService.ClearAll()
@@ -308,6 +332,9 @@ local function smokeTest()
 		end
 	end
 	workspace:SetAttribute("BossSmokeTestResult", table.concat(lines, "\n"))
+	if #Players:GetPlayers() > 0 then
+		GameService.StartGame(Levels.List[1].Id) -- someone joined mid-test: give them a real game
+	end
 end
 
 function DevService.Start()
@@ -330,10 +357,15 @@ function DevService.Start()
 		GameState.God[player] = nil
 	end)
 
+	-- Run (F8) only: in Play a player joins and the test would fight the real game for the map.
 	if workspace:GetAttribute("BossSmokeTest") == true then
-		task.delay(2, function()
+		if not RunService:IsRunMode() or RunService:IsClient() then
+			warn("[BossSmokeTest] skipped: press Run (F8), not Play. The attribute does nothing in Play.")
+			return
+		end
+		task.delay(3, function()
 			if #Players:GetPlayers() > 0 then
-				warn("[BossSmokeTest] skipped: use Run (F8), not Play; it needs a server with no players")
+				warn("[BossSmokeTest] skipped: a player is in the game. Press Run (F8), not Play.")
 				return
 			end
 			smokeTest()

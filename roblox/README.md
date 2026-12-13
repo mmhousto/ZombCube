@@ -139,8 +139,8 @@ every request itself. A game that used them isn't saved to your profile.
   spawn the boss now, drop it to 5 health to test the kill by shooting, kill it, clear the
   cubes, or turn on god mode.
 - **Automatic boss test:** select **Workspace**, add a boolean attribute `BossSmokeTest` set to
-  true, and press **Run** (F8, not Play). For every level and every boss spawn point it spawns
-  the boss and checks that it lands on the floor and stays there, isn't stuck in a wall, lifts
+  true, and press **Run** (F8, not Play; in Play the attribute is ignored). For every level and every boss spawn point it spawns
+  the boss and checks that it hovers at its Unity height over the floor, isn't stuck in a wall, lifts
   the roof, can walk to the player spawns, and that killing it fires the death signals, clears
   the boss bar and brings the roof back. The results are printed in Output as PASS, WARN or FAIL
   per level, and kept in the Workspace attribute `BossSmokeTestResult`. Remove the attribute

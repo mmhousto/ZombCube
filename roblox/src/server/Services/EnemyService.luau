@@ -20,6 +20,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local GameState = require(script.Parent.GameState)
+local MapService = require(script.Parent.MapService)
 local Projectiles = require(script.Parent.Projectiles)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
@@ -52,6 +53,7 @@ export type Enemy = {
 	OverWall: Instance?, -- the last wall checked by canGoOver, and the answer
 	OverResult: boolean,
 	OverTime: number,
+	Aim: Vector3?, -- the boss looks at this (BossCube: transform.LookAt(target))
 }
 
 local EnemyService = {}
@@ -132,7 +134,8 @@ function EnemyService.Spawn(kind: string, position: Vector3, armored: boolean?):
 	local model = Instance.new("Model")
 	model.Name = kind
 
-	local cf = CFrame.new(position + Vector3.new(0, size / 2, 0))
+	local isBoss = kind == "BossCube"
+	local cf = CFrame.new(position + Vector3.new(0, if isBoss then U(Config.Boss.HoverHeight) else size / 2, 0))
 	local root = part("HumanoidRootPart", Vector3.one * size, def.Color, cf, model)
 	root.Material = if def.Glow then Enum.Material.Neon else Enum.Material.SmoothPlastic
 	addFace(root, def)
@@ -217,9 +220,15 @@ function EnemyService.Spawn(kind: string, position: Vector3, armored: boolean?):
 
 	partToEnemy[root] = enemy
 	enemies[model] = enemy
+	if isBoss then
+		-- It hovers (moved by moveBoss, not physics), so nothing can knock it down.
+		root.Anchored = true
+	end
 	model.Parent = folder
-	root:SetNetworkOwner(nil)
-	if kind == "BossCube" then
+	if not isBoss then
+		root:SetNetworkOwner(nil)
+	end
+	if isBoss then
 		bossSpawned:Fire()
 	end
 	return enemy
@@ -378,7 +387,7 @@ end
 function EnemyService.SetFrozen(value: boolean)
 	frozen = value
 	for _, e in enemies do
-		e.Root.Anchored = value
+		e.Root.Anchored = value or e.Def.Id == "BossCube"
 	end
 end
 
@@ -416,6 +425,10 @@ local function requestPath(enemy: Enemy, target: Vector3)
 	end
 	enemy.Computing = true
 	computingPaths += 1
+	-- The boss's route is worked out on the floor below it.
+	local start = if enemy.Def.Id == "BossCube"
+		then enemy.Root.Position - Vector3.new(0, U(Config.Boss.HoverHeight), 0)
+		else enemy.Root.Position
 	task.spawn(function()
 		local size = enemy.Root.Size.X
 		local path = PathfindingService:CreatePath({
@@ -425,7 +438,7 @@ local function requestPath(enemy: Enemy, target: Vector3)
 			WaypointSpacing = 6,
 		})
 		local ok = pcall(function()
-			path:ComputeAsync(enemy.Root.Position, target)
+			path:ComputeAsync(start, target)
 		end)
 		computingPaths -= 1
 		enemy.Computing = false
@@ -491,8 +504,12 @@ local function think(enemy: Enemy, players: { Player }, now: number)
 		return
 	end
 	local target = targetRoot.Position
+	local isBoss = enemy.Def.Id == "BossCube"
+	if isBoss then
+		enemy.Aim = target
+	end
 
-	if enemy.Def.Id == "BossCube" and now >= enemy.NextAttack then
+	if isBoss and now >= enemy.NextAttack then
 		enemy.NextAttack = now + Config.Boss.AttackInterval
 		bossAttack(enemy, targetRoot)
 	end
@@ -511,10 +528,15 @@ local function think(enemy: Enemy, players: { Player }, now: number)
 		walkTo(enemy, target)
 		return
 	end
-	-- As wide as the cube, so a corner it would catch on counts as in the way.
-	local hit = workspace:Spherecast(from, enemy.Root.Size.X * 0.45, target - from, losParams)
+	-- As wide as the cube, so a corner it would catch on counts as in the way. The boss looks
+	-- across at its own height, where it flies.
+	local toward = if isBoss then Vector3.new(target.X, from.Y, target.Z) - from else target - from
+	local hit = workspace:Spherecast(from, enemy.Root.Size.X * 0.45, toward, losParams)
+	if hit and isBoss and MapService.IsRoof(hit.Instance) then
+		hit = nil -- the roof lifting past it
+	end
 	-- Straight at them when they're in sight and about level; anything higher needs a route.
-	if not hit and math.abs(target.Y - from.Y) < enemy.Root.Size.Y then
+	if not hit and (isBoss or math.abs(target.Y - from.Y) < enemy.Root.Size.Y) then
 		enemy.Path = nil
 		enemy.Shortcut = false
 		walkTo(enemy, target)
@@ -676,6 +698,69 @@ local function negotiate(enemy: Enemy, now: number)
 	end
 end
 
+-- The height of the floor under the boss (skipping the roof parts lifting past it and anything
+-- you can walk through), or nil if there's none within reach.
+local function floorBelow(position: Vector3): number?
+	local origin = position
+	local reach = U(Config.Boss.HoverHeight) + U(40)
+	for _ = 1, 8 do
+		local hit = workspace:Raycast(origin, Vector3.new(0, -reach, 0), losParams)
+		if not hit then
+			return nil
+		end
+		local p = hit.Instance
+		if not (MapService.IsRoof(p) or (p:IsA("BasePart") and not p.CanCollide)) then
+			return hit.Position.Y
+		end
+		reach -= origin.Y - hit.Position.Y + 0.05
+		origin = hit.Position - Vector3.new(0, 0.05, 0)
+	end
+	return nil
+end
+
+-- Whether the boss can fly from `from` along `step` (walls stop it; the lifting roof doesn't).
+local function bossClear(enemy: Enemy, from: Vector3, step: Vector3): boolean
+	local hit = workspace:Spherecast(from, enemy.Root.Size.X * 0.45, step, losParams)
+	return hit == nil or MapService.IsRoof(hit.Instance)
+end
+
+-- BossCube: a NavMeshAgent with a base offset, so it glides at a fixed height above the floor
+-- toward its goal and turns to look at the player. Runs every frame.
+local function moveBoss(enemy: Enemy, dt: number)
+	local root = enemy.Root
+	local pos = root.Position
+	local goal = enemy.Goal
+	if goal then
+		local flat = Vector3.new(goal.X - pos.X, 0, goal.Z - pos.Z)
+		local dist = flat.Magnitude
+		if dist > 0.1 then
+			local step = flat.Unit * math.min(dist, enemy.Humanoid.WalkSpeed * dt)
+			if bossClear(enemy, pos, step) then
+				pos += step
+			else
+				-- Slide along the wall instead of stopping dead.
+				local hit = workspace:Spherecast(pos, root.Size.X * 0.45, step, losParams)
+				local n = if hit then Vector3.new(hit.Normal.X, 0, hit.Normal.Z) else Vector3.zero
+				local slide = step - n * step:Dot(n)
+				if slide.Magnitude > 0.01 and bossClear(enemy, pos, slide) then
+					pos += slide
+				end
+			end
+		end
+	end
+	local floor = floorBelow(pos)
+	if floor then
+		local want = floor + U(Config.Boss.HoverHeight)
+		pos = Vector3.new(pos.X, pos.Y + (want - pos.Y) * math.min(1, dt * Config.Boss.HoverClimbRate), pos.Z)
+	end
+	local aim = enemy.Aim
+	if aim and (aim - pos).Magnitude > 0.5 then
+		root.CFrame = CFrame.lookAt(pos, aim)
+	else
+		root.CFrame = root.CFrame.Rotation + pos
+	end
+end
+
 -- Contact: OnTriggerEnter with a player destroys the cube and damages the player.
 -- `roots`: each active player's root part, looked up once per frame.
 local function checkContact(enemy: Enemy, players: { Player }, roots: { BasePart }): boolean
@@ -747,7 +832,7 @@ function EnemyService.Start()
 
 	local frame = 0
 	local list: { Enemy } = {}
-	RunService.Heartbeat:Connect(function()
+	RunService.Heartbeat:Connect(function(dt)
 		local active = GameState.Phase == "Playing" or GameState.Phase == "Countdown"
 		if frozen or not active then
 			return
@@ -774,7 +859,9 @@ function EnemyService.Start()
 				end
 				-- Getting over things: half the cubes each frame (about 30 times a second each),
 				-- which halves the raycasts; a climbing cube is steered every frame.
-				if enemy.Climbing or (i + frame) % 2 == 0 then
+				if enemy.Def.Id == "BossCube" then
+					moveBoss(enemy, dt)
+				elseif enemy.Climbing or (i + frame) % 2 == 0 then
 					negotiate(enemy, now)
 				end
 			end

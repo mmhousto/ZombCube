@@ -158,6 +158,10 @@ Config.Boss = {
 	BaseHealth = 500, -- 500 + players * 500
 	HealthPerPlayer = 500,
 	FirstAttackDelay = 2,
+	-- It hovers: NavMeshAgent.baseOffset 2.5 on a cube scaled 25 puts its centre this many units
+	-- above the floor (BossCube.prefab), moving along the floor's route below it.
+	HoverHeight = 62.5,
+	HoverClimbRate = 4, -- how quickly it follows the floor's height (stairs, ramps): share per second
 	AttackInterval = 3,
 	ProjectileForce = 50, -- AddForce(direction * 50, Acceleration) => direction * 50 * 0.02 units/s
 	BlastRadius = 8,

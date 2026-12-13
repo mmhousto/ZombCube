@@ -17,6 +17,7 @@ local LIFT_SECONDS = 2.5 -- BossRoof.LiftSeconds
 
 local current: Levels.Level? = nil
 local roofParts: { { part: BasePart, rest: CFrame } } = {}
+local roofSet: { [Instance]: boolean } = {}
 
 -- Level models left in Workspace (the 3D Importer puts imports there) are unanchored, so they fall
 -- and pile up under the real map. The game loads levels from ServerStorage, so take them out of
@@ -212,6 +213,7 @@ function MapService.Load(levelId: string): Levels.Level
 	Lighting.ClockTime = level.Lighting.ClockTime
 
 	table.clear(roofParts)
+	table.clear(roofSet)
 	current = level
 	return level
 end
@@ -266,9 +268,16 @@ local function collectRoof()
 			end
 		end
 	end
+	table.clear(roofSet)
 	for p in found do
 		table.insert(roofParts, { part = p, rest = p.CFrame })
+		roofSet[p] = true
 	end
+end
+
+-- Whether a part is one of the roof parts lifted for the boss.
+function MapService.IsRoof(part: Instance): boolean
+	return roofSet[part] == true
 end
 
 -- The parts LiftRoof moves, with their resting CFrames (for the boss smoke test).
