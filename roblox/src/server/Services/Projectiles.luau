@@ -74,6 +74,10 @@ function Projectiles.Spawn(spec: Spec): number
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local ignore = table.clone(Projectiles.IgnoreFolders)
+	local ramps = workspace:FindFirstChild("CubeRamps") -- invisible, for the cubes only (MapService)
+	if ramps then
+		table.insert(ignore, ramps)
+	end
 	for _, inst in spec.Ignore or {} do
 		table.insert(ignore, inst)
 	end

@@ -216,15 +216,227 @@ local function publishMinimap(root: Instance)
 	(value :: StringValue).Value = HttpService:JSONEncode(shapes)
 end
 
--- Doors (Arena's "Door", "Door__3_", Spaceship's "Hangar Door", Theatre's "Fire Door East",
--- "Entrance Doors", ...; not their frames or floor stripes): the cubes go through them, players
--- don't. They join the Doors collision group, which doesn't collide with Enemies (EnemyService's
--- raycasts use that group too, so cubes see through them), and routes may pass through them.
+-- Parts the cubes go through but players don't: doors (Arena's "Door", "Door__3_", Spaceship's
+-- "Hangar Door", Theatre's "Fire Door East", "Entrance Doors", ...; not their frames or floor
+-- stripes), the Theatre's seat rows (cubes wedged between them) and its Stage Lip trim (cubes
+-- caught on it coming off the stage). They join the Doors collision group, which doesn't collide
+-- with Enemies (EnemyService's raycasts use that group too, so cubes see through them), and
+-- routes may pass through them.
 local function isDoor(p: BasePart): boolean
 	local name = string.lower(p.Name)
+	if string.find(name, "%f[%a]seat") or string.find(name, "%f[%a]lip%f[%A]") or string.sub(name, -4) == " lip" then
+		return true -- "Seats Row 1 West Back", "Circle Seats 2 East Seat", "Stage Lip"
+	end
 	return string.find(name, "%f[%a]door") ~= nil -- "Fire Door", "Door__3_"; not "Indoor"
 		and string.find(name, "frame", 1, true) == nil
 		and string.find(name, "stripe", 1, true) == nil
+end
+
+-- Stairs are a smooth ramp for the cubes: an invisible slab over each staircase, laid on the
+-- steps' edges and run down to the floor in front, that only cubes collide with (collision group
+-- CubeRamps). Players walk the steps as before, and shots pass through (Projectiles and the
+-- client renderer ignore Workspace.CubeRamps). Staircases are found from the parts named "Step"
+-- ("Step 1_2", ...) or "Stairs" (not rails): touching parts form one staircase, and its slope
+-- comes from a plane fitted to its surface.
+local RAMP_THICKNESS = 1 -- Unity units
+local rampFolder: Folder? = nil
+
+local function isStep(p: BasePart): boolean
+	local name = p.Name
+	return (string.match(name, "^Step%f[%W]") ~= nil or string.find(name, "Stairs", 1, true) ~= nil)
+		and string.find(name, "Rail", 1, true) == nil
+end
+
+local function worldBounds(p: BasePart): (Vector3, Vector3)
+	local cf, half = p.CFrame, p.Size / 2
+	local e = Vector3.new(
+		math.abs(cf.RightVector.X) * half.X + math.abs(cf.UpVector.X) * half.Y + math.abs(cf.LookVector.X) * half.Z,
+		math.abs(cf.RightVector.Y) * half.X + math.abs(cf.UpVector.Y) * half.Y + math.abs(cf.LookVector.Y) * half.Z,
+		math.abs(cf.RightVector.Z) * half.X + math.abs(cf.UpVector.Z) * half.Y + math.abs(cf.LookVector.Z) * half.Z
+	)
+	return cf.Position - e, cf.Position + e
+end
+
+-- Groups touching step parts into staircases.
+local function staircases(root: Instance): { { BasePart } }
+	local steps: { BasePart } = {}
+	local lo: { Vector3 } = {}
+	local hi: { Vector3 } = {}
+	for _, d in root:GetDescendants() do
+		if d:IsA("BasePart") and d.CanCollide and isStep(d) then
+			table.insert(steps, d)
+			local a, b = worldBounds(d)
+			table.insert(lo, a)
+			table.insert(hi, b)
+		end
+	end
+	local parent: { number } = {}
+	for i = 1, #steps do
+		parent[i] = i
+	end
+	local function find(i: number): number
+		while parent[i] ~= i do
+			parent[i] = parent[parent[i]]
+			i = parent[i]
+		end
+		return i
+	end
+	local gap = Config.U(0.3)
+	for i = 1, #steps do
+		for j = i + 1, #steps do
+			local a1, b1, a2, b2 = lo[i], hi[i], lo[j], hi[j]
+			if a1.X <= b2.X + gap and a2.X <= b1.X + gap and a1.Y <= b2.Y + gap and a2.Y <= b1.Y + gap
+				and a1.Z <= b2.Z + gap and a2.Z <= b1.Z + gap then
+				parent[find(i)] = find(j)
+			end
+		end
+	end
+	local byRoot: { [number]: { BasePart } } = {}
+	for i, p in steps do
+		local r = find(i)
+		byRoot[r] = byRoot[r] or {}
+		table.insert(byRoot[r], p)
+	end
+	local out = {}
+	for _, list in byRoot do
+		table.insert(out, list)
+	end
+	return out
+end
+
+local function addRamp(root: Instance, stairs: { BasePart }, folder: Folder)
+	local minV, maxV = Vector3.one * math.huge, -Vector3.one * math.huge
+	for _, p in stairs do
+		local a, b = worldBounds(p)
+		minV, maxV = minV:Min(a), maxV:Max(b)
+	end
+	-- Sample the staircase's surface from above.
+	local only = RaycastParams.new()
+	only.FilterType = Enum.RaycastFilterType.Include
+	only.FilterDescendantsInstances = stairs
+	local spacing = Config.U(0.25)
+	local nx = math.clamp(math.floor((maxV.X - minV.X) / spacing), 2, 32)
+	local nz = math.clamp(math.floor((maxV.Z - minV.Z) / spacing), 2, 32)
+	local samples: { Vector3 } = {}
+	for i = 0, nx do
+		for j = 0, nz do
+			local x = minV.X + (maxV.X - minV.X) * (0.02 + 0.96 * i / nx)
+			local z = minV.Z + (maxV.Z - minV.Z) * (0.02 + 0.96 * j / nz)
+			local hit = workspace:Raycast(Vector3.new(x, maxV.Y + 1, z), Vector3.new(0, -(maxV.Y - minV.Y + 2), 0), only)
+			if hit and hit.Normal.Y > 0.7 then
+				table.insert(samples, hit.Position)
+			end
+		end
+	end
+	if #samples < 6 then
+		return
+	end
+	-- Least-squares plane y = my + b (x - mx) + c (z - mz).
+	local mx, my, mz = 0, 0, 0
+	for _, s in samples do
+		mx += s.X
+		my += s.Y
+		mz += s.Z
+	end
+	mx, my, mz = mx / #samples, my / #samples, mz / #samples
+	local sxx, szz, sxz, sxy, szy = 0, 0, 0, 0, 0
+	for _, s in samples do
+		local x, y, z = s.X - mx, s.Y - my, s.Z - mz
+		sxx += x * x
+		szz += z * z
+		sxz += x * z
+		sxy += x * y
+		szy += z * y
+	end
+	local det = sxx * szz - sxz * sxz
+	if math.abs(det) < 1e-6 then
+		return
+	end
+	local b = (szz * sxy - sxz * szy) / det
+	local c = (sxx * szy - sxz * sxy) / det
+	local k = math.sqrt(b * b + c * c) -- rise per stud
+	if k < 0.15 or k > 1.5 then
+		return -- flat (a landing) or a wall, not a flight of steps
+	end
+	local u = Vector3.new(b, 0, c) / k -- uphill
+	local w = Vector3.new(-u.Z, 0, u.X)
+	-- Lift the plane onto the steps' edges, and find the flight's extent along and across it.
+	local lift = 0
+	local sMin, sMax, tMin, tMax, top = math.huge, -math.huge, math.huge, -math.huge, -math.huge
+	for _, s in samples do
+		local x, z = s.X - mx, s.Z - mz
+		lift = math.max(lift, s.Y - (my + b * x + c * z))
+		local along, across = x * u.X + z * u.Z, x * w.X + z * w.Z
+		sMin, sMax = math.min(sMin, along), math.max(sMax, along)
+		tMin, tMax = math.min(tMin, across), math.max(tMax, across)
+		top = math.max(top, s.Y)
+	end
+	local y0 = my + lift
+	local function at(along: number, across: number): Vector3
+		return Vector3.new(mx, 0, mz) + u * along + w * across + Vector3.new(0, y0 + k * along, 0)
+	end
+	-- The floor in front of the flight (not the steps themselves).
+	local floorParams = RaycastParams.new()
+	floorParams.FilterType = Enum.RaycastFilterType.Include
+	floorParams.FilterDescendantsInstances = { root }
+	floorParams.RespectCanCollide = true
+	local front = at(sMin, (tMin + tMax) / 2) - u * Config.U(0.5)
+	local origin = Vector3.new(front.X, maxV.Y + 1, front.Z)
+	local floorY = minV.Y
+	for _ = 1, 8 do
+		local hit = workspace:Raycast(origin, Vector3.new(0, -(maxV.Y - minV.Y) - Config.U(10), 0), floorParams)
+		if not hit then
+			break
+		end
+		if not table.find(stairs, hit.Instance :: BasePart) then
+			floorY = hit.Position.Y
+			break
+		end
+		origin = hit.Position - Vector3.new(0, 0.05, 0)
+	end
+	local sLow = (floorY - y0) / k
+	local sHigh = math.min(sMax, (top - y0) / k)
+	if sHigh - sLow < Config.U(1) then
+		return
+	end
+	local mid = (tMin + tMax) / 2
+	local low, high = at(sLow, mid), at(sHigh, mid)
+	local thickness = Config.U(RAMP_THICKNESS)
+	local ramp = Instance.new("Part")
+	ramp.Name = "Cube Ramp"
+	ramp.Anchored = true
+	ramp.CanTouch = false
+	ramp.Transparency = 1
+	ramp.CastShadow = false
+	ramp.CollisionGroup = "CubeRamps"
+	ramp.Size = Vector3.new(tMax - tMin, thickness, (high - low).Magnitude)
+	-- Up the slope, its top face on the line along the steps' edges.
+	ramp.CFrame = CFrame.lookAt((low + high) / 2, high) * CFrame.new(0, -thickness / 2, 0)
+	ramp.Parent = folder
+end
+
+local function buildRamps(root: Instance)
+	if not PhysicsService:IsCollisionGroupRegistered("CubeRamps") then
+		PhysicsService:RegisterCollisionGroup("CubeRamps")
+	end
+	for _, g in PhysicsService:GetRegisteredCollisionGroups() do
+		if g.name ~= "Enemies" then
+			PhysicsService:CollisionGroupSetCollidable("CubeRamps", g.name, false)
+		end
+	end
+	PhysicsService:CollisionGroupSetCollidable("CubeRamps", "Enemies", true)
+	local folder = rampFolder
+	if not folder or not folder.Parent then
+		local f = Instance.new("Folder")
+		f.Name = "CubeRamps"
+		f.Parent = workspace
+		folder = f
+		rampFolder = f
+	end
+	(folder :: Folder):ClearAllChildren()
+	for _, stairs in staircases(root) do
+		addRamp(root, stairs, folder :: Folder)
+	end
 end
 
 local function openDoorsToCubes(root: Instance)
@@ -258,7 +470,8 @@ function MapService.Load(levelId: string): Levels.Level
 	level.Build(root)
 	openDoorsToCubes(root)
 	publishMinimap(root)
-	root.Parent = workspace
+	root.Parent = workspace -- the ramps are found by raycasting the steps
+	buildRamps(root)
 	GameState.MapRoot = root
 	GameState.LevelId = level.Id
 	GameState.SetGlobal("Level", level.DisplayName)

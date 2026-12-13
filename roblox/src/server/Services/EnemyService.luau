@@ -43,6 +43,7 @@ export type Enemy = {
 	NextAttack: number,
 	Climbing: boolean,
 	Shortcut: boolean, -- no walking route to the target: hop and climb
+	Direct: boolean, -- the walking route is much longer than going straight: go straight, hopping up and dropping down
 	Goal: Vector3?, -- where it's walking to (Humanoid.MoveDirection isn't set for MoveTo)
 	Spot: Vector3, -- where it was when it last made real progress
 	SpotTime: number,
@@ -72,6 +73,8 @@ local STUCK_TIME = 2.5 -- seconds in about the same spot before a cube takes sho
 local STUCK_DISTANCE = 2 -- Unity units it must move to count as progress
 local FORCED_TIME = 6 -- seconds of shortcuts once stuck
 local MAX_OVER = 20 -- Unity units: the highest wall a cube will climb
+local DIRECT_RATIO = 1.5 -- a route this many times longer than the straight line...
+local DIRECT_MARGIN = 6 -- ... plus this (Unity units) makes a cube go straight instead
 local ROUTE_ONLY_TIME = 6 -- seconds of routes only after meeting a wall it can't get over
 
 local bossDied = Instance.new("BindableEvent")
@@ -177,6 +180,7 @@ function EnemyService.Spawn(kind: string, position: Vector3, armored: boolean?):
 		NextAttack = 0,
 		Climbing = false,
 		Shortcut = false,
+		Direct = false,
 		Goal = nil,
 		Spot = position,
 		SpotTime = os.clock(),
@@ -528,9 +532,21 @@ local function requestPath(enemy: Enemy, target: Vector3)
 			-- it as far as it goes, then take shortcuts.
 			local last = points[#points]
 			enemy.Shortcut = last == nil or (last - target).Magnitude > math.max(U(3), size)
+			-- Much shorter to go straight (up onto the stage, off a ledge, ...) and not too high to
+			-- hop up: go straight. Not just after it met a wall it couldn't get over (routeOnly).
+			local length = 0
+			for i = 2, #points do
+				length += (points[i] - points[i - 1]).Magnitude
+			end
+			local straight = (target - start).Magnitude
+			enemy.Direct = not enemy.Shortcut
+				and os.clock() >= enemy.RouteOnlyUntil
+				and length > straight * DIRECT_RATIO + U(DIRECT_MARGIN)
+				and target.Y - start.Y <= size * 1.5
 		else
 			enemy.Path = nil
 			enemy.Shortcut = true
+			enemy.Direct = false
 		end
 	end)
 end
@@ -698,6 +714,10 @@ local function think(enemy: Enemy, players: { Player }, now: number)
 	if stale then
 		requestPath(enemy, target)
 	end
+	if enemy.Direct and now >= enemy.RouteOnlyUntil then
+		walkTo(enemy, target)
+		return
+	end
 	local path = enemy.Path
 	if path and path[enemy.PathIndex] then
 		local wp = path[enemy.PathIndex]
@@ -752,6 +772,7 @@ end
 -- Gives up on shortcuts for a while and goes back to routing round (a wall it can't get over).
 local function routeOnly(enemy: Enemy, now: number)
 	enemy.Climbing = false
+	enemy.Direct = false
 	enemy.ForcedUntil = 0
 	enemy.RouteOnlyUntil = now + ROUTE_ONLY_TIME
 	enemy.PathTime = 0 -- ask for a fresh route on the next think
@@ -794,7 +815,7 @@ local function negotiate(enemy: Enemy, now: number)
 			blocked = nil
 		end
 	end
-	local forced = now < enemy.ForcedUntil and now >= enemy.RouteOnlyUntil
+	local forced = (now < enemy.ForcedUntil or enemy.Direct) and now >= enemy.RouteOnlyUntil
 	if forced and stuck and not blocked then
 		-- Caught on something its feet don't see: look for it higher up.
 		local mid = Vector3.new(root.Position.X, bottom + size * 0.5, root.Position.Z)

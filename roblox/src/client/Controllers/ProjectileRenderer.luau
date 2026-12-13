@@ -210,7 +210,7 @@ local function onSpawned(id: number, origin: Vector3, velocity: Vector3, kind: s
 	local ignore: { Instance } = { workspace.CurrentCamera }
 	-- Same rules as the server: bullets and pellets bounce off cubes; sniper shots pierce them;
 	-- grenades and boss shots ignore them. Only boss shots stop at players.
-	local folders = { "Pickups" }
+	local folders = { "Pickups", "CubeRamps" } -- CubeRamps: invisible stairs ramps for the cubes only
 	if kind == "Sniper" or kind == "Grenade" or kind == "Boss" then
 		table.insert(folders, "Enemies")
 	end
