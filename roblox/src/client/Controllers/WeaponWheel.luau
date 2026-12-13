@@ -1,9 +1,8 @@
 --!strict
 -- The weapon wheel (Unity's weapon-select UI): opens while Q / gamepad Y / the Swap button is held
--- for 0.75 s and closes on the next press. Four slots as in Unity's SwapManager: up the Pistol,
--- right the grenades (thrown with G here, so the slot only shows how many), down and left the two
--- bought weapons. Click or tap a slot, press the D-pad toward it, point the left stick and press A,
--- or press 1-3. The mouse is free while the wheel is open (a Modal button).
+-- for 0.75 s and closes on the next press. Four slots: up the Pistol, then right, down and left the
+-- bought weapons (Config.WeaponSlots) in slot order. Click or tap a slot, press the D-pad toward
+-- it, point the left stick and press A, or press 1-4. The mouse is free while the wheel is open (a Modal button).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,15 +20,13 @@ local RADIUS = 150 -- px from the centre to each slot's centre
 local SLOT = 140 -- slot size in px
 local STICK_DEAD = 0.5
 
--- Slot layout: { offset direction, D-pad key }. Slot 1 is the Pistol, 2 the grenades, 3 and 4 the
--- bought weapons (Unity's currentWeaponImages order).
+-- Slot layout: { offset direction, D-pad key }. Slot 1 is the Pistol, 2-4 the bought weapons.
 local LAYOUT = {
 	{ Vector2.new(0, -1), Enum.KeyCode.DPadUp },
 	{ Vector2.new(1, 0), Enum.KeyCode.DPadRight },
 	{ Vector2.new(0, 1), Enum.KeyCode.DPadDown },
 	{ Vector2.new(-1, 0), Enum.KeyCode.DPadLeft },
 }
-local GRENADE_SLOT = 2
 
 type Slot = { frame: TextButton, label: TextLabel, view: ViewportFrame, stroke: UIStroke, shows: string? }
 
@@ -39,11 +36,11 @@ local open = false
 local picked: ((string) -> ())? = nil
 local stickChoice: number? = nil
 
--- The weapon in each wheel slot (nil when empty); slot 2 is the grenades.
+-- The weapon in each wheel slot (nil when empty).
 local function contents(): { [number]: string }
 	local owned = string.split(player:GetAttribute("OwnedWeapons") or "Pistol", ",")
-	local out: { [number]: string } = { [1] = "Pistol", [GRENADE_SLOT] = "Grenade" }
-	local next = 3
+	local out: { [number]: string } = { [1] = "Pistol" }
+	local next = 2
 	for _, id in owned do
 		if id ~= "Pistol" and next <= #LAYOUT then
 			out[next] = id
@@ -53,7 +50,7 @@ local function contents(): { [number]: string }
 	return out
 end
 
--- Frames a model in a ViewportFrame, side on.
+-- Frames a blaster in a ViewportFrame, side on.
 local function fillView(view: ViewportFrame, id: string?)
 	view:ClearAllChildren()
 	local cam = Instance.new("Camera")
@@ -63,13 +60,8 @@ local function fillView(view: ViewportFrame, id: string?)
 	if not id then
 		return
 	end
-	local model: Model?
-	if id == "Grenade" then
-		model = Assets.Grenade()
-	else
-		local blaster = Cosmetics.Get(player:GetAttribute("Blaster") or Cosmetics.Default)
-		model = Assets.Blaster(id, if blaster then blaster.Color else nil, blaster and blaster.Texture, blaster)
-	end
+	local blaster = Cosmetics.Get(player:GetAttribute("Blaster") or Cosmetics.Default)
+	local model = Assets.Blaster(id, if blaster then blaster.Color else nil, blaster and blaster.Texture, blaster)
 	if not model then
 		return
 	end
@@ -174,16 +166,10 @@ local function refresh()
 			s.shows = key
 			fillView(s.view, id)
 		end
-		local text = ""
-		if id == "Grenade" then
-			text = string.format("Grenade x%d (G)", player:GetAttribute("Grenades") or 0)
-		elseif id then
-			local weapon = Config.Weapons[id]
-			text = string.format("%d  %s", if i == 1 then 1 else i - 1, if weapon then weapon.Name else id)
-		end
-		s.label.Text = text
+		local weapon = id and Config.Weapons[id]
+		s.label.Text = if id then string.format("%d  %s", i, if weapon then weapon.Name else id) else ""
 		local colour = if id == current then UI.Cyan elseif i == stickChoice then Color3.new(1, 1, 1) else UI.Orange
-		local usable = id ~= nil and i ~= GRENADE_SLOT
+		local usable = id ~= nil
 		s.label.TextColor3 = colour
 		s.stroke.Color = colour
 		s.stroke.Transparency = if usable then 0 else 0.7
@@ -219,10 +205,10 @@ function WeaponWheel.Close()
 	end
 end
 
--- Picks wheel slot i (1 Pistol, 2 grenades, 3-4 bought weapons); empty and grenade slots do nothing.
+-- Picks wheel slot i (1 Pistol, 2-4 bought weapons); an empty slot does nothing.
 function WeaponWheel.PickSlot(i: number)
 	local id = contents()[i]
-	if not open or not id or i == GRENADE_SLOT then
+	if not open or not id then
 		return
 	end
 	local onPick = picked
@@ -268,7 +254,7 @@ UserInputService.InputBegan:Connect(function(input)
 		end
 	end
 end)
-for _, attr in { "OwnedWeapons", "Weapon", "Grenades" } do
+for _, attr in { "OwnedWeapons", "Weapon" } do
 	player:GetAttributeChangedSignal(attr):Connect(function()
 		if open then
 			refresh()

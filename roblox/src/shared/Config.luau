@@ -83,9 +83,9 @@ Config.Weapons = {
 } :: { [string]: WeaponDef }
 
 Config.WeaponOrder = { "Pistol", "SMB", "AB", "Shotblaster", "Sniper" }
--- Unity's SwapManager loadout: the Pistol (never replaced), grenades, and this many bought weapons.
+-- The loadout: the Pistol (never replaced) and this many bought weapons (grenades don't count).
 -- Buying another replaces the one in hand, or the first if the Pistol is in hand.
-Config.WeaponSlots = 2
+Config.WeaponSlots = 3
 Config.ReloadSeconds = 1 -- FullyAuto.Reload()
 Config.WeaponPickupCost = 1500 -- PlayerManager.OnTriggerStay charges 1500
 Config.WeaponPickupCooldown = 5 -- WeaponPickup.ResetWeapon()
