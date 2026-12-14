@@ -11,7 +11,8 @@
 -- are fixed per currency (TierWeight): a tier's chance is split evenly between its items.
 --
 -- A duplicate is converted: into coins for a Robux case (the item's coin price, or its points
--- price at 10,000 points per coin, at least 1), into points for a points case (the item's points
+-- price at 10,000 points per coin, at least 1, at most the case's MaxRefundCoins, so opening
+-- cases with a full collection doesn't get coins cheaper than the coin packs), into points for a points case (the item's points
 -- price, or its coin price at 10,000 points per coin, but never more than half the case's price:
 -- otherwise a full collection would open cases for more points than they cost, forever).
 --
@@ -30,6 +31,7 @@ export type Crate = {
 	Price: number, -- Points cases (points); for Robux cases the price set in the dashboard
 	SuggestedRobux: number?,
 	FallbackCoins: number?, -- Robux cases: coins granted instead if a restricted player's purchase gets through
+	MaxRefundCoins: number?, -- Robux cases: the most a duplicate gives back
 }
 export type Drop = { Item: Cosmetics.Cosmetic, Tier: Tier, Chance: number } -- Chance: 0..1
 export type Result = { Crate: string, Slot: string, Id: string, Tier: Tier, Duplicate: boolean, Refund: number, RefundCurrency: string }
@@ -39,8 +41,8 @@ local M = {}
 M.PointsPerCoin = 10000 -- InventoryManager.ConvertCoin
 
 M.List = {
-	{ Id = "BlasterCase", Name = "Blaster Case", Slot = "Blaster", Currency = "Robux", ProductId = 3743718620, Price = 0, SuggestedRobux = 25, FallbackCoins = 2 },
-	{ Id = "SkinCase", Name = "Skin Case", Slot = "Skin", Currency = "Robux", ProductId = 3743719368, Price = 0, SuggestedRobux = 125, FallbackCoins = 10 },
+	{ Id = "BlasterCase", Name = "Blaster Case", Slot = "Blaster", Currency = "Robux", ProductId = 3743718620, Price = 0, SuggestedRobux = 25, FallbackCoins = 2, MaxRefundCoins = 3 },
+	{ Id = "SkinCase", Name = "Skin Case", Slot = "Skin", Currency = "Robux", ProductId = 3743719368, Price = 0, SuggestedRobux = 125, FallbackCoins = 10, MaxRefundCoins = 12 },
 	{ Id = "BlasterPointCase", Name = "Blaster Points Case", Slot = "Blaster", Currency = "Points", ProductId = 0, Price = 10000 },
 	{ Id = "SkinPointCase", Name = "Skin Points Case", Slot = "Skin", Currency = "Points", ProductId = 0, Price = 50000 },
 } :: { Crate }
@@ -143,7 +145,7 @@ function M.DuplicateValue(crate: Crate, item: Cosmetics.Cosmetic): (number, stri
 	local price = if crate.Slot == "Blaster" then item.BlasterPrice else item.SkinPrice
 	if crate.Currency == "Robux" then
 		local coins = if item.Currency == "Coins" then price else math.ceil(price / M.PointsPerCoin)
-		return math.max(coins, 1), "Coins"
+		return math.clamp(coins, 1, math.max(1, crate.MaxRefundCoins or coins)), "Coins"
 	end
 	local points = if item.Currency == "Points" then price else price * M.PointsPerCoin
 	return math.min(points, M.MaxPointsRefund(crate)), "Points"
