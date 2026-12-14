@@ -84,7 +84,8 @@ The first-person blasters play their Unity Animator clips (fire, reload, out of 
   health bar, stacked under the first, and the roof stays lifted until the last one dies.
 - **Next level** is chosen by vote on the game-over screen instead of a level-select menu.
 - Grenades are thrown with their own key instead of being swapped to like a weapon.
-- Achievements, leaderboards, ads, rewarded ads, sign-in and Steam features are not ported.
+- Achievements and leaderboards are rebuilt on Roblox (saved profiles and OrderedDataStores, see below);
+  ads, rewarded ads, sign-in and Steam features are not ported.
 
 ## Still to do for a full 1:1 port
 
