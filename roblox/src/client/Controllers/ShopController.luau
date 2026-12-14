@@ -221,7 +221,7 @@ function ShopController.Start()
 			refresh()
 		end)
 		UI.Label(header, { Position = UDim2.new(0, 100, 0, 8), Size = UDim2.new(1, -100, 0, 36), Text = `{crate.Name} odds`, TextXAlignment = Enum.TextXAlignment.Left })
-		for i, drop in Crates.Odds() do
+		for i, drop in Crates.Odds(crate) do
 			local row = UI.Frame(list, { BackgroundColor3 = Color3.fromRGB(35, 38, 46), LayoutOrder = i })
 			UI.Corner(row, 8)
 			swatchOf(row, drop.Item, { Position = UDim2.new(0, 8, 0.5, -16), Size = UDim2.new(0, 32, 0, 32) }, Crates.TierColor[drop.Tier])
@@ -364,13 +364,14 @@ function ShopController.Start()
 		UI.Corner(window, 8)
 		local STEP, COUNT, WIN = 110, 40, 30 -- cell width, cells, the result's index
 		local strip = UI.Frame(window, { BackgroundTransparency = 1, Size = UDim2.new(0, STEP * COUNT, 1, 0), ZIndex = 11 })
-		local odds = Crates.Odds()
+		local opened = Crates.Get(result.Crate)
+		local odds = if opened then Crates.Odds(opened) else {}
 		local rng = Random.new()
 		for i = 1, COUNT do
 			local drop: Cosmetics.Cosmetic = item
 			local dropTier = tier
 			if i ~= WIN then
-				local r, pick = rng:NextNumber(), odds[#odds]
+				local r, pick = rng:NextNumber(), odds[#odds] or { Item = item, Tier = tier, Chance = 1 }
 				for _, d in odds do
 					r -= d.Chance
 					if r <= 0 then

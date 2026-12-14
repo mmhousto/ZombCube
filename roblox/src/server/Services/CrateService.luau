@@ -32,19 +32,20 @@ function CrateService.MayBuyPaid(player: Player): boolean
 	return checkPolicy(player)
 end
 
-local function roll(): (Crates.Tier, Cosmetics.Cosmetic)
+local function roll(crate: Crates.Crate): (Crates.Tier, Cosmetics.Cosmetic)
 	local n = rng:NextInteger(1, Crates.WeightTotal)
 	for _, tier in Crates.Tiers do
-		n -= Crates.TierWeight[tier]
+		local weight = Crates.Weight(crate, tier)
+		n -= weight
 		local items = Crates.TierItems[tier]
-		if n <= 0 and #items > 0 then
+		if weight > 0 and n <= 0 and #items > 0 then
 			return tier, items[rng:NextInteger(1, #items)]
 		end
 	end
-	-- Only reached if a tier is empty: fall back to the commonest non-empty tier.
+	-- Not reached (Crates checks the weights and tiers at load): the commonest tier this case has.
 	for _, tier in Crates.Tiers do
 		local items = Crates.TierItems[tier]
-		if #items > 0 then
+		if Crates.Weight(crate, tier) > 0 and #items > 0 then
 			return tier, items[rng:NextInteger(1, #items)]
 		end
 	end
@@ -54,7 +55,7 @@ end
 -- Rolls and applies one case to the profile (unsaved). Returns the result and a function that
 -- undoes it, for a save that fails.
 function CrateService.Apply(profile: DataService.Profile, crate: Crates.Crate): (Crates.Result, () -> ())
-	local tier, item = roll()
+	local tier, item = roll(crate)
 	local owned = if crate.Slot == "Blaster" then profile.OwnedBlasters else profile.OwnedSkins
 	local result: Crates.Result = { Crate = crate.Id, Slot = crate.Slot, Id = item.Id, Tier = tier, Duplicate = false, Refund = 0, RefundCurrency = "" }
 	if owned[item.Id] then
