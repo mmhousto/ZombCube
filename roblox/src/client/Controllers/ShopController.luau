@@ -234,7 +234,7 @@ function ShopController.Start()
 				TextColor3 = Crates.TierColor[drop.Tier],
 			})
 		end
-		local dupe = if crate.Currency == "Robux" then "coins" else "points"
+		local dupe = if crate.Currency == "Robux" then "coins" else `points (up to {Crates.MaxPointsRefund(crate)})`
 		setStatus(`Duplicates turn into {dupe}. Odds never change.`)
 	end
 

@@ -12,7 +12,8 @@
 --
 -- A duplicate is converted: into coins for a Robux case (the item's coin price, or its points
 -- price at 10,000 points per coin, at least 1), into points for a points case (the item's points
--- price, or its coin price at 10,000 points per coin).
+-- price, or its coin price at 10,000 points per coin, but never more than half the case's price:
+-- otherwise a full collection would open cases for more points than they cost, forever).
 --
 -- SETUP: create a Developer Product per Robux case (Blaster Case 25 Robux, Skin Case 125 Robux)
 -- and put its id below. Robux cases left at 0 are hidden and refused.
@@ -49,7 +50,7 @@ M.List = {
 M.Tiers = { "Common", "Uncommon", "Rare", "Epic", "Legendary" } :: { Tier }
 M.TierWeight = {
 	Robux = { Common = 0, Uncommon = 0, Rare = 75000, Epic = 20000, Legendary = 5000 },
-	Points = { Common = 51000, Uncommon = 33000, Rare = 10000, Epic = 5000, Legendary = 1000 },
+	Points = { Common = 30000, Uncommon = 20000, Rare = 38000, Epic = 10000, Legendary = 2000 },
 } :: { [string]: { [Tier]: number } }
 M.WeightTotal = 100000
 
@@ -132,6 +133,11 @@ for currency, weights in M.TierWeight do
 	assert(sum == M.WeightTotal, `Crates: {currency} weights add up to {sum}, not {M.WeightTotal}`)
 end
 
+-- The most a duplicate from a points case gives back: half the case's price.
+function M.MaxPointsRefund(crate: Crate): number
+	return crate.Price // 2
+end
+
 -- What a duplicate converts into: (amount, "Coins" | "Points").
 function M.DuplicateValue(crate: Crate, item: Cosmetics.Cosmetic): (number, string)
 	local price = if crate.Slot == "Blaster" then item.BlasterPrice else item.SkinPrice
@@ -139,7 +145,8 @@ function M.DuplicateValue(crate: Crate, item: Cosmetics.Cosmetic): (number, stri
 		local coins = if item.Currency == "Coins" then price else math.ceil(price / M.PointsPerCoin)
 		return math.max(coins, 1), "Coins"
 	end
-	return if item.Currency == "Points" then price else price * M.PointsPerCoin, "Points"
+	local points = if item.Currency == "Points" then price else price * M.PointsPerCoin
+	return math.min(points, M.MaxPointsRefund(crate)), "Points"
 end
 
 -- "11.67%", "0.025%": enough digits to be exact for these odds.
