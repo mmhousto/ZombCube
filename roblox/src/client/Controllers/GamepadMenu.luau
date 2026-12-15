@@ -1,5 +1,5 @@
 --!strict
--- Console menus: the View button (Back/Select) opens a small menu of Shop, Stats, Settings and
+-- Console menus: the View button (Back/Select), or P on a keyboard, opens a small menu of Shop, Stats, Settings and
 -- Invite (the keyboard has B, N, M and I). In any menu the D-pad or left stick moves the
 -- highlight, A presses, and B goes back or closes; LB / RB change tabs in the Shop and Stats.
 -- Pressing View with a menu open closes it.
@@ -82,6 +82,7 @@ function GamepadMenu.Start()
 		local b = UI.Button(hub, { Position = UDim2.new(0, 30, 0, 64 + (i - 1) * 60), Size = UDim2.new(1, -60, 0, 48), Text = e.Name }, e.Run)
 		if e.Name == "Close" then
 			b.Name = "Close"
+			b.Modal = true -- frees the mouse from first-person lock while the menu is up (P on PC)
 		end
 	end
 
@@ -95,7 +96,7 @@ function GamepadMenu.Start()
 			end
 		end
 		return Enum.ContextActionResult.Sink
-	end, false, Enum.KeyCode.ButtonSelect)
+	end, false, Enum.KeyCode.ButtonSelect, Enum.KeyCode.P) -- P: the same menu on a keyboard
 
 	-- B: back or close in a menu; otherwise it's Reload (passed on).
 	ContextActionService:BindActionAtPriority("ZC_GamepadBack", function(_, state)
