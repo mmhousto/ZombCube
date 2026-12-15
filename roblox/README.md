@@ -51,7 +51,7 @@ Four cases (`src/shared/Crates.luau`; rolled on the server in `CrateService.luau
 | Blaster Case | 70 R$ (Developer Product) | 78.5 / 18 / 3 / 0.5 |
 | Skin Case | 350 R$ (Developer Product) | 78.5 / 18 / 3 / 0.5 |
 | Blaster Points Case | 25,000 points | 25 / 5 / 0 / 0 (+ 40 / 30) |
-| Skin Points Case | 125,000 points | 25 / 5 / 0 / 0 (+ 40 / 30) |
+| Skin Points Case | 125,000 points | 24 / 4.5 / 0.5 / 0 (+ 41 / 30) |
 
 - **Mythic** items (Eclipse, Aurora; `CaseOnly` in `Cosmetics.luau`) can't be bought: they only drop from
   Robux cases. Mark new case-only cosmetics `CaseOnly = true` and they join the tier.

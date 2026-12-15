@@ -55,7 +55,7 @@ def main():
         items[tier_of(cur, int(bp), "CaseOnly = true" in rest)].append({"Name": name, "Currency": cur, "Blaster": int(bp), "Skin": int(sp)})
 
     weights = {}
-    for m in re.finditer(r"(Robux|Points) = \{ ([^}]*) \}", crates):
+    for m in re.finditer(r"^\t(\w+) = \{ (Common[^}]*) \}", crates, re.M):
         weights[m.group(1)] = {k: int(v) for k, v in re.findall(r"(\w+) = (\d+)", m.group(2))}
     total = int(re.search(r"M\.WeightTotal = (\d+)", crates).group(1))
     points_per_coin = int(re.search(r"M\.PointsPerCoin = (\d+)", crates).group(1))
@@ -70,12 +70,13 @@ def main():
     for m in re.finditer(r"\{ Id = \"(\w+)\", Name = \"([^\"]+)\", Slot = \"(\w+)\", Currency = \"(\w+)\", ProductId = \d+, Price = (\d+)([^}]*)\}", crates):
         cid, name, slot, cur, price, rest = m.groups()
         extra = dict((k, int(v)) for k, v in re.findall(r"(\w+) = (\d+)", rest))
+        extra.update(re.findall(r'(Weights) = "(\w+)"', rest))
         cases.append({"Id": cid, "Name": name, "Slot": slot, "Currency": cur, "Price": int(price), **extra})
 
     print(f"Best coin pack rate: {best_rate:g} R$ per coin. Convert rate: {points_per_coin:,} points per coin.\n")
     for case in cases:
         cur, slot = case["Currency"], case["Slot"]
-        w = weights[cur]
+        w = weights[case.get("Weights", cur)]
 
         def value(item):  # what the item is worth in this case's currency
             p = item[slot]
@@ -122,9 +123,10 @@ def main():
         if dupe_share >= 1:
             print("  ! duplicates are worth the price or more: endless loop")
         print()
-    if sum(weights["Robux"].values()) != total or sum(weights["Points"].values()) != total:
-        print("! weights don't add up to", total)
-        sys.exit(1)
+    for key, ws in weights.items():
+        if sum(ws.values()) != total:
+            print(f"! {key} weights don't add up to {total}")
+            sys.exit(1)
 
 
 def avg(xs):

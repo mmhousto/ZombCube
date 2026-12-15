@@ -7,13 +7,14 @@
 -- Every cosmetic except Default is in the points cases, as a blaster in Blaster cases and as a skin
 -- in Skin cases. Robux cases hold only coin items (Rare, Epic, Legendary): the Common and
 -- Uncommon colours can be bought with points earned by playing, so they aren't sold for Robux.
--- Points cases have no Legendary: those come from Robux cases or the shop. Mythic items
+-- Of the points cases only the Skin one has Legendary (blasters come from Robux cases or the
+-- shop). Mythic items
 -- (Cosmetics CaseOnly) can't be bought at all: they only drop from Robux cases.
 -- An item's tier comes from its shop price (TierOf), so new cosmetics join a tier on their own;
 -- price them inside a tier's band so the cases' value doesn't drift (tools/case_report.py).
 --
 -- How a case rolls (the same code gives the shop's Odds view, so what's shown is what's rolled):
---   1. A tier, by the case's fixed tier weights (TierWeight).
+--   1. A tier, by the case's fixed tier weights (TierWeight[crate.Weights or crate.Currency]).
 --   2. Bad-luck protection, Robux cases only (Pity): if the last 9 opens of that case had no Epic
 --      or better, the 10th rolls only Epic, Legendary or Mythic (in their usual proportions); if
 --      the last 39 had no Legendary or better, the 40th rolls only Legendary or Mythic. The counts
@@ -45,6 +46,7 @@ export type Crate = {
 	SuggestedRobux: number?,
 	FallbackCoins: number?, -- Robux cases: coins granted instead if a restricted player's purchase gets through
 	MaxRefundCoins: number?, -- Robux cases: the most a duplicate gives back
+	Weights: string?, -- its odds in TierWeight, if not its currency's
 }
 -- Opens of one case since its last Epic-or-better and since its last Legendary.
 export type Pity = { SinceEpic: number, SinceLegendary: number }
@@ -60,7 +62,7 @@ M.List = {
 	{ Id = "BlasterCase", Name = "Blaster Case", Slot = "Blaster", Currency = "Robux", ProductId = 3743718620, Price = 0, SuggestedRobux = 70, FallbackCoins = 7, MaxRefundCoins = 3 },
 	{ Id = "SkinCase", Name = "Skin Case", Slot = "Skin", Currency = "Robux", ProductId = 3743719368, Price = 0, SuggestedRobux = 350, FallbackCoins = 35, MaxRefundCoins = 12 },
 	{ Id = "BlasterPointCase", Name = "Blaster Points Case", Slot = "Blaster", Currency = "Points", ProductId = 0, Price = 25000 },
-	{ Id = "SkinPointCase", Name = "Skin Points Case", Slot = "Skin", Currency = "Points", ProductId = 0, Price = 125000 },
+	{ Id = "SkinPointCase", Name = "Skin Points Case", Slot = "Skin", Currency = "Points", ProductId = 0, Price = 125000, Weights = "SkinPoints" },
 } :: { Crate }
 
 -- Tier chances by the case's currency, in hundred-thousandths so the roll is exact (each adds up
@@ -69,7 +71,13 @@ M.Tiers = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic" } :: { T
 M.TierWeight = {
 	Robux = { Common = 0, Uncommon = 0, Rare = 78500, Epic = 18000, Legendary = 3000, Mythic = 500 },
 	Points = { Common = 40000, Uncommon = 30000, Rare = 25000, Epic = 5000, Legendary = 0, Mythic = 0 },
+	SkinPoints = { Common = 41000, Uncommon = 30000, Rare = 24000, Epic = 4500, Legendary = 500, Mythic = 0 },
 } :: { [string]: { [Tier]: number } }
+
+-- A case's own tier weights.
+function M.BaseWeights(crate: Crate): { [Tier]: number }
+	return M.TierWeight[crate.Weights or crate.Currency]
+end
 M.WeightTotal = 100000
 
 -- Bad-luck protection for Robux cases: the EpicAt-th open without an Epic or better is one, and
@@ -147,7 +155,7 @@ end
 
 -- The tier weights of the next open, with bad-luck protection applied, and their total.
 function M.TierWeights(crate: Crate, pity: Pity?): ({ [Tier]: number }, number)
-	local weights = table.clone(M.TierWeight[crate.Currency])
+	local weights = table.clone(M.BaseWeights(crate))
 	if pity and M.HasPity(crate) then
 		if pity.SinceLegendary >= M.Pity.LegendaryAt - 1 then
 			for _, t in M.Tiers do
@@ -203,7 +211,7 @@ function M.Odds(crate: Crate, owned: { [string]: boolean }?, pity: Pity?): { Dro
 	local weights, total = M.TierWeights(crate, pity)
 	local out = {}
 	for _, t in M.Tiers do
-		if M.TierWeight[crate.Currency][t] > 0 then
+		if M.BaseWeights(crate)[t] > 0 then
 			local candidates = M.Candidates(t, owned)
 			local each = weights[t] / total / #candidates
 			for _, item in tierItems[t] do
@@ -217,6 +225,9 @@ end
 
 -- Each currency's weights add up to WeightTotal, and every tier with a chance has items, so
 -- the odds shown are the odds rolled.
+for _, c in M.List do
+	assert(M.TierWeight[c.Weights or c.Currency], `Crates: {c.Id} has no tier weights`)
+end
 for currency, weights in M.TierWeight do
 	local sum = 0
 	for _, t in M.Tiers do
