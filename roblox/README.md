@@ -107,7 +107,9 @@ Hold left mouse to fire (every weapon fires while held, like Unity), **R** reloa
 press **A**; **Q** again closes it). You carry the starting Pistol and up to three bought weapons
 (`Config.WeaponSlots`; grenades don't count and aren't on the wheel): buying a fourth replaces the one in
 hand, or the first if the Pistol is in hand. The Pistol is never replaced. Hold **G** to cook a grenade and release to throw, hold **E** at a health pack or weapon to buy,
-**B** for the store. Gamepad and touch buttons are bound too.
+**B** for the store, **M** for Settings (music and effects volume, Invite Friends). While you're down you
+spectate a teammate who is still up: click (R1 / A, or the Next touch button) for the next one. The **Invite**
+button opens Roblox's friend invite. Gamepad and touch buttons are bound too.
 
 The first-person blasters play their Unity Animator clips (fire, reload, out of ammo, the sniper's bolt):
 `shared/BlasterAnims.luau` is generated from `Assets/Prefabs/Gun Prefab/Animations` by
@@ -174,8 +176,11 @@ These need the Unity Editor or your Roblox account, so they couldn't be done fro
    A game counts as Solo only if the player was alone in it from start to finish; otherwise it counts for that
    game's co-op mode. Players vote Chill or Hard for the next game on the game-over screen (ties keep the mode;
    the first game uses `Config.Coop.Chill`).
-4. **Main menu / cutscene, settings screen** from Unity aren't ported yet; the game drops
-   players straight into the current match, with the store on **B**.
+4. **Music.** Upload `Assets/Audio/BackgroundMusic/airtone.mp3` ("blackSnow" by airtone, from ccMixter) as
+   audio on the Creator Hub and put its ID in `MUSIC` in `src/shared/AssetIds.luau` (0 plays no music). It's
+   licensed CC BY 3.0, which requires credit: the Settings screen shows it (`AssetIds.MusicCredit`); also
+   credit it in the experience description, e.g. *Music: "blackSnow" by airtone (ccMixter), CC BY 3.0*.
+5. **Main menu / cutscene** from Unity aren't ported; the game drops players straight into the current match.
 
 ## Checking the code
 

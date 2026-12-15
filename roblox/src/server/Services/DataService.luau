@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Cosmetics = require(game:GetService("ReplicatedStorage").Shared.Cosmetics)
+local Remotes = require(game:GetService("ReplicatedStorage").Shared.Remotes)
 
 local STORE_NAME = "ZombCubeProfiles_v1"
 local AUTOSAVE_SECONDS = 180
@@ -29,6 +30,7 @@ export type Profile = {
 	Receipts: { string }, -- recent Developer Product purchase ids, oldest first
 	CratePity: { [string]: { SinceEpic: number, SinceLegendary: number } }, -- case id -> bad-luck counts (Shared/Crates)
 	LastFreeCase: number, -- the UTC day (Crates.Day) the free daily case was last opened
+	Settings: { Music: number, Effects: number }, -- volumes, 0-1 (Unity PreferencesManager)
 	SessionLock: { JobId: string, Time: number }?,
 }
 
@@ -47,6 +49,7 @@ local function newProfile(): Profile
 		Receipts = {},
 		CratePity = {},
 		LastFreeCase = -1,
+		Settings = { Music = 0.5, Effects = 1 },
 	}
 end
 
@@ -59,7 +62,7 @@ local function reconcile(data: any): Profile
 	for k, v in fresh do
 		if data[k] == nil then
 			data[k] = v
-		elseif type(v) == "table" and type(data[k]) == "table" and k == "Stats" then
+		elseif type(v) == "table" and type(data[k]) == "table" and (k == "Stats" or k == "Settings") then
 			for sk, sv in v do
 				if data[k][sk] == nil then
 					data[k][sk] = sv
@@ -117,6 +120,8 @@ function DataService.Replicate(player: Player)
 	player:SetAttribute("OwnedSkins", HttpService:JSONEncode(p.OwnedSkins))
 	player:SetAttribute("CratePity", HttpService:JSONEncode(p.CratePity))
 	player:SetAttribute("LastFreeCase", p.LastFreeCase)
+	player:SetAttribute("MusicVolume", p.Settings.Music)
+	player:SetAttribute("EffectsVolume", p.Settings.Effects)
 	player:SetAttribute("ProfileLoaded", true)
 end
 
@@ -329,6 +334,22 @@ function DataService.Start()
 		task.spawn(load, p)
 	end
 	Players.PlayerRemoving:Connect(release)
+
+	-- Volume settings: two numbers, clamped to 0-1 in 5% steps. They're only saved with the rest of
+	-- the profile (autosave, leaving), so sending them often costs nothing.
+	Remotes.Event("Settings").OnServerEvent:Connect(function(player, music, effects)
+		local entry = entries[player]
+		if not entry or type(music) ~= "number" or type(effects) ~= "number" or music ~= music or effects ~= effects then
+			return
+		end
+		local function step(v: number): number
+			return math.round(math.clamp(v, 0, 1) * 20) / 20
+		end
+		entry.profile.Settings.Music = step(music)
+		entry.profile.Settings.Effects = step(effects)
+		player:SetAttribute("MusicVolume", entry.profile.Settings.Music)
+		player:SetAttribute("EffectsVolume", entry.profile.Settings.Effects)
+	end)
 
 	task.spawn(function()
 		while true do

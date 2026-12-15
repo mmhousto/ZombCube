@@ -102,4 +102,10 @@ AssetIds.Particles = {
 	Trail = if BULLET_TRAIL ~= 0 then id(BULLET_TRAIL) else nil,
 }
 
+-- Background music (Unity Assets/Audio/BackgroundMusic/airtone.mp3: "blackSnow" by airtone,
+-- CC BY 3.0, credited in the Settings menu). Upload the mp3 as audio and put its ID here; 0: no music.
+local MUSIC = 0
+AssetIds.Music = if MUSIC ~= 0 then id(MUSIC) else nil
+AssetIds.MusicCredit = "Music: \"blackSnow\" by airtone (ccMixter), CC BY 3.0"
+
 return AssetIds

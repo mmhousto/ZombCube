@@ -35,6 +35,8 @@ require(Controllers.MinimapController).Start()
 require(Controllers.ShopController).Start()
 require(Controllers.StatsController).Start()
 require(Controllers.SoundController).Start()
+require(Controllers.SettingsController).Start() -- music, volumes, invite
+require(Controllers.SpectateController).Start()
 require(Controllers.MovementController).Start()
 require(Controllers.EnergyController).Start()
 require(Controllers.PickupController).Start()

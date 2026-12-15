@@ -163,13 +163,13 @@ function DevController.Start()
 		-- Modal: while the panel is open the mouse is free even in first person.
 		row({ { "God mode", act("God") } })[1].Modal = true
 
-		-- A button under Stats, and K (F7 is a media key on many keyboards without Fn).
+		-- A button under Stats, Settings and Invite, and K (F7 is a media key on many keyboards without Fn).
 		local function toggle()
 			panel.Visible = not panel.Visible
 		end
 		UI.MenuButton(gui, {
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -20, 0, 104),
+			Position = UDim2.new(1, -20, 0, 204),
 			Size = UDim2.new(0, 110, 0, 40),
 			Text = "Dev (K)",
 		}, toggle)

@@ -15,6 +15,7 @@ local EVENTS = {
 	"VoteLevel", -- (levelId: string) vote for the next level on the game-over screen
 	"VoteMode", -- (chill: boolean) vote for the next game's mode (Chill or Hard) on the game-over screen
 	"ClaimHit", -- (projectileId: number, part: BasePart) the shooter's client saw its shot hit a cube
+	"Settings", -- (music: number, effects: number) the player's volume settings, 0-1, saved in their profile
 	-- server -> client
 	"ProjectileSpawned", -- (id, origin, velocity, kind, gravity, bounciness, ownerUserId: number (0: none))
 	"ProjectileEnded", -- (id: number, position: Vector3?)
