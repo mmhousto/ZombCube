@@ -20,7 +20,9 @@ import re
 import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "shared")
-TIERS = ["Common", "Uncommon", "Rare", "Epic", "Legendary"]
+TIERS = ["Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic"]
+EPIC_UP = ("Epic", "Legendary", "Mythic")
+LEGEND_UP = ("Legendary", "Mythic")
 
 
 def read(name):
@@ -28,7 +30,9 @@ def read(name):
         return f.read()
 
 
-def tier_of(currency, blaster_price):  # Crates.TierOf
+def tier_of(currency, blaster_price, case_only):  # Crates.TierOf
+    if case_only:
+        return "Mythic"
     if currency == "Points":
         return "Common" if blaster_price <= 500 else "Uncommon"
     if blaster_price <= 7:
@@ -44,11 +48,11 @@ def main():
     coins = read("CoinProducts.luau")
 
     items = {t: [] for t in TIERS}
-    for m in re.finditer(r'Id = "(\w+)", Name = "([^"]+)", Currency = "(\w+)", BlasterPrice = (\d+), SkinPrice = (\d+)', cosmetics):
-        cid, name, cur, bp, sp = m.groups()
+    for m in re.finditer(r'Id = "(\w+)", Name = "([^"]+)", Currency = "(\w+)", BlasterPrice = (\d+), SkinPrice = (\d+)(.*)', cosmetics):
+        cid, name, cur, bp, sp, rest = m.groups()
         if cid == "default":
             continue
-        items[tier_of(cur, int(bp))].append({"Name": name, "Currency": cur, "Blaster": int(bp), "Skin": int(sp)})
+        items[tier_of(cur, int(bp), "CaseOnly = true" in rest)].append({"Name": name, "Currency": cur, "Blaster": int(bp), "Skin": int(sp)})
 
     weights = {}
     for m in re.finditer(r"(Robux|Points) = \{ ([^}]*) \}", crates):
@@ -105,8 +109,12 @@ def main():
               + ", ".join(f"{t} {rates[t] * 100:.2f}%" for t in TIERS if w.get(t, 0) > 0))
         print(f"  new player: {ev:,.1f} {unit} an open on average = {share * 100:.0f}% of the price")
         print(f"  full collection: duplicates give {dupe:,.1f} {unit} on average = {dupe_share * 100:.0f}% of the price")
-        if cur == "Robux" and rates["Legendary"] > 0:
-            print(f"  a Legendary every {1 / rates['Legendary']:.1f} opens on average (at most {legend_at})")
+        if cur == "Robux":
+            top = rates["Legendary"] + rates["Mythic"]
+            if top > 0:
+                print(f"  a Legendary or better every {1 / top:.1f} opens on average (at most {legend_at})")
+            if rates["Mythic"] > 0:
+                print(f"  a Mythic every {1 / rates['Mythic']:.0f} opens on average (no guarantee)")
         if cur == "Robux" and not 0.75 <= share <= 0.85:
             print("  ! outside the 75-85% target")
         if cur == "Points" and not 0.9 <= share <= 1.1:
@@ -137,17 +145,17 @@ def tier_rates(w, has_pity, epic_at, legend_at):
         for (e, l), p in dist.items():
             ws = dict(base)
             if l >= legend_at - 1:
-                ws = {t: (1 if t == "Legendary" else 0) for t in TIERS}
+                ws = {t: (ws[t] if t in LEGEND_UP else 0) for t in TIERS}
             elif e >= epic_at - 1:
-                ws = {t: (ws[t] if t in ("Epic", "Legendary") else 0) for t in TIERS}
+                ws = {t: (ws[t] if t in EPIC_UP else 0) for t in TIERS}
             s = sum(ws.values())
             for t in TIERS:
                 if ws[t] == 0:
                     continue
                 q = p * ws[t] / s
                 seen[t] += q
-                ne = 0 if t in ("Epic", "Legendary") else e + 1
-                nl = 0 if t == "Legendary" else l + 1
+                ne = 0 if t in EPIC_UP else e + 1
+                nl = 0 if t in LEGEND_UP else l + 1
                 nxt[(ne, nl)] = nxt.get((ne, nl), 0) + q
         dist = nxt
     return {t: seen[t] / opens for t in TIERS}

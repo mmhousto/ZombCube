@@ -64,6 +64,9 @@ local function handle(player: Player, action: any, slot: any, id: any): (boolean
 		if owned[id] then
 			return false, "You already own this."
 		end
+		if item.CaseOnly then
+			return false, "Mythic items only come from Robux cases."
+		end
 		local price = if slot == "Blaster" then item.BlasterPrice else item.SkinPrice
 		if item.Currency == "Coins" then
 			if profile.Coins < price then

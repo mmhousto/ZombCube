@@ -61,7 +61,7 @@ local function copyAsModel(source: Instance): Model?
 end
 
 -- A metal finish for a blaster colour or skin (Cosmetics: Material, Reflectance).
-export type Finish = { Material: Enum.Material?, Reflectance: number?, Energy: boolean?, Animate: string?, Color: Color3? }
+export type Finish = { Material: Enum.Material?, Reflectance: number?, Energy: boolean?, Animate: string?, Color: Color3?, Colors: { Color3 }? }
 
 -- Colours each part with its Unity material. DefaultBlaster parts take `tint`, `pattern` and `finish`.
 local function applyLook(model: Model, look: string, tint: Color3?, pattern: string?, finish: Finish?)
@@ -253,10 +253,23 @@ function Assets.Finish(part: BasePart, finish: Finish?)
 	if animate then
 		part:SetAttribute("FX", animate)
 		part:SetAttribute("FXColor", finish and finish.Color or part.Color)
+		-- Shift: the colours as a looping ColorSequence (attributes can't hold lists).
+		local colors = finish and finish.Colors
+		if colors and #colors > 0 then
+			local keys = {}
+			for i, c in colors do
+				table.insert(keys, ColorSequenceKeypoint.new((i - 1) / #colors, c))
+			end
+			table.insert(keys, ColorSequenceKeypoint.new(1, colors[1]))
+			part:SetAttribute("FXColors", ColorSequence.new(keys))
+		else
+			part:SetAttribute("FXColors", nil)
+		end
 		part:AddTag(Assets.FX_TAG)
 	else
 		part:SetAttribute("FX", nil)
 		part:SetAttribute("FXColor", nil)
+		part:SetAttribute("FXColors", nil)
 		part:RemoveTag(Assets.FX_TAG)
 	end
 	if energy then

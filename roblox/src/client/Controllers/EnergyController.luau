@@ -4,7 +4,7 @@
 --   * energy noise (Legend, OSU, OU, Magma, ...; Unity's ForceField shader scrolled its noise with
 --     time): every noise texture is scrolled each frame;
 --   * colour effects: Rainbow cycles the part's colour through the hues, Pulse brightens and dims
---     its glow.
+--     its glow, Shift flows through the item's own colours (Mythic).
 --
 -- Cost: an energy character has a dozen textures per body part, so a full server has well over a
 -- thousand. The tagged instances are tracked as they come and go (no list built each frame), and
@@ -28,6 +28,20 @@ local DRIFT = {
 local RAINBOW_SECONDS = 6 -- once round the colour wheel
 local PULSE_SPEED = 2.5 -- radians per second
 local PULSE_LOW = 0.45 -- the glow's dimmest, as a share of the item's colour
+local SHIFT_SECONDS = 5 -- once through a Shift item's colours
+
+-- The colour of a looping ColorSequence at x (0..1).
+local function sample(seq: ColorSequence, x: number): Color3
+	local keys = seq.Keypoints
+	for i = 1, #keys - 1 do
+		local a, b = keys[i], keys[i + 1]
+		if x <= b.Time then
+			local span = b.Time - a.Time
+			return a.Value:Lerp(b.Value, if span > 0 then (x - a.Time) / span else 0)
+		end
+	end
+	return keys[#keys].Value
+end
 
 local NEAR = 150 -- studs from the camera: farther away the motion can't be seen
 local REFRESH = 0.5 -- seconds between rebuilding the nearby sets
@@ -109,6 +123,11 @@ function EnergyController.Start()
 					local base = part:GetAttribute("FXColor")
 					if typeof(base) == "Color3" then
 						part.Color = Color3.new(0, 0, 0):Lerp(base, pulse)
+					end
+				elseif fx == "Shift" then
+					local seq = part:GetAttribute("FXColors")
+					if typeof(seq) == "ColorSequence" then
+						part.Color = sample(seq, (t / SHIFT_SECONDS) % 1)
 					end
 				end
 			end

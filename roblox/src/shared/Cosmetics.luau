@@ -5,6 +5,8 @@
 -- doesn't matter. Each entry can be bought as a blaster colour or a skin;
 -- "Points" items cost banked points, "Coins" items cost coins (bought with Robux).
 -- Patterned items (stripes, camo, ...) take their uploaded texture from AssetIds.CosmeticTextures.
+-- CaseOnly items (the Mythic tier, Shared/Crates) can't be bought: they only drop from Robux
+-- cases. Their prices are what they're worth, for duplicates and tools/case_report.py.
 
 local AssetIds = require(script.Parent.AssetIds)
 
@@ -23,7 +25,9 @@ export type Cosmetic = {
 	Reflectance: number?,
 	Sparkle: boolean?, -- the skin glints with sparkles
 	Energy: boolean?, -- glowing, with moving noise (Unity's ForceField shader); see Assets.Finish
-	Animate: ("Rainbow" | "Pulse")?, -- colour that cycles through the rainbow, or a glow that pulses
+	Animate: ("Rainbow" | "Pulse" | "Shift")?, -- colour that cycles through the rainbow, a glow that pulses, or Colors in turn
+	Colors: { Color3 }?, -- Shift: the colours it flows through, in order (at most 19)
+	CaseOnly: boolean?, -- only from Robux cases (Mythic); the shop won't sell it
 }
 
 local Cosmetics: { Cosmetic } = {
@@ -68,6 +72,9 @@ local Cosmetics: { Cosmetic } = {
 	{ Id = "camo_urban", Name = "Urban Camo", Currency = "Coins", BlasterPrice = 5, SkinPrice = 25, Color = Color3.new(1, 1, 1) },
 	{ Id = "camo_arctic", Name = "Arctic Camo", Currency = "Coins", BlasterPrice = 5, SkinPrice = 25, Color = Color3.new(1, 1, 1) },
 	{ Id = "camo_neon", Name = "Neon Camo", Currency = "Coins", BlasterPrice = 7, SkinPrice = 35, Color = Color3.new(1, 1, 1) },
+	-- Mythic: case only.
+	{ Id = "eclipse", Name = "Eclipse", Currency = "Coins", BlasterPrice = 100, SkinPrice = 500, Color = Color3.fromRGB(40, 20, 60), Material = Enum.Material.Foil, Reflectance = 0.2, Sparkle = true, Animate = "Shift", Colors = { Color3.fromRGB(25, 10, 45), Color3.fromRGB(120, 40, 200), Color3.fromRGB(255, 190, 60), Color3.fromRGB(120, 40, 200) }, CaseOnly = true }, -- dark violet metal flaring gold
+	{ Id = "aurora", Name = "Aurora", Currency = "Coins", BlasterPrice = 100, SkinPrice = 500, Color = Color3.fromRGB(40, 255, 170), Energy = true, Sparkle = true, Animate = "Shift", Colors = { Color3.fromRGB(40, 255, 170), Color3.fromRGB(30, 160, 255), Color3.fromRGB(170, 60, 255), Color3.fromRGB(255, 80, 180) }, CaseOnly = true }, -- northern lights energy
 }
 
 -- Shop order: points items, then coins items, each cheapest first (skin price, then blaster

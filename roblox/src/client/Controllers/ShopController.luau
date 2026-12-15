@@ -79,6 +79,7 @@ function ShopController.Start()
 	local oddsFor: Crates.Crate? = nil -- Cases tab: showing this case's odds
 	local convertArmed = false -- Get Coins: the convert button asks once to confirm
 	local refresh: () -> ()
+	local paintTabs: () -> ()
 	local CARD = UDim2.new(0, 190, 0, 120)
 
 	local function setStatus(text: string)
@@ -97,6 +98,18 @@ function ShopController.Start()
 			pattern.Image = item.Texture
 			pattern.Parent = swatch
 			UI.Corner(pattern, 6)
+		end
+		if item.Colors and #item.Colors > 1 then
+			-- Shift items: their colours across the swatch.
+			local keys = {}
+			for i, c in item.Colors do
+				table.insert(keys, ColorSequenceKeypoint.new((i - 1) / (#item.Colors - 1), c))
+			end
+			swatch.BackgroundColor3 = Color3.new(1, 1, 1)
+			local gradient = Instance.new("UIGradient")
+			gradient.Color = ColorSequence.new(keys)
+			gradient.Rotation = 45
+			gradient.Parent = swatch
 		end
 		if outline then
 			local stroke = Instance.new("UIStroke")
@@ -118,11 +131,11 @@ function ShopController.Start()
 		UI.Label(card, {
 			Position = UDim2.new(0, 58, 0, 34),
 			Size = UDim2.new(1, -66, 0, 18),
-			Text = if price == 0 then "Free" else `{price} {item.Currency}`,
+			Text = if item.CaseOnly then "Mythic: cases only" elseif price == 0 then "Free" else `{price} {item.Currency}`,
 			TextXAlignment = Enum.TextXAlignment.Left,
-			TextColor3 = if item.Currency == "Coins" then Color3.fromRGB(255, 210, 60) else Color3.fromRGB(200, 200, 200),
+			TextColor3 = if item.CaseOnly then Crates.TierColor.Mythic elseif item.Currency == "Coins" then Color3.fromRGB(255, 210, 60) else Color3.fromRGB(200, 200, 200),
 		})
-		local label = if equipped then "Equipped" elseif owned then "Equip" else "Buy"
+		local label = if equipped then "Equipped" elseif owned then "Equip" elseif item.CaseOnly then "See cases" else "Buy"
 		UI.Button(card, {
 			Position = UDim2.new(0, 10, 1, -46),
 			Size = UDim2.new(1, -20, 0, 36),
@@ -131,6 +144,14 @@ function ShopController.Start()
 			BackgroundColor3 = if equipped then UI.Cyan elseif owned then UI.Orange else UI.Accent,
 		}, function()
 			if equipped then
+				return
+			end
+			if item.CaseOnly and not owned then
+				tab = "Cases"
+				oddsFor = nil
+				paintTabs()
+				setStatus("Mythic items drop from the Robux cases.")
+				refresh()
 				return
 			end
 			local ok, message = Remotes.Function("Store"):InvokeServer(if owned then "Equip" else "Buy", tab, item.Id)
@@ -228,7 +249,7 @@ function ShopController.Start()
 
 	-- Every drop of this player's next open of a case and its exact chance, shown before buying
 	-- (paid random items policy): items they own can't drop until they own the whole tier, and
-	-- bad-luck protection can lift the next open to Epic or Legendary.
+	-- bad-luck protection can lift the next open to Epic or better.
 	local function oddsView(crate: Crates.Crate)
 		local header = UI.Frame(list, { BackgroundTransparency = 1, LayoutOrder = 0 })
 		UI.Button(header, { Position = UDim2.new(0, 0, 0, 8), Size = UDim2.new(0, 90, 0, 36), Text = "Back" }, function()
@@ -249,7 +270,7 @@ function ShopController.Start()
 			local epicIn = math.max(1, Crates.Pity.EpicAt - pity.SinceEpic)
 			local legendIn = math.max(1, Crates.Pity.LegendaryAt - pity.SinceLegendary)
 			info(2, `Epic or better guaranteed within {epicIn} open{if epicIn == 1 then "" else "s"}`, Crates.TierColor.Epic)
-			info(3, `Legendary guaranteed within {legendIn} open{if legendIn == 1 then "" else "s"}`, Crates.TierColor.Legendary)
+			info(3, `Legendary or better guaranteed within {legendIn} open{if legendIn == 1 then "" else "s"}`, Crates.TierColor.Legendary)
 		end
 		for i, drop in Crates.Odds(crate, owned, pity) do
 			local row = UI.Frame(list, { BackgroundColor3 = Color3.fromRGB(35, 38, 46), LayoutOrder = 10 + i })
@@ -328,7 +349,7 @@ function ShopController.Start()
 
 	local tabs = { { "Blaster", "Blasters" }, { "Skin", "Skins" }, { "Cases", "Cases" }, { "Coins", "Get Coins" } }
 	local tabButtons: { [string]: TextButton } = {}
-	local function paintTabs()
+	paintTabs = function()
 		for id, b in tabButtons do
 			UI.Select(b, id == tab)
 		end

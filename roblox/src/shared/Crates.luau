@@ -7,15 +7,17 @@
 -- Every cosmetic except Default is in the points cases, as a blaster in Blaster cases and as a skin
 -- in Skin cases. Robux cases hold only coin items (Rare, Epic, Legendary): the Common and
 -- Uncommon colours can be bought with points earned by playing, so they aren't sold for Robux.
--- Points cases have no Legendary: those come from Robux cases or the shop.
+-- Points cases have no Legendary: those come from Robux cases or the shop. Mythic items
+-- (Cosmetics CaseOnly) can't be bought at all: they only drop from Robux cases.
 -- An item's tier comes from its shop price (TierOf), so new cosmetics join a tier on their own;
 -- price them inside a tier's band so the cases' value doesn't drift (tools/case_report.py).
 --
 -- How a case rolls (the same code gives the shop's Odds view, so what's shown is what's rolled):
 --   1. A tier, by the case's fixed tier weights (TierWeight).
 --   2. Bad-luck protection, Robux cases only (Pity): if the last 9 opens of that case had no Epic
---      or better, the 10th rolls only Epic or Legendary (in their usual proportion); if the last
---      39 had no Legendary, the 40th is Legendary. The counts are saved per case in the profile.
+--      or better, the 10th rolls only Epic, Legendary or Mythic (in their usual proportions); if
+--      the last 39 had no Legendary or better, the 40th rolls only Legendary or Mythic. The counts
+--      are saved per case in the profile.
 --   3. An item in that tier the player doesn't own yet, each equally likely. Only once they own
 --      the whole tier can they get a duplicate, which is converted: into coins for a Robux case
 --      (the item's coin price, at most the case's MaxRefundCoins, so a full collection doesn't get
@@ -27,12 +29,12 @@
 -- best coin pack rate (100 coins for 500 R$), counting bad-luck protection; a points case about
 -- its price at the Convert rate.
 --
--- SETUP: create a Developer Product per Robux case (Blaster Case 65 Robux, Skin Case 325 Robux)
+-- SETUP: create a Developer Product per Robux case (Blaster Case 70 Robux, Skin Case 350 Robux)
 -- and put its id below. Robux cases left at 0 are hidden and refused.
 
 local Cosmetics = require(script.Parent.Cosmetics)
 
-export type Tier = "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary"
+export type Tier = "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary" | "Mythic"
 export type Crate = {
 	Id: string,
 	Name: string,
@@ -55,23 +57,23 @@ local M = {}
 M.PointsPerCoin = 10000 -- InventoryManager.ConvertCoin
 
 M.List = {
-	{ Id = "BlasterCase", Name = "Blaster Case", Slot = "Blaster", Currency = "Robux", ProductId = 3743718620, Price = 0, SuggestedRobux = 65, FallbackCoins = 5, MaxRefundCoins = 3 },
-	{ Id = "SkinCase", Name = "Skin Case", Slot = "Skin", Currency = "Robux", ProductId = 3743719368, Price = 0, SuggestedRobux = 325, FallbackCoins = 25, MaxRefundCoins = 12 },
+	{ Id = "BlasterCase", Name = "Blaster Case", Slot = "Blaster", Currency = "Robux", ProductId = 3743718620, Price = 0, SuggestedRobux = 70, FallbackCoins = 7, MaxRefundCoins = 3 },
+	{ Id = "SkinCase", Name = "Skin Case", Slot = "Skin", Currency = "Robux", ProductId = 3743719368, Price = 0, SuggestedRobux = 350, FallbackCoins = 35, MaxRefundCoins = 12 },
 	{ Id = "BlasterPointCase", Name = "Blaster Points Case", Slot = "Blaster", Currency = "Points", ProductId = 0, Price = 25000 },
 	{ Id = "SkinPointCase", Name = "Skin Points Case", Slot = "Skin", Currency = "Points", ProductId = 0, Price = 125000 },
 } :: { Crate }
 
 -- Tier chances by the case's currency, in hundred-thousandths so the roll is exact (each adds up
 -- to WeightTotal). A tier at 0 isn't in that case at all.
-M.Tiers = { "Common", "Uncommon", "Rare", "Epic", "Legendary" } :: { Tier }
+M.Tiers = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic" } :: { Tier }
 M.TierWeight = {
-	Robux = { Common = 0, Uncommon = 0, Rare = 79000, Epic = 18000, Legendary = 3000 },
-	Points = { Common = 40000, Uncommon = 30000, Rare = 25000, Epic = 5000, Legendary = 0 },
+	Robux = { Common = 0, Uncommon = 0, Rare = 78500, Epic = 18000, Legendary = 3000, Mythic = 500 },
+	Points = { Common = 40000, Uncommon = 30000, Rare = 25000, Epic = 5000, Legendary = 0, Mythic = 0 },
 } :: { [string]: { [Tier]: number } }
 M.WeightTotal = 100000
 
 -- Bad-luck protection for Robux cases: the EpicAt-th open without an Epic or better is one, and
--- the LegendaryAt-th open without a Legendary is one.
+-- the LegendaryAt-th open without a Legendary or better is one.
 M.Pity = { EpicAt = 10, LegendaryAt = 40 }
 
 M.TierColor = {
@@ -80,9 +82,13 @@ M.TierColor = {
 	Rare = Color3.fromRGB(70, 150, 255),
 	Epic = Color3.fromRGB(180, 90, 255),
 	Legendary = Color3.fromRGB(255, 200, 50),
+	Mythic = Color3.fromRGB(255, 60, 90),
 } :: { [Tier]: Color3 }
 
 function M.TierOf(item: Cosmetics.Cosmetic): Tier
+	if item.CaseOnly then
+		return "Mythic"
+	end
 	if item.Currency == "Points" then
 		return if item.BlasterPrice <= 500 then "Common" else "Uncommon"
 	end
@@ -132,7 +138,11 @@ function M.NewPity(): Pity
 end
 
 local function epicOrBetter(tier: Tier): boolean
-	return tier == "Epic" or tier == "Legendary"
+	return tier == "Epic" or tier == "Legendary" or tier == "Mythic"
+end
+
+local function legendaryOrBetter(tier: Tier): boolean
+	return tier == "Legendary" or tier == "Mythic"
 end
 
 -- The tier weights of the next open, with bad-luck protection applied, and their total.
@@ -141,7 +151,9 @@ function M.TierWeights(crate: Crate, pity: Pity?): ({ [Tier]: number }, number)
 	if pity and M.HasPity(crate) then
 		if pity.SinceLegendary >= M.Pity.LegendaryAt - 1 then
 			for _, t in M.Tiers do
-				weights[t] = if t == "Legendary" then 1 else 0
+				if not legendaryOrBetter(t) then
+					weights[t] = 0
+				end
 			end
 		elseif pity.SinceEpic >= M.Pity.EpicAt - 1 then
 			for _, t in M.Tiers do
@@ -162,7 +174,7 @@ end
 function M.NextPity(pity: Pity, tier: Tier): Pity
 	return {
 		SinceEpic = if epicOrBetter(tier) then 0 else pity.SinceEpic + 1,
-		SinceLegendary = if tier == "Legendary" then 0 else pity.SinceLegendary + 1,
+		SinceLegendary = if legendaryOrBetter(tier) then 0 else pity.SinceLegendary + 1,
 	}
 end
 

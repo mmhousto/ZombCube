@@ -44,15 +44,17 @@ Roblox's rules for paid items apply: [Monetization policy](https://create.roblox
 
 Four cases (`src/shared/Crates.luau`; rolled on the server in `CrateService.luau`):
 
-| Case | Price | Odds: Rare / Epic / Legendary (+ Common / Uncommon) |
+| Case | Price | Odds: Rare / Epic / Legendary / Mythic (+ Common / Uncommon) |
 |---|---|---|
-| Blaster Case | 65 R$ (Developer Product) | 79 / 18 / 3 |
-| Skin Case | 325 R$ (Developer Product) | 79 / 18 / 3 |
-| Blaster Points Case | 25,000 points | 25 / 5 / 0 (+ 40 / 30) |
-| Skin Points Case | 125,000 points | 25 / 5 / 0 (+ 40 / 30) |
+| Blaster Case | 70 R$ (Developer Product) | 78.5 / 18 / 3 / 0.5 |
+| Skin Case | 350 R$ (Developer Product) | 78.5 / 18 / 3 / 0.5 |
+| Blaster Points Case | 25,000 points | 25 / 5 / 0 / 0 (+ 40 / 30) |
+| Skin Points Case | 125,000 points | 25 / 5 / 0 / 0 (+ 40 / 30) |
 
+- **Mythic** items (Eclipse, Aurora; `CaseOnly` in `Cosmetics.luau`) can't be bought: they only drop from
+  Robux cases. Mark new case-only cosmetics `CaseOnly = true` and they join the tier.
 - **Bad-luck protection (Robux cases):** the 10th open in a row without an Epic or better gives one,
-  and the 40th without a Legendary gives a Legendary. The counts are saved per case.
+  and the 40th without a Legendary or better gives one (Legendary or Mythic). The counts are saved per case.
 - **No repeats:** you only get items you don't own from the tier rolled; duplicates only come once the
   whole tier is owned, and give back at most 3 coins (Blaster), 12 coins (Skin) or a quarter of a points case's price.
 - **Odds shown before buying:** the shop's Odds view shows that player's exact odds for the next open
