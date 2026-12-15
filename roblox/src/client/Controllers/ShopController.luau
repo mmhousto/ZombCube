@@ -206,11 +206,20 @@ function ShopController.Start()
 			pattern.Parent = swatch
 			UI.Corner(pattern, 6)
 		end
-		if item.Colors and #item.Colors > 1 then
-			-- Shift items: their colours across the swatch.
+		-- Items that change colour show their colours across the swatch: Shift items their own,
+		-- Rainbow items the rainbow (Nebula's deeper, like its galaxy glow).
+		local colors = item.IconColors or item.Colors
+		if item.Animate == "Rainbow" then
+			colors = {}
+			local value = if item.Energy then 0.8 else 1
+			for i = 0, 6 do
+				table.insert(colors, Color3.fromHSV(i / 7, 0.75, value))
+			end
+		end
+		if colors and #colors > 1 then
 			local keys = {}
-			for i, c in item.Colors do
-				table.insert(keys, ColorSequenceKeypoint.new((i - 1) / (#item.Colors - 1), c))
+			for i, c in colors do
+				table.insert(keys, ColorSequenceKeypoint.new((i - 1) / (#colors - 1), c))
 			end
 			swatch.BackgroundColor3 = Color3.new(1, 1, 1)
 			local gradient = Instance.new("UIGradient")

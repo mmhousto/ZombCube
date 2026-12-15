@@ -27,6 +27,7 @@ export type Cosmetic = {
 	Energy: boolean?, -- glowing, with moving noise (Unity's ForceField shader); see Assets.Finish
 	Animate: ("Rainbow" | "Pulse" | "Shift")?, -- colour that cycles through the rainbow, a glow that pulses, or Colors in turn
 	Colors: { Color3 }?, -- Shift: the colours it flows through, in order (at most 19)
+	IconColors: { Color3 }?, -- the store swatch's gradient, when it should differ from Colors
 	CaseOnly: boolean?, -- only from Robux cases (Mythic); the shop won't sell it
 }
 
@@ -73,7 +74,7 @@ local Cosmetics: { Cosmetic } = {
 	{ Id = "camo_arctic", Name = "Arctic Camo", Currency = "Coins", BlasterPrice = 5, SkinPrice = 25, Color = Color3.new(1, 1, 1) },
 	{ Id = "camo_neon", Name = "Neon Camo", Currency = "Coins", BlasterPrice = 7, SkinPrice = 35, Color = Color3.new(1, 1, 1) },
 	-- Mythic: case only.
-	{ Id = "eclipse", Name = "Eclipse", Currency = "Coins", BlasterPrice = 100, SkinPrice = 500, Color = Color3.fromRGB(190, 110, 255), Material = Enum.Material.CrackedLava, Reflectance = 0, Animate = "Shift", Colors = { Color3.fromRGB(190, 110, 255), Color3.fromRGB(255, 90, 210), Color3.fromRGB(255, 225, 90), Color3.fromRGB(255, 140, 50) }, CaseOnly = true }, -- cracked lava rock (no other item uses it) in bright colours that swing violet, pink, gold, orange (the rock darkens any colour)
+	{ Id = "eclipse", Name = "Eclipse", Currency = "Coins", BlasterPrice = 100, SkinPrice = 500, Color = Color3.fromRGB(190, 110, 255), Material = Enum.Material.CrackedLava, Reflectance = 0, Animate = "Shift", Colors = { Color3.fromRGB(190, 110, 255), Color3.fromRGB(255, 90, 210), Color3.fromRGB(255, 225, 90), Color3.fromRGB(255, 140, 50) }, IconColors = { Color3.fromRGB(190, 110, 255), Color3.fromRGB(255, 90, 210), Color3.fromRGB(25, 15, 30), Color3.fromRGB(255, 140, 50) }, CaseOnly = true }, -- cracked lava rock (no other item uses it) in bright colours that swing violet, pink, gold, orange (the rock darkens any colour; the swatch shows its gold as near-black, as the rock makes it look)
 	{ Id = "aurora", Name = "Aurora", Currency = "Coins", BlasterPrice = 100, SkinPrice = 500, Color = Color3.fromRGB(140, 255, 210), Material = Enum.Material.ForceField, Reflectance = 0, Animate = "Shift", Colors = { Color3.fromRGB(140, 255, 210), Color3.fromRGB(130, 210, 255), Color3.fromRGB(205, 160, 255), Color3.fromRGB(255, 165, 215) }, CaseOnly = true }, -- shimmering force field (no other item uses it) in light aurora colours: the brighter the colour, the less see-through it is
 }
 
