@@ -46,13 +46,13 @@ local Cosmetics: { Cosmetic } = {
 	{ Id = "chrome", Name = "Chrome", Currency = "Coins", BlasterPrice = 25, SkinPrice = 125, Color = Color3.fromRGB(150, 155, 165), Material = Enum.Material.SmoothPlastic, Reflectance = 0.6 }, -- a smooth mirror: reflects the sky and room, untinted
 	{ Id = "obsidian", Name = "Obsidian", Currency = "Coins", BlasterPrice = 28, SkinPrice = 140, Color = Color3.fromRGB(28, 22, 36), Material = Enum.Material.Basalt, Reflectance = 0.05 }, -- rough volcanic rock
 	{ Id = "frost", Name = "Frost", Currency = "Coins", BlasterPrice = 30, SkinPrice = 150, Color = Color3.fromRGB(175, 225, 255), Material = Enum.Material.Glacier, Sparkle = true },
-	{ Id = "magma", Name = "Magma", Currency = "Coins", BlasterPrice = 32, SkinPrice = 160, Color = Color3.fromRGB(255, 90, 15), Energy = true },
-	{ Id = "plasma", Name = "Plasma", Currency = "Coins", BlasterPrice = 35, SkinPrice = 175, Color = Color3.fromRGB(30, 220, 255), Energy = true, Animate = "Pulse" },
-	{ Id = "toxic", Name = "Toxic", Currency = "Coins", BlasterPrice = 38, SkinPrice = 190, Color = Color3.fromRGB(120, 255, 30), Energy = true, Animate = "Pulse" },
-	{ Id = "prismatic", Name = "Prismatic", Currency = "Coins", BlasterPrice = 60, SkinPrice = 300, Color = Color3.fromRGB(255, 80, 200), Material = Enum.Material.Foil, Reflectance = 0.1, Animate = "Rainbow" },
-	{ Id = "galaxy", Name = "Galaxy", Currency = "Coins", BlasterPrice = 45, SkinPrice = 225, Color = Color3.fromRGB(90, 30, 230), Energy = true, Sparkle = true },
-	{ Id = "nebula", Name = "Nebula", Currency = "Coins", BlasterPrice = 60, SkinPrice = 300, Color = Color3.fromRGB(90, 30, 230), Energy = true, Sparkle = true, Animate = "Rainbow" }, -- Galaxy that cycles through the rainbow, like Prismatic
-	{ Id = "diamond", Name = "Diamond", Currency = "Coins", BlasterPrice = 50, SkinPrice = 250, Color = Color3.fromRGB(205, 240, 255), Material = Enum.Material.Foil, Reflectance = 0.25, Sparkle = true }, -- Roblox only
+	{ Id = "magma", Name = "Magma", Currency = "Coins", BlasterPrice = 42, SkinPrice = 210, Color = Color3.fromRGB(255, 90, 15), Energy = true },
+	{ Id = "plasma", Name = "Plasma", Currency = "Coins", BlasterPrice = 44, SkinPrice = 220, Color = Color3.fromRGB(30, 220, 255), Energy = true, Animate = "Pulse" },
+	{ Id = "toxic", Name = "Toxic", Currency = "Coins", BlasterPrice = 46, SkinPrice = 230, Color = Color3.fromRGB(120, 255, 30), Energy = true, Animate = "Pulse" },
+	{ Id = "prismatic", Name = "Prismatic", Currency = "Coins", BlasterPrice = 100, SkinPrice = 500, Color = Color3.fromRGB(255, 80, 200), Material = Enum.Material.Foil, Reflectance = 0.1, Animate = "Rainbow", CaseOnly = true },
+	{ Id = "galaxy", Name = "Galaxy", Currency = "Coins", BlasterPrice = 50, SkinPrice = 250, Color = Color3.fromRGB(90, 30, 230), Energy = true, Sparkle = true },
+	{ Id = "nebula", Name = "Nebula", Currency = "Coins", BlasterPrice = 100, SkinPrice = 500, Color = Color3.fromRGB(90, 30, 230), Energy = true, Sparkle = true, Animate = "Rainbow", CaseOnly = true }, -- Galaxy that cycles through the rainbow, like Prismatic
+	{ Id = "diamond", Name = "Diamond", Currency = "Coins", BlasterPrice = 30, SkinPrice = 150, Color = Color3.fromRGB(205, 240, 255), Material = Enum.Material.Foil, Reflectance = 0.25, Sparkle = true }, -- Roblox only
 	{ Id = "red", Name = "Red", Currency = "Points", BlasterPrice = 500, SkinPrice = 5000, Color = Color3.new(1, 0.08, 0.08) },
 	{ Id = "orange", Name = "Orange", Currency = "Points", BlasterPrice = 500, SkinPrice = 5000, Color = Color3.new(1, 0.45, 0) },
 	{ Id = "lime", Name = "Lime", Currency = "Points", BlasterPrice = 750, SkinPrice = 7500, Color = Color3.new(0.55, 1, 0) },
@@ -73,8 +73,8 @@ local Cosmetics: { Cosmetic } = {
 	{ Id = "camo_arctic", Name = "Arctic Camo", Currency = "Coins", BlasterPrice = 5, SkinPrice = 25, Color = Color3.new(1, 1, 1) },
 	{ Id = "camo_neon", Name = "Neon Camo", Currency = "Coins", BlasterPrice = 7, SkinPrice = 35, Color = Color3.new(1, 1, 1) },
 	-- Mythic: case only.
-	{ Id = "eclipse", Name = "Eclipse", Currency = "Coins", BlasterPrice = 100, SkinPrice = 500, Color = Color3.fromRGB(90, 30, 160), Material = Enum.Material.CrackedLava, Reflectance = 0, Animate = "Shift", Colors = { Color3.fromRGB(70, 20, 140), Color3.fromRGB(150, 40, 220), Color3.fromRGB(255, 170, 40), Color3.fromRGB(150, 40, 220) }, CaseOnly = true }, -- cracked lava rock (no other item uses it), its glow shifting violet to gold
-	{ Id = "aurora", Name = "Aurora", Currency = "Coins", BlasterPrice = 100, SkinPrice = 500, Color = Color3.fromRGB(40, 255, 170), Material = Enum.Material.ForceField, Reflectance = 0, Animate = "Shift", Colors = { Color3.fromRGB(40, 255, 170), Color3.fromRGB(30, 160, 255), Color3.fromRGB(170, 60, 255), Color3.fromRGB(255, 80, 180) }, CaseOnly = true }, -- see-through shimmering force field (no other item uses it) flowing through the aurora colours
+	{ Id = "eclipse", Name = "Eclipse", Currency = "Coins", BlasterPrice = 100, SkinPrice = 500, Color = Color3.fromRGB(190, 110, 255), Material = Enum.Material.CrackedLava, Reflectance = 0, Animate = "Shift", Colors = { Color3.fromRGB(190, 110, 255), Color3.fromRGB(255, 90, 210), Color3.fromRGB(255, 225, 90), Color3.fromRGB(255, 140, 50) }, CaseOnly = true }, -- cracked lava rock (no other item uses it) in bright colours that swing violet, pink, gold, orange (the rock darkens any colour)
+	{ Id = "aurora", Name = "Aurora", Currency = "Coins", BlasterPrice = 100, SkinPrice = 500, Color = Color3.fromRGB(140, 255, 210), Material = Enum.Material.ForceField, Reflectance = 0, Animate = "Shift", Colors = { Color3.fromRGB(140, 255, 210), Color3.fromRGB(130, 210, 255), Color3.fromRGB(205, 160, 255), Color3.fromRGB(255, 165, 215) }, CaseOnly = true }, -- shimmering force field (no other item uses it) in light aurora colours: the brighter the colour, the less see-through it is
 }
 
 -- Shop order: points items, then coins items, each cheapest first (skin price, then blaster
