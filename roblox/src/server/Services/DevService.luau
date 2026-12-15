@@ -21,6 +21,7 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Levels = require(ReplicatedStorage.Shared.Levels)
 local GameState = require(script.Parent.GameState)
+local DataService = require(script.Parent.DataService)
 local EnemyService = require(script.Parent.EnemyService)
 local MapService = require(script.Parent.MapService)
 local GameService = require(script.Parent.GameService)
@@ -62,6 +63,9 @@ local function handle(player: Player, action: unknown, arg: unknown): (boolean, 
 		GameService.StartGame(arg)
 		GameState.DevGame = true
 		return true, `Started {arg}`
+	elseif action == "UnlockCosmetics" then
+		local n = DataService.DevUnlockCosmetics(player)
+		return true, `Unlocked {n} blaster colours and skins for this session (not saved)`
 	elseif action == "God" then
 		GameState.God[player] = not GameState.God[player] or nil
 		GameState.DevGame = true

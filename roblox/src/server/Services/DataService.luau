@@ -79,7 +79,9 @@ end)
 
 local DataService = {}
 
-type Entry = { profile: Profile, persistent: boolean, saving: boolean, released: boolean }
+-- devOwned: cosmetics the Studio dev panel unlocked this session ("Blaster:id", "Skin:id"); they're
+-- usable now but left out of every save, so testing never changes a real profile.
+type Entry = { profile: Profile, persistent: boolean, saving: boolean, released: boolean, devOwned: { [string]: boolean } }
 local entries: { [Player]: Entry } = {}
 local loaded = Instance.new("BindableEvent")
 
@@ -173,7 +175,7 @@ local function load(player: Player)
 		return
 	end
 
-	entries[player] = { profile = profile, persistent = persistent, saving = false, released = false }
+	entries[player] = { profile = profile, persistent = persistent, saving = false, released = false, devOwned = {} }
 	DataService.Replicate(player)
 	loaded:Fire(player)
 end
@@ -195,6 +197,25 @@ function DataService.Save(player: Player, release: boolean?): boolean
 	end
 	entry.saving = true
 	local snapshot = table.clone(entry.profile)
+	if next(entry.devOwned) then
+		-- Leave out what the dev panel unlocked (and don't save it equipped).
+		snapshot.OwnedBlasters = table.clone(snapshot.OwnedBlasters)
+		snapshot.OwnedSkins = table.clone(snapshot.OwnedSkins)
+		for tag in entry.devOwned do
+			local slot, id = string.match(tag, "^(%a+):(.+)$")
+			if slot == "Blaster" and id then
+				snapshot.OwnedBlasters[id] = nil
+				if snapshot.Blaster == id then
+					snapshot.Blaster = Cosmetics.Default
+				end
+			elseif slot == "Skin" and id then
+				snapshot.OwnedSkins[id] = nil
+				if snapshot.Skin == id then
+					snapshot.Skin = Cosmetics.Default
+				end
+			end
+		end
+	end
 	snapshot.SessionLock = if release then nil else { JobId = game.JobId, Time = os.time() }
 	local stolen = false
 	local ok, err = retry(3, function()
@@ -237,6 +258,28 @@ function DataService.WaitFor(player: Player, timeout: number?): Profile?
 end
 
 DataService.Loaded = loaded.Event
+
+-- Studio dev panel only: unlocks every cosmetic for this session without saving them (see devOwned).
+-- Returns how many were unlocked.
+function DataService.DevUnlockCosmetics(player: Player): number
+	local entry = entries[player]
+	if not RunService:IsStudio() or not entry then
+		return 0
+	end
+	local n = 0
+	for _, item in Cosmetics.List do
+		for _, slot in { "Blaster", "Skin" } do
+			local owned = if slot == "Blaster" then entry.profile.OwnedBlasters else entry.profile.OwnedSkins
+			if not owned[item.Id] then
+				owned[item.Id] = true
+				entry.devOwned[`{slot}:{item.Id}`] = true
+				n += 1
+			end
+		end
+	end
+	DataService.Replicate(player)
+	return n
+end
 
 -- Developer Product receipts already granted (kept in the profile so grants are exactly-once).
 function DataService.HasReceipt(profile: Profile, purchaseId: string): boolean

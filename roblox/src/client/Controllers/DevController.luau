@@ -157,6 +157,9 @@ function DevController.Start()
 				end,
 			},
 		})[2]
+		row({
+			{ "Unlock all cosmetics (not saved)", act("UnlockCosmetics") },
+		})
 		-- Modal: while the panel is open the mouse is free even in first person.
 		row({ { "God mode", act("God") } })[1].Modal = true
 

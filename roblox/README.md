@@ -184,7 +184,8 @@ every request itself. A game that used them isn't saved to your profile.
 
 - **Dev panel:** press Play, then click **Dev (K)** under Stats, or press **K**. Pick a level, jump to wave 49 or 50 (or any wave),
   spawn a boss now (again for several at once), drop the oldest to 5 health to test the kill by shooting, kill it, clear the
-  cubes, turn on god mode, get **3 random weapons** (replacing the ones you carry), or show the
+  cubes, turn on god mode, **unlock all cosmetics** (Mythic included, for this session only: they're never
+  saved, so your real profile doesn't change), get **3 random weapons** (replacing the ones you carry), or show the
   **mobile controls** on your PC (the on-screen Fire / Reload / Swap / Nade buttons phones get; the mouse is
   freed to click them, so hold the right mouse button to look around). For the thumbstick and real touch,
   use Studio's device emulator (Test > Device), where the buttons show on their own.
