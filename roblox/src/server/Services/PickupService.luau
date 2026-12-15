@@ -167,7 +167,7 @@ end
 local function addWeaponPickup(weaponId: string, unityPos: { number }, unityYaw: number?)
 	local def = Config.Weapons[weaponId]
 	local part = marker("WeaponPickup " .. weaponId, Vector3.new(U(1.6), U(0.8), U(0.4)), Color3.fromRGB(255, 170, 0), itemPosition(unityPos), itemYaw(unityYaw, 90))
-	label(part, def.Name, Color3.fromRGB(255, 220, 120))
+	label(part, def.Name, Config.Orange)
 	-- Show the imported blaster model (Shared/Assets) in place of the orange block, if there is one.
 	local model = Assets.Blaster(weaponId)
 	if model then
@@ -359,7 +359,7 @@ function PickupService.MaybeDrop(position: Vector3)
 		-- x2 / x3: just the text, as in Unity.
 		p.Transparency = 1
 		p:SetAttribute("Icon", true)
-		label(p, style.Label, style.Color).Name = "Label"
+		label(p, style.Label, Config.Orange).Name = "Label" -- the game's orange; the light keeps the power-up's colour
 	end
 	local light = Instance.new("PointLight")
 	light.Color = style.Color

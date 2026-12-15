@@ -9,7 +9,7 @@ local UI = {}
 UI.Font = Config.Font
 UI.Accent = Color3.fromRGB(120, 220, 90) -- ZombCube green
 -- Unity's menu colours (MainMenu / HUDCanvas buttons).
-UI.Orange = Color3.new(1, 0.64705884, 0) -- panel buttons; menu button text
+UI.Orange = Config.Orange -- panel buttons; menu button text
 UI.Cyan = Color3.new(0, 0.95686275, 1) -- selected button
 UI.MenuTransparency = 1 - 0.5882353 -- menu buttons: black at 59% opacity
 UI.Panel = Color3.fromRGB(20, 22, 28)

@@ -21,6 +21,8 @@ end
 -- have (and fonts can't be uploaded); Michroma is the closest built-in match.
 Config.FieldOfView = 90 -- the player camera's vertical field of view, as in Unity
 Config.Font = Enum.Font.Michroma
+-- The game's orange (Unity's menu buttons): buttons, HUD highlights and pickup labels.
+Config.Orange = Color3.new(1, 0.64705884, 0)
 
 -- Player (PlayerMovement.cs, PlayerManager.cs)
 Config.Player = {
