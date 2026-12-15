@@ -40,7 +40,7 @@ function HudController.Start()
 	corner.Parent = gui.Parent
 	-- Top left: score, the multiplier under it, then the minimap (MinimapController) and power-ups.
 	local score = UI.Label(corner, { Position = UDim2.new(0, 20, 0, 4), Size = UDim2.new(0, 300, 0, 32), TextXAlignment = Enum.TextXAlignment.Left })
-	local multiplier = UI.Label(corner, { Position = UDim2.new(0, 20, 0, 38), Size = UDim2.new(0, 300, 0, 22), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.Accent })
+	local multiplier = UI.Label(corner, { Position = UDim2.new(0, 20, 0, 38), Size = UDim2.new(0, 300, 0, 22), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.Orange })
 	-- Wave: in the top bar itself, at its right end (above Roblox's player list), in the part of the
 	-- bar Roblox's buttons leave free.
 	local bar = Instance.new("ScreenGui")
@@ -59,7 +59,7 @@ function HudController.Start()
 		icon.Size = UDim2.new(0, 30, 0, 30)
 		icon.Image = AssetIds.PowerupIcons[info[2]]
 		icon.Parent = row
-		local timer = UI.Label(row, { Position = UDim2.new(0, 38, 0, 0), Size = UDim2.new(1, -38, 1, 0), TextXAlignment = Enum.TextXAlignment.Left })
+		local timer = UI.Label(row, { Position = UDim2.new(0, 38, 0, 0), Size = UDim2.new(1, -38, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.Orange })
 		powerupRows[i] = { Attribute = info[1], Row = row, Timer = timer }
 	end
 
