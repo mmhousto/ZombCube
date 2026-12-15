@@ -8,7 +8,7 @@ chance of each tier (with bad-luck protection averaged in for Robux cases), the 
 one open for a new player, the average duplicate refund once everything is owned, and the value
 as a share of the price:
   * Robux cases: value in coins x the best coin pack rate (R$ per coin) / the case's price.
-    Aim for 75-85%: under buying coins in bulk (so the packs still sell), but well over the small
+    Aim for 100-120%: priced to be affordable, a little better than buying coins in bulk, and well over the small
     packs, and a real item every time.
   * Points cases: value in points (coin items at the Convert rate) / the price. Aim for 90-110%.
   * Duplicates: the average refund must stay well under the price, or a full collection opens
@@ -125,8 +125,8 @@ def main():
         if b and b.get("SuggestedRobux"):
             bshare = ev * b["Count"] * best_rate / b["SuggestedRobux"]
             print(f"  bundle: {b['Count']} for {b['SuggestedRobux']} R$ = {bshare * 100:.0f}% of its price")
-        if cur == "Robux" and not 0.75 <= share <= 0.85:
-            print("  ! outside the 75-85% target")
+        if cur == "Robux" and not 1.0 <= share <= 1.2:
+            print("  ! outside the 100-120% target")
         if cur == "Points" and not 0.9 <= share <= 1.1:
             print("  ! outside the 90-110% target")
         if dupe_share >= 1:

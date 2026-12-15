@@ -48,15 +48,15 @@ Four cases (`src/shared/Crates.luau`; rolled on the server in `CrateService.luau
 
 | Case | Price | Odds: Rare / Epic / Legendary / Mythic (+ Common / Uncommon) |
 |---|---|---|
-| Blaster Case | 70 R$ (Developer Product) | 78.5 / 18 / 3 / 0.5 |
-| Skin Case | 350 R$ (Developer Product) | 78.5 / 18 / 3 / 0.5 |
+| Blaster Case | 50 R$ (Developer Product) | 78.5 / 18 / 3 / 0.5 |
+| Skin Case | 250 R$ (Developer Product) | 78.5 / 18 / 3 / 0.5 |
 | Blaster Points Case | 30,000 points | 24 / 5 / 1 / 0 (+ 40 / 30) |
 | Skin Points Case | 150,000 points | 24 / 5 / 1 / 0 (+ 40 / 30) |
 
 - **Shop:** each case card has **View**, which opens the case's screen: its price, the tier odds of the next
   open, how many opens until the guaranteed Epic and Legendary or better, and **Open**, **Open 10**, **Odds**
   and **Close**.
-- **10-case bundles** (Robux cases): 10 for the price of 9 (suggested 630 R$ and 3,150 R$), opened at once with
+- **10-case bundles** (Robux cases): 10 for the price of 9 (suggested 450 R$ and 2,250 R$), opened at once with
   at least one Epic or better (bad-luck protection guarantees it). Developer Products: Blaster Bundle
   `3746131407`, Skin Bundle `3746131287` (`Bundle` in `Crates.luau`); set their prices in the dashboard.
 - **Free daily case:** one Blaster Points Case a day (UTC), from its screen's **Open FREE** button;
@@ -72,7 +72,7 @@ Four cases (`src/shared/Crates.luau`; rolled on the server in `CrateService.luau
   "paid random items": players restricted by `PolicyService` can't buy them.
 - **Adding cosmetics:** an item's tier comes from its price (`Crates.TierOf`), so price new items inside a
   tier's band. Then run `python3 -I tools/case_report.py`: it prints each case's value against its price
-  (target: Robux cases 75-85% at the 100-coin pack rate, points cases 90-110%) and warns if a case drifts.
+  (target: Robux cases 100-120% at the 100-coin pack rate, points cases 90-110%) and warns if a case drifts.
 - Set the Robux prices on the two case products in the Creator Dashboard; the game shows whatever price is set there.
 
 ## What maps to what

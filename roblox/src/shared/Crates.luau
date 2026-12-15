@@ -25,17 +25,17 @@
 --      price, or its coin price at 10,000 points per coin, at most a quarter of the case's price,
 --      so opening never earns more points than it costs).
 --
--- Pricing (tools/case_report.py prints these): a Robux case is worth about 80% of its price at the
--- best coin pack rate (100 coins for 500 R$), counting bad-luck protection; a points case about
--- its price at the Convert rate.
+-- Pricing (tools/case_report.py prints these): Robux cases are priced to be affordable, so a case
+-- is worth a little more than its price even at the best coin pack rate (100 coins for 500 R$),
+-- counting bad-luck protection (about 115%); a points case about its price at the Convert rate.
 --
 -- Bundles: each Robux case also sells as 10 cases for the price of 9 (its Bundle product), opened
 -- together. Bad-luck protection makes every 10 opens hold an Epic or better, so a bundle always does.
 --
 -- Daily free case: once a day (UTC) a player can open DailyFree for nothing (CrateService).
 --
--- SETUP: create a Developer Product per Robux case (Blaster Case 70 Robux, Skin Case 350 Robux)
--- and per bundle (630 and 3,150 Robux), and put their ids below. Products left at 0 are hidden
+-- SETUP: create a Developer Product per Robux case (Blaster Case 50 Robux, Skin Case 250 Robux)
+-- and per bundle (450 and 2,250 Robux), and put their ids below. Products left at 0 are hidden
 -- and refused.
 
 local Cosmetics = require(script.Parent.Cosmetics)
@@ -71,8 +71,8 @@ local M = {}
 M.PointsPerCoin = 10000 -- InventoryManager.ConvertCoin
 
 M.List = {
-	{ Id = "BlasterCase", Name = "Blaster Case", Slot = "Blaster", Currency = "Robux", ProductId = 3743718620, Price = 0, SuggestedRobux = 70, FallbackCoins = 7, MaxRefundCoins = 3, Bundle = { ProductId = 3746131407, Count = 10, PaysFor = 9, SuggestedRobux = 630 } },
-	{ Id = "SkinCase", Name = "Skin Case", Slot = "Skin", Currency = "Robux", ProductId = 3743719368, Price = 0, SuggestedRobux = 350, FallbackCoins = 35, MaxRefundCoins = 12, Bundle = { ProductId = 3746131287, Count = 10, PaysFor = 9, SuggestedRobux = 3150 } },
+	{ Id = "BlasterCase", Name = "Blaster Case", Slot = "Blaster", Currency = "Robux", ProductId = 3743718620, Price = 0, SuggestedRobux = 50, FallbackCoins = 5, MaxRefundCoins = 3, Bundle = { ProductId = 3746131407, Count = 10, PaysFor = 9, SuggestedRobux = 450 } },
+	{ Id = "SkinCase", Name = "Skin Case", Slot = "Skin", Currency = "Robux", ProductId = 3743719368, Price = 0, SuggestedRobux = 250, FallbackCoins = 25, MaxRefundCoins = 12, Bundle = { ProductId = 3746131287, Count = 10, PaysFor = 9, SuggestedRobux = 2250 } },
 	{ Id = "BlasterPointCase", Name = "Blaster Points Case", Slot = "Blaster", Currency = "Points", ProductId = 0, Price = 30000 },
 	{ Id = "SkinPointCase", Name = "Skin Points Case", Slot = "Skin", Currency = "Points", ProductId = 0, Price = 150000 },
 } :: { Crate }
