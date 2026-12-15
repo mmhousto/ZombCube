@@ -173,10 +173,11 @@ local function spawnCharacter(player: Player)
 		return
 	end
 	player:LoadCharacter()
-	local char = player.Character
-	if not char then
+	local loaded = player.Character
+	if not loaded then
 		return
 	end
+	local char = BeanCharacter.Ensure(player, loaded)
 	local spawns = MapService.PlayerSpawns()
 	local slot = slotFor(player)
 	local at = spawns[((slot - 1) % math.max(1, #spawns)) + 1] or Vector3.new(0, 10, 0)

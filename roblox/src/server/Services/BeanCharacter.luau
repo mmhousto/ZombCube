@@ -59,6 +59,7 @@ end
 local function build(): Model
 	local model = Instance.new("Model")
 	model.Name = "StarterCharacter"
+	model:SetAttribute("Bean", true)
 
 	local centre = CFrame.new(0, HEIGHT / 2, 0)
 	local root = part("HumanoidRootPart", ROOT_SIZE, centre)
@@ -68,8 +69,11 @@ local function build(): Model
 	root.Parent = model
 	model.PrimaryPart = root
 
-	local mesh = ReplicatedStorage:FindFirstChild("Assets")
-	mesh = mesh and mesh:FindFirstChild("Bean")
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local mesh = assets and assets:FindFirstChild("Bean")
+	if mesh and not mesh:IsA("MeshPart") then
+		mesh = mesh:FindFirstChildWhichIsA("MeshPart", true) -- a Model or Folder holding the mesh
+	end
 	if mesh and mesh:IsA("MeshPart") then
 		local bean = mesh:Clone()
 		bean.Name = "Bean"
@@ -115,12 +119,52 @@ local function build(): Model
 	return model
 end
 
+local template: Model? = nil
+
 -- Call before anyone's character loads.
 function BeanCharacter.Install()
-	if StarterPlayer:FindFirstChild("StarterCharacter") then
+	-- Never dress the bean in the player's avatar (hats, hair, clothes, body colours).
+	StarterPlayer.LoadCharacterAppearance = false
+	local placed = StarterPlayer:FindFirstChild("StarterCharacter")
+	if placed and placed:IsA("Model") then
+		template = placed
 		return
 	end
-	build().Parent = StarterPlayer
+	local bean = build()
+	template = bean
+	bean.Parent = StarterPlayer
+end
+
+-- Swaps the bean in for a character Roblox loaded as the avatar anyway (LoadCharacter doesn't
+-- always pick up a StarterCharacter added while the server runs). Returns the character to use.
+function BeanCharacter.Ensure(player: Player, char: Model): Model
+	if not template or not template:GetAttribute("Bean") or char:GetAttribute("Bean") then
+		return char
+	end
+	local bean = template:Clone()
+	bean.Name = player.Name
+	-- Scripts Roblox would have copied in (StarterCharacterScripts: the no-regen Health script).
+	local scripts = StarterPlayer:FindFirstChildOfClass("StarterCharacterScripts")
+	if scripts then
+		for _, s in scripts:GetChildren() do
+			local old = char:FindFirstChild(s.Name)
+			if old then
+				old:Destroy()
+			end
+			s:Clone().Parent = bean
+		end
+	end
+	bean:PivotTo(char:GetPivot())
+	player.Character = bean
+	bean.Parent = workspace
+	char:Destroy()
+	local root = bean.PrimaryPart
+	if root then
+		pcall(function()
+			root:SetNetworkOwner(player)
+		end)
+	end
+	return bean
 end
 
 return BeanCharacter
