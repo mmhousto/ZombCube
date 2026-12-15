@@ -32,33 +32,39 @@ function CrateService.MayBuyPaid(player: Player): boolean
 	return checkPolicy(player)
 end
 
-local function roll(crate: Crates.Crate): (Crates.Tier, Cosmetics.Cosmetic)
-	local n = rng:NextInteger(1, Crates.WeightTotal)
-	for _, tier in Crates.Tiers do
-		local weight = Crates.Weight(crate, tier)
-		n -= weight
-		local items = Crates.TierItems[tier]
-		if weight > 0 and n <= 0 and #items > 0 then
-			return tier, items[rng:NextInteger(1, #items)]
+-- One open, as Crates describes it: a tier by the case's weights with bad-luck protection,
+-- then an item of that tier the player doesn't own yet (any of them once they own it all).
+local function roll(crate: Crates.Crate, owned: { [string]: boolean }, pity: Crates.Pity?): (Crates.Tier, Cosmetics.Cosmetic, boolean)
+	local weights, total = Crates.TierWeights(crate, pity)
+	local n = rng:NextInteger(1, total)
+	local tier: Crates.Tier = Crates.Tiers[#Crates.Tiers]
+	for _, t in Crates.Tiers do
+		n -= weights[t]
+		if weights[t] > 0 and n <= 0 then
+			tier = t
+			break
 		end
 	end
-	-- Not reached (Crates checks the weights and tiers at load): the commonest tier this case has.
-	for _, tier in Crates.Tiers do
-		local items = Crates.TierItems[tier]
-		if Crates.Weight(crate, tier) > 0 and #items > 0 then
-			return tier, items[rng:NextInteger(1, #items)]
-		end
-	end
-	error("no cosmetics to roll")
+	local candidates, duplicate = Crates.Candidates(tier, owned)
+	return tier, candidates[rng:NextInteger(1, #candidates)], duplicate
 end
 
 -- Rolls and applies one case to the profile (unsaved). Returns the result and a function that
 -- undoes it, for a save that fails.
 function CrateService.Apply(profile: DataService.Profile, crate: Crates.Crate): (Crates.Result, () -> ())
-	local tier, item = roll(crate)
 	local owned = if crate.Slot == "Blaster" then profile.OwnedBlasters else profile.OwnedSkins
+	local oldPity = profile.CratePity[crate.Id]
+	local pity = if Crates.HasPity(crate) then oldPity or Crates.NewPity() else nil
+	local tier, item, duplicate = roll(crate, owned, pity)
+	if pity then
+		profile.CratePity[crate.Id] = Crates.NextPity(pity, tier)
+	end
+	local function undoPity()
+		profile.CratePity[crate.Id] = oldPity
+	end
+
 	local result: Crates.Result = { Crate = crate.Id, Slot = crate.Slot, Id = item.Id, Tier = tier, Duplicate = false, Refund = 0, RefundCurrency = "" }
-	if owned[item.Id] then
+	if duplicate then
 		local amount, currency = Crates.DuplicateValue(crate, item)
 		result.Duplicate = true
 		result.Refund = amount
@@ -69,6 +75,7 @@ function CrateService.Apply(profile: DataService.Profile, crate: Crates.Crate): 
 			profile.Points += amount
 		end
 		return result, function()
+			undoPity()
 			if currency == "Coins" then
 				profile.Coins -= amount
 			else
@@ -78,6 +85,7 @@ function CrateService.Apply(profile: DataService.Profile, crate: Crates.Crate): 
 	end
 	owned[item.Id] = true
 	return result, function()
+		undoPity()
 		owned[item.Id] = nil
 	end
 end

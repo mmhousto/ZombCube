@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Case value report: run after changing case odds or prices, or adding cosmetics.
+
+    python3 -I roblox/tools/case_report.py
+
+Reads src/shared/Cosmetics.luau, Crates.luau and CoinProducts.luau and prints, per case, the
+chance of each tier (with bad-luck protection averaged in for Robux cases), the average value of
+one open for a new player, the average duplicate refund once everything is owned, and the value
+as a share of the price:
+  * Robux cases: value in coins x the best coin pack rate (R$ per coin) / the case's price.
+    Aim for 75-85%: under buying coins in bulk (so the packs still sell), but well over the small
+    packs, and a real item every time.
+  * Points cases: value in points (coin items at the Convert rate) / the price. Aim for 90-110%.
+  * Duplicates: the average refund must stay well under the price, or a full collection opens
+    cases for profit forever.
+The tier bands below mirror Crates.TierOf: keep them in step if that changes.
+"""
+import os
+import re
+import sys
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "shared")
+TIERS = ["Common", "Uncommon", "Rare", "Epic", "Legendary"]
+
+
+def read(name):
+    with open(os.path.join(ROOT, name), encoding="utf-8") as f:
+        return f.read()
+
+
+def tier_of(currency, blaster_price):  # Crates.TierOf
+    if currency == "Points":
+        return "Common" if blaster_price <= 500 else "Uncommon"
+    if blaster_price <= 7:
+        return "Rare"
+    if blaster_price <= 40:
+        return "Epic"
+    return "Legendary"
+
+
+def main():
+    cosmetics = read("Cosmetics.luau")
+    crates = read("Crates.luau")
+    coins = read("CoinProducts.luau")
+
+    items = {t: [] for t in TIERS}
+    for m in re.finditer(r'Id = "(\w+)", Name = "([^"]+)", Currency = "(\w+)", BlasterPrice = (\d+), SkinPrice = (\d+)', cosmetics):
+        cid, name, cur, bp, sp = m.groups()
+        if cid == "default":
+            continue
+        items[tier_of(cur, int(bp))].append({"Name": name, "Currency": cur, "Blaster": int(bp), "Skin": int(sp)})
+
+    weights = {}
+    for m in re.finditer(r"(Robux|Points) = \{ ([^}]*) \}", crates):
+        weights[m.group(1)] = {k: int(v) for k, v in re.findall(r"(\w+) = (\d+)", m.group(2))}
+    total = int(re.search(r"M\.WeightTotal = (\d+)", crates).group(1))
+    points_per_coin = int(re.search(r"M\.PointsPerCoin = (\d+)", crates).group(1))
+    pity = re.search(r"M\.Pity = \{ EpicAt = (\d+), LegendaryAt = (\d+) \}", crates)
+    epic_at, legend_at = int(pity.group(1)), int(pity.group(2))
+    refund_div = int(re.search(r"return crate\.Price // (\d+)", crates).group(1))
+
+    packs = [(int(c), int(r)) for c, r in re.findall(r"Coins = (\d+), Name = \"[^\"]*\", SuggestedRobux = (\d+)", coins)]
+    best_rate = min(r / c for c, r in packs)
+
+    cases = []
+    for m in re.finditer(r"\{ Id = \"(\w+)\", Name = \"([^\"]+)\", Slot = \"(\w+)\", Currency = \"(\w+)\", ProductId = \d+, Price = (\d+)([^}]*)\}", crates):
+        cid, name, slot, cur, price, rest = m.groups()
+        extra = dict((k, int(v)) for k, v in re.findall(r"(\w+) = (\d+)", rest))
+        cases.append({"Id": cid, "Name": name, "Slot": slot, "Currency": cur, "Price": int(price), **extra})
+
+    print(f"Best coin pack rate: {best_rate:g} R$ per coin. Convert rate: {points_per_coin:,} points per coin.\n")
+    for case in cases:
+        cur, slot = case["Currency"], case["Slot"]
+        w = weights[cur]
+
+        def value(item):  # what the item is worth in this case's currency
+            p = item[slot]
+            if cur == "Robux":
+                return p if item["Currency"] == "Coins" else max(1, -(-p // points_per_coin))
+            return p if item["Currency"] == "Points" else p * points_per_coin
+
+        def refund(item):  # Crates.DuplicateValue
+            v = value(item)
+            if cur == "Robux":
+                return min(max(v, 1), max(1, case.get("MaxRefundCoins", v)))
+            return min(v, case["Price"] // refund_div)
+
+        rates = tier_rates(w, cur == "Robux", epic_at, legend_at)
+        ev = sum(rates[t] * avg([value(i) for i in items[t]]) for t in TIERS if items[t])
+        dupe = sum(rates[t] * avg([refund(i) for i in items[t]]) for t in TIERS if items[t])
+        if cur == "Robux":
+            price = case.get("SuggestedRobux", 0)
+            unit = "coins"
+            share = ev * best_rate / price if price else 0
+            dupe_share = dupe * best_rate / price if price else 0
+            price_text = f"{price} R$ (set in the dashboard)"
+        else:
+            price = case["Price"]
+            unit = "points"
+            share = ev / price
+            dupe_share = dupe / price
+            price_text = f"{price:,} points"
+        print(f"{case['Name']}: {price_text}")
+        print("  tier chances" + (" with bad-luck protection" if cur == "Robux" else "") + ": "
+              + ", ".join(f"{t} {rates[t] * 100:.2f}%" for t in TIERS if w.get(t, 0) > 0))
+        print(f"  new player: {ev:,.1f} {unit} an open on average = {share * 100:.0f}% of the price")
+        print(f"  full collection: duplicates give {dupe:,.1f} {unit} on average = {dupe_share * 100:.0f}% of the price")
+        if cur == "Robux" and rates["Legendary"] > 0:
+            print(f"  a Legendary every {1 / rates['Legendary']:.1f} opens on average (at most {legend_at})")
+        if cur == "Robux" and not 0.75 <= share <= 0.85:
+            print("  ! outside the 75-85% target")
+        if cur == "Points" and not 0.9 <= share <= 1.1:
+            print("  ! outside the 90-110% target")
+        if dupe_share >= 1:
+            print("  ! duplicates are worth the price or more: endless loop")
+        print()
+    if sum(weights["Robux"].values()) != total or sum(weights["Points"].values()) != total:
+        print("! weights don't add up to", total)
+        sys.exit(1)
+
+
+def avg(xs):
+    return sum(xs) / len(xs)
+
+
+def tier_rates(w, has_pity, epic_at, legend_at):
+    """The long-run share of each tier, following Crates.TierWeights and NextPity exactly."""
+    base = {t: w.get(t, 0) for t in TIERS}
+    if not has_pity:
+        s = sum(base.values())
+        return {t: base[t] / s for t in TIERS}
+    dist = {(0, 0): 1.0}
+    seen = {t: 0.0 for t in TIERS}
+    opens = 4000
+    for _ in range(opens):
+        nxt = {}
+        for (e, l), p in dist.items():
+            ws = dict(base)
+            if l >= legend_at - 1:
+                ws = {t: (1 if t == "Legendary" else 0) for t in TIERS}
+            elif e >= epic_at - 1:
+                ws = {t: (ws[t] if t in ("Epic", "Legendary") else 0) for t in TIERS}
+            s = sum(ws.values())
+            for t in TIERS:
+                if ws[t] == 0:
+                    continue
+                q = p * ws[t] / s
+                seen[t] += q
+                ne = 0 if t in ("Epic", "Legendary") else e + 1
+                nl = 0 if t == "Legendary" else l + 1
+                nxt[(ne, nl)] = nxt.get((ne, nl), 0) + q
+        dist = nxt
+    return {t: seen[t] / opens for t in TIERS}
+
+
+if __name__ == "__main__":
+    main()

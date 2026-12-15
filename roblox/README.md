@@ -40,6 +40,29 @@ How purchases stay safe (`src/server/Services/PurchaseService.luau`):
 
 Roblox's rules for paid items apply: [Monetization policy](https://create.roblox.com/docs/production/monetization).
 
+## Cases
+
+Four cases (`src/shared/Crates.luau`; rolled on the server in `CrateService.luau`):
+
+| Case | Price | Odds: Rare / Epic / Legendary (+ Common / Uncommon) |
+|---|---|---|
+| Blaster Case | 65 R$ (Developer Product) | 79 / 18 / 3 |
+| Skin Case | 325 R$ (Developer Product) | 79 / 18 / 3 |
+| Blaster Points Case | 25,000 points | 25 / 5 / 0 (+ 40 / 30) |
+| Skin Points Case | 125,000 points | 25 / 5 / 0 (+ 40 / 30) |
+
+- **Bad-luck protection (Robux cases):** the 10th open in a row without an Epic or better gives one,
+  and the 40th without a Legendary gives a Legendary. The counts are saved per case.
+- **No repeats:** you only get items you don't own from the tier rolled; duplicates only come once the
+  whole tier is owned, and give back at most 3 coins (Blaster), 12 coins (Skin) or a quarter of a points case's price.
+- **Odds shown before buying:** the shop's Odds view shows that player's exact odds for the next open
+  (owned items, bad-luck protection), built from the same code the server rolls with. Robux cases are
+  "paid random items": players restricted by `PolicyService` can't buy them.
+- **Adding cosmetics:** an item's tier comes from its price (`Crates.TierOf`), so price new items inside a
+  tier's band. Then run `python3 -I tools/case_report.py`: it prints each case's value against its price
+  (target: Robux cases 75-85% at the 100-coin pack rate, points cases 90-110%) and warns if a case drifts.
+- Set the Robux prices on the two case products in the Creator Dashboard; the game shows whatever price is set there.
+
 ## What maps to what
 
 | Unity | Roblox |

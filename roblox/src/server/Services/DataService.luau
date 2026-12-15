@@ -27,6 +27,7 @@ export type Profile = {
 	BestWaves: { [string]: number }, -- "levelId/mode" -> wave
 	Achievements: { [string]: boolean }, -- unlocked achievement ids (Shared/Achievements)
 	Receipts: { string }, -- recent Developer Product purchase ids, oldest first
+	CratePity: { [string]: { SinceEpic: number, SinceLegendary: number } }, -- case id -> bad-luck counts (Shared/Crates)
 	SessionLock: { JobId: string, Time: number }?,
 }
 
@@ -43,6 +44,7 @@ local function newProfile(): Profile
 		BestWaves = {},
 		Achievements = {},
 		Receipts = {},
+		CratePity = {},
 	}
 end
 
@@ -109,6 +111,7 @@ function DataService.Replicate(player: Player)
 	player:SetAttribute("Skin", p.Skin)
 	player:SetAttribute("OwnedBlasters", HttpService:JSONEncode(p.OwnedBlasters))
 	player:SetAttribute("OwnedSkins", HttpService:JSONEncode(p.OwnedSkins))
+	player:SetAttribute("CratePity", HttpService:JSONEncode(p.CratePity))
 	player:SetAttribute("ProfileLoaded", true)
 end
 

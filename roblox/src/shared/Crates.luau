@@ -7,16 +7,27 @@
 -- Every cosmetic except Default is in the points cases, as a blaster in Blaster cases and as a skin
 -- in Skin cases. Robux cases hold only coin items (Rare, Epic, Legendary): the Common and
 -- Uncommon colours can be bought with points earned by playing, so they aren't sold for Robux.
--- An item's tier comes from its shop price, so new cosmetics join a tier on their own. The odds
--- are fixed per currency (TierWeight): a tier's chance is split evenly between its items.
+-- Points cases have no Legendary: those come from Robux cases or the shop.
+-- An item's tier comes from its shop price (TierOf), so new cosmetics join a tier on their own;
+-- price them inside a tier's band so the cases' value doesn't drift (tools/case_report.py).
 --
--- A duplicate is converted: into coins for a Robux case (the item's coin price, or its points
--- price at 10,000 points per coin, at least 1, at most the case's MaxRefundCoins, so opening
--- cases with a full collection doesn't get coins cheaper than the coin packs), into points for a points case (the item's points
--- price, or its coin price at 10,000 points per coin, but never more than half the case's price:
--- otherwise a full collection would open cases for more points than they cost, forever).
+-- How a case rolls (the same code gives the shop's Odds view, so what's shown is what's rolled):
+--   1. A tier, by the case's fixed tier weights (TierWeight).
+--   2. Bad-luck protection, Robux cases only (Pity): if the last 9 opens of that case had no Epic
+--      or better, the 10th rolls only Epic or Legendary (in their usual proportion); if the last
+--      39 had no Legendary, the 40th is Legendary. The counts are saved per case in the profile.
+--   3. An item in that tier the player doesn't own yet, each equally likely. Only once they own
+--      the whole tier can they get a duplicate, which is converted: into coins for a Robux case
+--      (the item's coin price, at most the case's MaxRefundCoins, so a full collection doesn't get
+--      coins cheaper than the coin packs), into points for a points case (the item's points
+--      price, or its coin price at 10,000 points per coin, at most a quarter of the case's price,
+--      so opening never earns more points than it costs).
 --
--- SETUP: create a Developer Product per Robux case (Blaster Case 25 Robux, Skin Case 125 Robux)
+-- Pricing (tools/case_report.py prints these): a Robux case is worth about 80% of its price at the
+-- best coin pack rate (100 coins for 500 R$), counting bad-luck protection; a points case about
+-- its price at the Convert rate.
+--
+-- SETUP: create a Developer Product per Robux case (Blaster Case 65 Robux, Skin Case 325 Robux)
 -- and put its id below. Robux cases left at 0 are hidden and refused.
 
 local Cosmetics = require(script.Parent.Cosmetics)
@@ -33,7 +44,10 @@ export type Crate = {
 	FallbackCoins: number?, -- Robux cases: coins granted instead if a restricted player's purchase gets through
 	MaxRefundCoins: number?, -- Robux cases: the most a duplicate gives back
 }
-export type Drop = { Item: Cosmetics.Cosmetic, Tier: Tier, Chance: number } -- Chance: 0..1
+-- Opens of one case since its last Epic-or-better and since its last Legendary.
+export type Pity = { SinceEpic: number, SinceLegendary: number }
+-- Chance: 0..1. Owned: the player has it and its tier isn't complete, so it can't drop (Chance 0).
+export type Drop = { Item: Cosmetics.Cosmetic, Tier: Tier, Chance: number, Owned: boolean }
 export type Result = { Crate: string, Slot: string, Id: string, Tier: Tier, Duplicate: boolean, Refund: number, RefundCurrency: string }
 
 local M = {}
@@ -41,8 +55,8 @@ local M = {}
 M.PointsPerCoin = 10000 -- InventoryManager.ConvertCoin
 
 M.List = {
-	{ Id = "BlasterCase", Name = "Blaster Case", Slot = "Blaster", Currency = "Robux", ProductId = 3743718620, Price = 0, SuggestedRobux = 25, FallbackCoins = 2, MaxRefundCoins = 3 },
-	{ Id = "SkinCase", Name = "Skin Case", Slot = "Skin", Currency = "Robux", ProductId = 3743719368, Price = 0, SuggestedRobux = 125, FallbackCoins = 10, MaxRefundCoins = 12 },
+	{ Id = "BlasterCase", Name = "Blaster Case", Slot = "Blaster", Currency = "Robux", ProductId = 3743718620, Price = 0, SuggestedRobux = 65, FallbackCoins = 5, MaxRefundCoins = 3 },
+	{ Id = "SkinCase", Name = "Skin Case", Slot = "Skin", Currency = "Robux", ProductId = 3743719368, Price = 0, SuggestedRobux = 325, FallbackCoins = 25, MaxRefundCoins = 12 },
 	{ Id = "BlasterPointCase", Name = "Blaster Points Case", Slot = "Blaster", Currency = "Points", ProductId = 0, Price = 25000 },
 	{ Id = "SkinPointCase", Name = "Skin Points Case", Slot = "Skin", Currency = "Points", ProductId = 0, Price = 125000 },
 } :: { Crate }
@@ -51,15 +65,15 @@ M.List = {
 -- to WeightTotal). A tier at 0 isn't in that case at all.
 M.Tiers = { "Common", "Uncommon", "Rare", "Epic", "Legendary" } :: { Tier }
 M.TierWeight = {
-	Robux = { Common = 0, Uncommon = 0, Rare = 77000, Epic = 20000, Legendary = 3000 },
-	Points = { Common = 30000, Uncommon = 20000, Rare = 38000, Epic = 10000, Legendary = 2000 },
+	Robux = { Common = 0, Uncommon = 0, Rare = 79000, Epic = 18000, Legendary = 3000 },
+	Points = { Common = 40000, Uncommon = 30000, Rare = 25000, Epic = 5000, Legendary = 0 },
 } :: { [string]: { [Tier]: number } }
 M.WeightTotal = 100000
 
--- A tier's weight in a case.
-function M.Weight(crate: Crate, tier: Tier): number
-	return M.TierWeight[crate.Currency][tier]
-end
+-- Bad-luck protection for Robux cases: the EpicAt-th open without an Epic or better is one, and
+-- the LegendaryAt-th open without a Legendary is one.
+M.Pity = { EpicAt = 10, LegendaryAt = 40 }
+
 M.TierColor = {
 	Common = Color3.fromRGB(180, 180, 180),
 	Uncommon = Color3.fromRGB(110, 220, 90),
@@ -109,15 +123,80 @@ for _, item in Cosmetics.List do
 end
 M.TierItems = tierItems
 
--- Every possible drop of a case with its exact chance, rarest tier last.
-function M.Odds(crate: Crate): { Drop }
+function M.HasPity(crate: Crate): boolean
+	return crate.Currency == "Robux"
+end
+
+function M.NewPity(): Pity
+	return { SinceEpic = 0, SinceLegendary = 0 }
+end
+
+local function epicOrBetter(tier: Tier): boolean
+	return tier == "Epic" or tier == "Legendary"
+end
+
+-- The tier weights of the next open, with bad-luck protection applied, and their total.
+function M.TierWeights(crate: Crate, pity: Pity?): ({ [Tier]: number }, number)
+	local weights = table.clone(M.TierWeight[crate.Currency])
+	if pity and M.HasPity(crate) then
+		if pity.SinceLegendary >= M.Pity.LegendaryAt - 1 then
+			for _, t in M.Tiers do
+				weights[t] = if t == "Legendary" then 1 else 0
+			end
+		elseif pity.SinceEpic >= M.Pity.EpicAt - 1 then
+			for _, t in M.Tiers do
+				if not epicOrBetter(t) then
+					weights[t] = 0
+				end
+			end
+		end
+	end
+	local total = 0
+	for _, t in M.Tiers do
+		total += weights[t]
+	end
+	return weights, total
+end
+
+-- The pity counts after an open that gave `tier`.
+function M.NextPity(pity: Pity, tier: Tier): Pity
+	return {
+		SinceEpic = if epicOrBetter(tier) then 0 else pity.SinceEpic + 1,
+		SinceLegendary = if tier == "Legendary" then 0 else pity.SinceLegendary + 1,
+	}
+end
+
+-- The items of `tier` the next open can give: the ones not owned, or all of them (duplicates)
+-- once the whole tier is owned.
+function M.Candidates(tier: Tier, owned: { [string]: boolean }?): ({ Cosmetics.Cosmetic }, boolean)
+	local items = tierItems[tier]
+	if not owned then
+		return items, false
+	end
+	local new = {}
+	for _, item in items do
+		if not owned[item.Id] then
+			table.insert(new, item)
+		end
+	end
+	if #new == 0 then
+		return items, true
+	end
+	return new, false
+end
+
+-- Every possible drop of the next open with its exact chance, rarest tier last, for a player who
+-- owns `owned` (that case's slot) with these pity counts. Without them: a new player's odds.
+function M.Odds(crate: Crate, owned: { [string]: boolean }?, pity: Pity?): { Drop }
+	local weights, total = M.TierWeights(crate, pity)
 	local out = {}
 	for _, t in M.Tiers do
-		local items = tierItems[t]
-		local weight = M.Weight(crate, t)
-		if weight > 0 then
-			for _, item in items do
-				table.insert(out, { Item = item, Tier = t, Chance = weight / M.WeightTotal / #items })
+		if M.TierWeight[crate.Currency][t] > 0 then
+			local candidates = M.Candidates(t, owned)
+			local each = weights[t] / total / #candidates
+			for _, item in tierItems[t] do
+				local can = table.find(candidates, item) ~= nil
+				table.insert(out, { Item = item, Tier = t, Chance = if can then each else 0, Owned = not can })
 			end
 		end
 	end
@@ -134,10 +213,11 @@ for currency, weights in M.TierWeight do
 	end
 	assert(sum == M.WeightTotal, `Crates: {currency} weights add up to {sum}, not {M.WeightTotal}`)
 end
+assert(M.TierWeight.Robux.Epic + M.TierWeight.Robux.Legendary > 0 and M.TierWeight.Robux.Legendary > 0, "Crates: bad-luck protection needs Epic and Legendary in Robux cases")
 
--- The most a duplicate from a points case gives back: half the case's price.
+-- The most a duplicate from a points case gives back: a quarter of the case's price.
 function M.MaxPointsRefund(crate: Crate): number
-	return crate.Price // 2
+	return crate.Price // 4
 end
 
 -- What a duplicate converts into: (amount, "Coins" | "Points").

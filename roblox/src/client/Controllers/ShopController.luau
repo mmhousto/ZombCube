@@ -30,6 +30,19 @@ local function ownedSet(attr: string): { [string]: boolean }
 	return if ok and type(decoded) == "table" then decoded else {}
 end
 
+-- This player's bad-luck counts for a case (DataService replicates them).
+local function pityOf(crate: Crates.Crate): Crates.Pity?
+	if not Crates.HasPity(crate) then
+		return nil
+	end
+	local all = ownedSet("CratePity") :: any
+	local p = all[crate.Id]
+	if type(p) == "table" and type(p.SinceEpic) == "number" and type(p.SinceLegendary) == "number" then
+		return { SinceEpic = p.SinceEpic, SinceLegendary = p.SinceLegendary }
+	end
+	return Crates.NewPity()
+end
+
 function ShopController.Start()
 	local gui = Instance.new("ScreenGui")
 	UI.AutoScale(gui) -- shrink to fit small screens (UI.AutoScale)
@@ -213,7 +226,9 @@ function ShopController.Start()
 		end)
 	end
 
-	-- Every drop of a case and its exact chance, shown before buying (paid random items policy).
+	-- Every drop of this player's next open of a case and its exact chance, shown before buying
+	-- (paid random items policy): items they own can't drop until they own the whole tier, and
+	-- bad-luck protection can lift the next open to Epic or Legendary.
 	local function oddsView(crate: Crates.Crate)
 		local header = UI.Frame(list, { BackgroundTransparency = 1, LayoutOrder = 0 })
 		UI.Button(header, { Position = UDim2.new(0, 0, 0, 8), Size = UDim2.new(0, 90, 0, 36), Text = "Back" }, function()
@@ -221,21 +236,36 @@ function ShopController.Start()
 			refresh()
 		end)
 		UI.Label(header, { Position = UDim2.new(0, 100, 0, 8), Size = UDim2.new(1, -100, 0, 36), Text = `{crate.Name} odds`, TextXAlignment = Enum.TextXAlignment.Left })
-		for i, drop in Crates.Odds(crate) do
-			local row = UI.Frame(list, { BackgroundColor3 = Color3.fromRGB(35, 38, 46), LayoutOrder = i })
+		local owned = ownedSet(if crate.Slot == "Blaster" then "OwnedBlasters" else "OwnedSkins")
+		local pity = pityOf(crate)
+		-- The rules, in cells after the header, before the drops.
+		local function info(order: number, text: string, color: Color3?)
+			local cell = UI.Frame(list, { BackgroundColor3 = Color3.fromRGB(28, 30, 36), LayoutOrder = order })
+			UI.Corner(cell, 8)
+			UI.Label(cell, { Position = UDim2.new(0, 8, 0, 4), Size = UDim2.new(1, -16, 1, -8), Text = text, TextWrapped = true, TextColor3 = color or Color3.fromRGB(220, 220, 220) })
+		end
+		info(1, "No repeats until you own a whole tier")
+		if pity then
+			local epicIn = math.max(1, Crates.Pity.EpicAt - pity.SinceEpic)
+			local legendIn = math.max(1, Crates.Pity.LegendaryAt - pity.SinceLegendary)
+			info(2, `Epic or better guaranteed within {epicIn} open{if epicIn == 1 then "" else "s"}`, Crates.TierColor.Epic)
+			info(3, `Legendary guaranteed within {legendIn} open{if legendIn == 1 then "" else "s"}`, Crates.TierColor.Legendary)
+		end
+		for i, drop in Crates.Odds(crate, owned, pity) do
+			local row = UI.Frame(list, { BackgroundColor3 = Color3.fromRGB(35, 38, 46), LayoutOrder = 10 + i })
 			UI.Corner(row, 8)
 			swatchOf(row, drop.Item, { Position = UDim2.new(0, 8, 0.5, -16), Size = UDim2.new(0, 32, 0, 32) }, Crates.TierColor[drop.Tier])
 			UI.Label(row, { Position = UDim2.new(0, 48, 0, 6), Size = UDim2.new(1, -54, 0, 20), Text = drop.Item.Name, TextXAlignment = Enum.TextXAlignment.Left })
 			UI.Label(row, {
 				Position = UDim2.new(0, 48, 0, 28),
 				Size = UDim2.new(1, -54, 0, 16),
-				Text = `{drop.Tier}  {Crates.FormatChance(drop.Chance)}`,
+				Text = if drop.Owned then `{drop.Tier}  Owned` else `{drop.Tier}  {Crates.FormatChance(drop.Chance)}`,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextColor3 = Crates.TierColor[drop.Tier],
 			})
 		end
-		local dupe = if crate.Currency == "Robux" then `coins (up to {crate.MaxRefundCoins or "?"})` else `points (up to {Crates.MaxPointsRefund(crate)})`
-		setStatus(`Duplicates turn into {dupe}. Odds never change.`)
+		local dupe = if crate.Currency == "Robux" then `{crate.MaxRefundCoins or "?"} coins` else `{Crates.MaxPointsRefund(crate)} points`
+		setStatus(`Your odds for the next open. Duplicates give up to {dupe}.`)
 	end
 
 	local function coinCard(pack: CoinProducts.CoinPack, order: number)
@@ -371,7 +401,7 @@ function ShopController.Start()
 			local drop: Cosmetics.Cosmetic = item
 			local dropTier = tier
 			if i ~= WIN then
-				local r, pick = rng:NextNumber(), odds[#odds] or { Item = item, Tier = tier, Chance = 1 }
+				local r, pick = rng:NextNumber(), odds[#odds] or { Item = item, Tier = tier, Chance = 1, Owned = false }
 				for _, d in odds do
 					r -= d.Chance
 					if r <= 0 then
@@ -413,7 +443,7 @@ function ShopController.Start()
 		task.spawn(reveal, result)
 	end)
 
-	for _, attr in { "Coins", "BankPoints", "Blaster", "Skin", "OwnedBlasters", "OwnedSkins", "PaidCratesAllowed" } do
+	for _, attr in { "Coins", "BankPoints", "Blaster", "Skin", "OwnedBlasters", "OwnedSkins", "PaidCratesAllowed", "CratePity" } do
 		player:GetAttributeChangedSignal(attr):Connect(function()
 			if panel.Visible then
 				refresh()
