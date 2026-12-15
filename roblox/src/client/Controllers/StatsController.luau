@@ -4,6 +4,7 @@
 -- Everything shown comes from the server ("Stats" and "Leaderboard" remotes).
 
 local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -17,6 +18,7 @@ local player = Players.LocalPlayer
 local StatsController = {}
 -- Set by Start (for GamepadMenu).
 StatsController.SetOpen = function(_open: boolean) end
+StatsController.CycleTab = function(_dir: number) end
 StatsController.IsOpen = function(): boolean
 	return false
 end
@@ -231,6 +233,26 @@ function StatsController.Start()
 		end)
 	end
 	paint()
+
+	-- LB / RB on a gamepad: the previous / next tab (wrapping round). A highlighted tab button
+	-- moves along with it; a highlight that went with the old tab's content comes back to the panel.
+	StatsController.CycleTab = function(dir: number)
+		local index = table.find(tabs, tab) or 1
+		local onTab = false
+		for _, b in tabButtons do
+			if GuiService.SelectedObject == b then
+				onTab = true
+			end
+		end
+		tab = tabs[(index - 1 + dir) % #tabs + 1]
+		paint()
+		refresh()
+		if onTab then
+			GuiService.SelectedObject = tabButtons[tab]
+		else
+			UI.Focus(panel)
+		end
+	end
 
 	local function setOpen(open: boolean)
 		panel.Visible = open

@@ -113,7 +113,7 @@ button (or **I**) opens Roblox's friend invite. Gamepad and touch buttons are bo
 
 On a controller, **View** (Back/Select) opens a menu of Shop, Stats, Settings and Invite Friends. In any menu
 (and on the game-over vote) the D-pad or left stick moves the highlight, **A** presses and **B** goes back or
-closes; **View** again closes everything. Fire R2, grenade L2, reload B, buy X, swap Y (hold for the wheel),
+closes; **LB / RB** change tabs in the Shop and Stats; **View** again closes everything. Fire R2, grenade L2, reload B, buy X, swap Y (hold for the wheel),
 jump A.
 
 The first-person blasters play their Unity Animator clips (fire, reload, out of ammo, the sniper's bolt):

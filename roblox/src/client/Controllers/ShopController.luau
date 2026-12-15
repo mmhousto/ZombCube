@@ -31,6 +31,7 @@ ShopController.IsOpen = function(): boolean
 	return false
 end
 ShopController.Back = function() end
+ShopController.CycleTab = function(_dir: number) end
 
 local function ownedSet(attr: string): { [string]: boolean }
 	local raw = player:GetAttribute(attr)
@@ -645,20 +646,44 @@ function ShopController.Start()
 			UI.Select(b, id == tab)
 		end
 	end
+	local function selectTab(id: string)
+		tab = id
+		viewing = nil
+		oddsFor = nil
+		convertArmed = false
+		paintTabs()
+		setStatus("")
+		refresh()
+	end
 	for i, info in tabs do
 		tabButtons[info[1]] = UI.Button(panel, {
 			Position = UDim2.new((i - 1) / #tabs, 20, 0, 60),
 			Size = UDim2.new(1 / #tabs, -30, 0, 38),
 			Text = info[2],
 		}, function()
-			tab = info[1]
-			viewing = nil
-			oddsFor = nil
-			convertArmed = false
-			paintTabs()
-			setStatus("")
-			refresh()
+			selectTab(info[1])
 		end)
+	end
+	-- LB / RB on a gamepad: the previous / next tab (wrapping round). A highlighted tab button
+	-- moves along with it.
+	ShopController.CycleTab = function(dir: number)
+		local index = 1
+		for i, info in tabs do
+			if info[1] == tab then
+				index = i
+			end
+		end
+		local nextId = tabs[(index - 1 + dir) % #tabs + 1][1]
+		local onTab = false
+		for _, b in tabButtons do
+			if GuiService.SelectedObject == b then
+				onTab = true
+			end
+		end
+		selectTab(nextId)
+		if onTab then
+			GuiService.SelectedObject = tabButtons[nextId]
+		end
 	end
 
 	local function setOpen(open: boolean)

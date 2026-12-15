@@ -1,7 +1,8 @@
 --!strict
 -- Console menus: the View button (Back/Select) opens a small menu of Shop, Stats, Settings and
 -- Invite (the keyboard has B, N, M and I). In any menu the D-pad or left stick moves the
--- highlight, A presses, and B goes back or closes. Pressing View with a menu open closes it.
+-- highlight, A presses, and B goes back or closes; LB / RB change tabs in the Shop and Stats.
+-- Pressing View with a menu open closes it.
 
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
@@ -117,6 +118,21 @@ function GamepadMenu.Start()
 		end
 		return Enum.ContextActionResult.Sink
 	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonB)
+
+	-- LB / RB: previous / next tab in the Shop or Stats.
+	ContextActionService:BindActionAtPriority("ZC_GamepadTabs", function(_, state, input)
+		local dir = if input.KeyCode == Enum.KeyCode.ButtonL1 then -1 else 1
+		local target = if ShopController.IsOpen() then ShopController.CycleTab
+			elseif StatsController.IsOpen() then StatsController.CycleTab
+			else nil
+		if hub.Visible or not target then
+			return Enum.ContextActionResult.Pass
+		end
+		if state == Enum.UserInputState.Begin then
+			target(dir)
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonL1, Enum.KeyCode.ButtonR1)
 
 	-- On a controller, a hint under the top-right buttons (which a controller can't click).
 	local hint = UI.Label(gui, {
