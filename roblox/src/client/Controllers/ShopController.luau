@@ -5,6 +5,7 @@
 -- The server decides every purchase; this only shows the catalogue and sends requests.
 
 local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 local HttpService = game:GetService("HttpService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
@@ -24,6 +25,12 @@ local WeaponController = require(script.Parent.WeaponController)
 
 local player = Players.LocalPlayer
 local ShopController = {}
+-- Set by Start (for GamepadMenu).
+ShopController.SetOpen = function(_open: boolean) end
+ShopController.IsOpen = function(): boolean
+	return false
+end
+ShopController.Back = function() end
 
 local function ownedSet(attr: string): { [string]: boolean }
 	local raw = player:GetAttribute(attr)
@@ -56,7 +63,7 @@ function ShopController.Start()
 	gui.DisplayOrder = 5
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local panel = UI.Frame(gui, { Visible = false })
+	local panel = UI.Frame(gui, { Visible = false, SelectionGroup = true })
 	UI.FitPanel(panel, Vector2.new(900, 620)) -- shrinks evenly to fit phones
 	UI.Corner(panel, 12)
 
@@ -263,6 +270,7 @@ function ShopController.Start()
 		tryOn.BackgroundTransparency = 1
 		tryOn.Text = ""
 		tryOn.Size = UDim2.new(1, 0, 1, -50)
+		tryOn.Name = "TryOn"
 		tryOn.Parent = card
 		tryOn.Activated:Connect(function()
 			local id = if trying then nil else item.Id
@@ -280,6 +288,7 @@ function ShopController.Start()
 			Text = label,
 			-- Buy: green; Equip: orange; Equipped: cyan
 			BackgroundColor3 = if equipped then UI.Cyan elseif owned then UI.Orange else UI.Accent,
+			Name = "Action",
 		}, function()
 			if equipped then
 				return
@@ -600,6 +609,35 @@ function ShopController.Start()
 		end
 	end
 
+	-- After a rebuild (see the start of refresh): the same card's button, else the first one.
+	local baseRefresh = refresh
+	refresh = function()
+		local selected = GuiService.SelectedObject
+		local keepOrder: number? = nil
+		local keepName: string? = nil
+		if selected and selected.Parent and selected.Parent.Parent == list then
+			keepOrder = (selected.Parent :: GuiObject).LayoutOrder
+			keepName = selected.Name
+		end
+		baseRefresh()
+		if not panel.Visible then
+			return
+		end
+		local preferred: GuiObject? = nil
+		if keepOrder and keepName then
+			for _, card in list:GetChildren() do
+				if card:IsA("GuiObject") and card.LayoutOrder == keepOrder then
+					preferred = card:FindFirstChild(keepName) :: GuiObject?
+				end
+			end
+		end
+		-- Lost (its button was rebuilt): into the list or the case's screen, not back up to the tabs.
+		if GuiService.SelectedObject == nil or preferred then
+			UI.Focus(if caseScreen.Visible then caseScreen else list, preferred)
+		end
+		UI.Focus(panel)
+	end
+
 	local tabs = { { "Blaster", "Blasters" }, { "Skin", "Skins" }, { "Cases", "Cases" }, { "Coins", "Get Coins" } }
 	local tabButtons: { [string]: TextButton } = {}
 	paintTabs = function()
@@ -631,14 +669,33 @@ function ShopController.Start()
 		else
 			previewSkin = nil -- tried-on items go back to the equipped ones
 			previewBlaster = nil
+			UI.Unfocus(panel)
 		end
 	end
 
 	-- Modal: while the store is open the mouse is free even in first person.
-	UI.Button(panel, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 12), Size = UDim2.new(0, 40, 0, 40), Text = "X", Modal = true }, function()
+	UI.Button(panel, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 12), Size = UDim2.new(0, 40, 0, 40), Text = "X", Modal = true, Name = "Close" }, function()
 		setOpen(false)
 	end)
 	paintTabs()
+
+	ShopController.SetOpen = setOpen
+	UI.RegisterMenu(panel)
+	ShopController.IsOpen = function(): boolean
+		return panel.Visible
+	end
+	-- B on a gamepad: odds -> the case's screen -> the cases -> closed.
+	ShopController.Back = function()
+		if oddsFor then
+			oddsFor = nil
+		elseif viewing then
+			viewing = nil
+		else
+			setOpen(false)
+			return
+		end
+		refresh()
+	end
 
 	UI.MenuButton(gui, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 4), Size = UDim2.new(0, 110, 0, 40), Text = "Shop (B)" }, function()
 		setOpen(not panel.Visible)
@@ -648,7 +705,7 @@ function ShopController.Start()
 			setOpen(not panel.Visible)
 		end
 		return Enum.ContextActionResult.Sink
-	end, false, Enum.KeyCode.B, Enum.KeyCode.ButtonSelect)
+	end, false, Enum.KeyCode.B) -- gamepad: the View button's menu (GamepadMenu)
 
 	-- The reveal: a strip of drops spins past and stops on what the server rolled.
 	local revealing = false
@@ -712,10 +769,12 @@ function ShopController.Start()
 		else
 			UI.Label(overlay, { Position = UDim2.new(0, 20, 0, 190), Size = UDim2.new(1, -40, 0, 28), Text = "New! Equip it from the store.", ZIndex = 11 })
 		end
-		UI.Button(overlay, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.new(0, 160, 0, 44), Text = "Nice!", ZIndex = 11 }, function()
+		local nice = UI.Button(overlay, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.new(0, 160, 0, 44), Text = "Nice!", ZIndex = 11 }, function()
 			overlay:Destroy()
 			revealing = false
+			UI.Focus(panel)
 		end)
+		UI.Focus(overlay, nice)
 	end
 	-- A bundle's results at once: every drop in a grid, the best first, and what duplicates gave.
 	local TIER_RANK: { [string]: number } = {}
@@ -762,10 +821,12 @@ function ShopController.Start()
 			table.insert(notes, `+{amount} {currency}`)
 		end
 		UI.Label(overlay, { Position = UDim2.new(0, 20, 1, -86), Size = UDim2.new(1, -40, 0, 22), Text = if #notes > 0 then "Duplicates: " .. table.concat(notes, ", ") else "All new! Equip them from the store.", ZIndex = 11 })
-		UI.Button(overlay, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.new(0, 160, 0, 44), Text = "Nice!", ZIndex = 11 }, function()
+		local nice = UI.Button(overlay, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.new(0, 160, 0, 44), Text = "Nice!", ZIndex = 11 }, function()
 			overlay:Destroy()
 			revealing = false
+			UI.Focus(panel)
 		end)
+		UI.Focus(overlay, nice)
 	end
 
 	Remotes.Event("CrateOpened").OnClientEvent:Connect(function(results)

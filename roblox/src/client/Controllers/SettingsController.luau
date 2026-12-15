@@ -17,6 +17,11 @@ local WeaponController = require(script.Parent.WeaponController)
 
 local player = Players.LocalPlayer
 local SettingsController = {}
+-- Set by Start (for GamepadMenu).
+SettingsController.SetOpen = function(_open: boolean) end
+SettingsController.IsOpen = function(): boolean
+	return false
+end
 
 local MUSIC_LEVEL = 0.4 -- the track's own volume at 100%
 local STEP = 0.1
@@ -29,7 +34,7 @@ local function group(name: string): SoundGroup
 end
 
 -- Opens Roblox's invite prompt if this player may send invites. Returns whether it could.
-local function invite(): boolean
+function SettingsController.Invite(): boolean
 	local ok, can = pcall(SocialService.CanSendGameInviteAsync, SocialService, player)
 	if not ok or not can then
 		return false
@@ -104,7 +109,7 @@ function SettingsController.Start()
 	UI.AutoScale(gui)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local panel = UI.Frame(gui, { Visible = false })
+	local panel = UI.Frame(gui, { Visible = false, SelectionGroup = true })
 	UI.FitPanel(panel, Vector2.new(520, 400))
 	UI.Corner(panel, 12)
 	UI.Label(panel, { Position = UDim2.new(0, 20, 0, 12), Size = UDim2.new(1, -80, 0, 40), Text = "SETTINGS", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.Orange })
@@ -145,7 +150,7 @@ function SettingsController.Start()
 	local inviteStatus = UI.Label(panel, { Position = UDim2.new(0, 20, 0, 288), Size = UDim2.new(1, -40, 0, 22), Text = "", TextColor3 = Color3.fromRGB(255, 230, 120) })
 	UI.Button(panel, { Position = UDim2.new(0.5, -120, 0, 232), Size = UDim2.new(0, 240, 0, 48), Text = "Invite Friends", BackgroundColor3 = UI.Accent }, function()
 		task.spawn(function()
-			inviteStatus.Text = if invite() then "" else "Invites aren't available for your account."
+			inviteStatus.Text = if SettingsController.Invite() then "" else "Invites aren't available for your account."
 		end)
 	end)
 
@@ -160,9 +165,19 @@ function SettingsController.Start()
 		panel.Visible = open
 		WeaponController.MenuOpen = open
 		inviteStatus.Text = ""
+		if open then
+			UI.Focus(panel)
+		else
+			UI.Unfocus(panel)
+		end
+	end
+	SettingsController.SetOpen = setOpen
+	UI.RegisterMenu(panel)
+	SettingsController.IsOpen = function(): boolean
+		return panel.Visible
 	end
 	-- Modal: while the panel is open the mouse is free even in first person.
-	UI.Button(panel, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 12), Size = UDim2.new(0, 40, 0, 40), Text = "X", Modal = true }, function()
+	UI.Button(panel, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 12), Size = UDim2.new(0, 40, 0, 40), Text = "X", Modal = true, Name = "Close" }, function()
 		setOpen(false)
 	end)
 
@@ -171,11 +186,11 @@ function SettingsController.Start()
 	end)
 	-- Invite straight from the top-right menu, too.
 	UI.MenuButton(gui, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 154), Size = UDim2.new(0, 110, 0, 40), Text = "Invite (I)" }, function()
-		task.spawn(invite)
+		task.spawn(SettingsController.Invite)
 	end)
 	ContextActionService:BindAction("ZC_Invite", function(_, state)
 		if state == Enum.UserInputState.Begin then
-			task.spawn(invite)
+			task.spawn(SettingsController.Invite)
 		end
 		return Enum.ContextActionResult.Sink
 	end, false, Enum.KeyCode.I)

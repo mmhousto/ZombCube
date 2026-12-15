@@ -15,6 +15,11 @@ local WeaponController = require(script.Parent.WeaponController)
 
 local player = Players.LocalPlayer
 local StatsController = {}
+-- Set by Start (for GamepadMenu).
+StatsController.SetOpen = function(_open: boolean) end
+StatsController.IsOpen = function(): boolean
+	return false
+end
 
 local LEVELS = { { "arena", "Arena" }, { "spaceship", "Spaceship" }, { "theatre", "Theatre" } }
 local MODES = { { "Solo", "Solo" }, { "Coop", "CO-OP" }, { "CoopChill", "CO-OP: Chill" } }
@@ -43,7 +48,7 @@ function StatsController.Start()
 	gui.DisplayOrder = 5
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local panel = UI.Frame(gui, { Visible = false })
+	local panel = UI.Frame(gui, { Visible = false, SelectionGroup = true })
 	UI.FitPanel(panel, Vector2.new(900, 620)) -- shrinks evenly to fit phones
 	UI.Corner(panel, 12)
 	UI.Label(panel, { Position = UDim2.new(0, 20, 0, 12), Size = UDim2.new(0.5, 0, 0, 40), Text = "STATS", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.Orange })
@@ -232,11 +237,19 @@ function StatsController.Start()
 		WeaponController.MenuOpen = open
 		if open then
 			refresh()
+			UI.Focus(panel)
+		else
+			UI.Unfocus(panel)
 		end
+	end
+	StatsController.SetOpen = setOpen
+	UI.RegisterMenu(panel)
+	StatsController.IsOpen = function(): boolean
+		return panel.Visible
 	end
 
 	-- Modal: while the screen is open the mouse is free even in first person.
-	UI.Button(panel, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 12), Size = UDim2.new(0, 40, 0, 40), Text = "X", Modal = true }, function()
+	UI.Button(panel, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 12), Size = UDim2.new(0, 40, 0, 40), Text = "X", Modal = true, Name = "Close" }, function()
 		setOpen(false)
 	end)
 	UI.MenuButton(gui, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 54), Size = UDim2.new(0, 110, 0, 40), Text = "Stats (N)" }, function()

@@ -1,10 +1,76 @@
 --!strict
 -- Small helpers for building the HUD and menus in code.
 
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 local Config = require(ReplicatedStorage.Shared.Config)
 
 local UI = {}
+
+-- Controller navigation ------------------------------------------------------------------
+-- On a gamepad, a menu that opens highlights a button (GuiService.SelectedObject); the D-pad or
+-- left stick moves the highlight and A presses it. Menus are SelectionGroups, so the highlight
+-- stays inside the open one. Close buttons are named "Close" and aren't picked first.
+
+function UI.UsingGamepad(): boolean
+	return string.sub(UserInputService:GetLastInputType().Name, 1, 7) == "Gamepad"
+end
+
+local function shown(obj: Instance, root: Instance): boolean
+	local o: Instance? = obj
+	while o and o ~= root.Parent do
+		if o:IsA("GuiObject") and not o.Visible then
+			return false
+		end
+		o = o.Parent
+	end
+	return o ~= nil
+end
+
+-- Highlights `preferred`, else the top-left button shown in `root`, when the player is on a
+-- gamepad and the highlight isn't already on something shown in root.
+function UI.Focus(root: GuiObject, preferred: GuiObject?)
+	if not UI.UsingGamepad() or not shown(root, root) then
+		return
+	end
+	local current = GuiService.SelectedObject
+	if current and current:IsDescendantOf(root) and shown(current, root) then
+		return
+	end
+	if preferred and preferred:IsDescendantOf(root) and shown(preferred, root) then
+		GuiService.SelectedObject = preferred
+		return
+	end
+	local best: GuiButton? = nil
+	local bestKey = math.huge
+	for _, d in root:GetDescendants() do
+		if d:IsA("GuiButton") and d.Selectable and shown(d, root) then
+			local p = d.AbsolutePosition
+			-- Rows first, then left to right; Close only if there's nothing else.
+			local key = math.floor(p.Y / 8) * 100000 + p.X + (if d.Name == "Close" then 1e9 else 0)
+			if key < bestKey then
+				best, bestKey = d, key
+			end
+		end
+	end
+	GuiService.SelectedObject = best
+end
+
+-- Every menu a controller can be in (GamepadMenu highlights in the open one when a gamepad is
+-- picked up).
+UI.Menus = {} :: { GuiObject }
+function UI.RegisterMenu(menu: GuiObject)
+	table.insert(UI.Menus, menu)
+end
+
+-- Drops the highlight if it's in `root` (call when closing it).
+function UI.Unfocus(root: Instance)
+	local current = GuiService.SelectedObject
+	if current and (current == root or current:IsDescendantOf(root)) then
+		GuiService.SelectedObject = nil
+	end
+end
 
 UI.Font = Config.Font
 UI.Accent = Color3.fromRGB(120, 220, 90) -- ZombCube green

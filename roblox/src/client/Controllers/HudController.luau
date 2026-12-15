@@ -115,8 +115,9 @@ function HudController.Start()
 	end
 
 	-- Game over screen.
-	local over = UI.Frame(gui, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 520, 0, 430), BackgroundTransparency = 0.1, Visible = false })
+	local over = UI.Frame(gui, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 520, 0, 430), BackgroundTransparency = 0.1, Visible = false, SelectionGroup = true })
 	UI.Corner(over, 12)
+	UI.RegisterMenu(over)
 	UI.Label(over, { Position = UDim2.new(0, 0, 0, 16), Size = UDim2.new(1, 0, 0, 50), Text = "GAME OVER", TextColor3 = Color3.fromRGB(230, 60, 60) })
 	local overStats = UI.Label(over, { Position = UDim2.new(0, 20, 0, 76), Size = UDim2.new(1, -40, 0, 60) })
 	local overTimer = UI.Label(over, { Position = UDim2.new(0, 20, 0, 140), Size = UDim2.new(1, -40, 0, 28), TextColor3 = Color3.fromRGB(200, 200, 200) })
@@ -227,7 +228,14 @@ function HudController.Start()
 		local countdownBottom = if countdown.Text ~= "" then countdown.AbsolutePosition.Y / UI.ScreenScale() + 50 + GAP else 0
 		placeBelow(downLabel, 0.3, math.max(barsBottom, countdownBottom))
 
+		local wasOver = over.Visible
 		over.Visible = phase == "GameOver"
+		-- Gamepad: highlight a vote button when the screen comes up; let go when it closes.
+		if over.Visible and not wasOver then
+			UI.Focus(over)
+		elseif wasOver and not over.Visible then
+			UI.Unfocus(over)
+		end
 		if over.Visible then
 			overStats.Text = `Wave {global("Wave") or 1} on {global("Level") or ""}\nPoints are banked for the store.`
 			overTimer.Text = `Next game in {t}...`

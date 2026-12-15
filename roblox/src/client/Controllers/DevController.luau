@@ -169,7 +169,7 @@ function DevController.Start()
 		end
 		UI.MenuButton(gui, {
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -20, 0, 204),
+			Position = UDim2.new(1, -20, 0, 244),
 			Size = UDim2.new(0, 110, 0, 40),
 			Text = "Dev (K)",
 		}, toggle)
