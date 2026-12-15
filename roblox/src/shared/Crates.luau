@@ -7,8 +7,7 @@
 -- Every cosmetic except Default is in the points cases, as a blaster in Blaster cases and as a skin
 -- in Skin cases. Robux cases hold only coin items (Rare, Epic, Legendary): the Common and
 -- Uncommon colours can be bought with points earned by playing, so they aren't sold for Robux.
--- Of the points cases only the Skin one has Legendary (blasters come from Robux cases or the
--- shop). Mythic items
+-- Points cases have Legendary too, more rarely than Robux cases. Mythic items
 -- (Cosmetics CaseOnly) can't be bought at all: they only drop from Robux cases.
 -- An item's tier comes from its shop price (TierOf), so new cosmetics join a tier on their own;
 -- price them inside a tier's band so the cases' value doesn't drift (tools/case_report.py).
@@ -61,8 +60,8 @@ M.PointsPerCoin = 10000 -- InventoryManager.ConvertCoin
 M.List = {
 	{ Id = "BlasterCase", Name = "Blaster Case", Slot = "Blaster", Currency = "Robux", ProductId = 3743718620, Price = 0, SuggestedRobux = 70, FallbackCoins = 7, MaxRefundCoins = 3 },
 	{ Id = "SkinCase", Name = "Skin Case", Slot = "Skin", Currency = "Robux", ProductId = 3743719368, Price = 0, SuggestedRobux = 350, FallbackCoins = 35, MaxRefundCoins = 12 },
-	{ Id = "BlasterPointCase", Name = "Blaster Points Case", Slot = "Blaster", Currency = "Points", ProductId = 0, Price = 25000 },
-	{ Id = "SkinPointCase", Name = "Skin Points Case", Slot = "Skin", Currency = "Points", ProductId = 0, Price = 125000, Weights = "SkinPoints" },
+	{ Id = "BlasterPointCase", Name = "Blaster Points Case", Slot = "Blaster", Currency = "Points", ProductId = 0, Price = 30000 },
+	{ Id = "SkinPointCase", Name = "Skin Points Case", Slot = "Skin", Currency = "Points", ProductId = 0, Price = 150000 },
 } :: { Crate }
 
 -- Tier chances by the case's currency, in hundred-thousandths so the roll is exact (each adds up
@@ -70,8 +69,7 @@ M.List = {
 M.Tiers = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic" } :: { Tier }
 M.TierWeight = {
 	Robux = { Common = 0, Uncommon = 0, Rare = 78500, Epic = 18000, Legendary = 3000, Mythic = 500 },
-	Points = { Common = 40000, Uncommon = 30000, Rare = 25000, Epic = 5000, Legendary = 0, Mythic = 0 },
-	SkinPoints = { Common = 41000, Uncommon = 30000, Rare = 24000, Epic = 4500, Legendary = 500, Mythic = 0 },
+	Points = { Common = 40000, Uncommon = 30000, Rare = 24000, Epic = 5000, Legendary = 1000, Mythic = 0 },
 } :: { [string]: { [Tier]: number } }
 
 -- A case's own tier weights.
