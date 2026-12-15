@@ -61,7 +61,12 @@ local function track(tag: string): { [Instance]: boolean }
 	return set
 end
 
-local function positionOf(inst: Instance): Vector3?
+-- Where an instance is, for the distance check. One in a ViewportFrame (the shop's preview) is
+-- always on screen: it counts as at the camera.
+local function positionOf(inst: Instance, camera: Vector3): Vector3?
+	if inst:FindFirstAncestorOfClass("ViewportFrame") then
+		return camera
+	end
 	local part = if inst:IsA("BasePart") then inst else inst.Parent
 	return if part and part:IsA("BasePart") then part.Position else nil
 end
@@ -79,13 +84,13 @@ function EnergyController.Start()
 		table.clear(nearLayer2)
 		table.clear(nearParts)
 		for inst in textures do
-			local at = positionOf(inst)
+			local at = positionOf(inst, camera)
 			if inst:IsA("Texture") and at and (at - camera).Magnitude < NEAR then
 				table.insert(if inst:GetAttribute("Layer") == 2 then nearLayer2 else nearLayer1, inst)
 			end
 		end
 		for inst in fxParts do
-			local at = positionOf(inst)
+			local at = positionOf(inst, camera)
 			if inst:IsA("BasePart") and at and (at - camera).Magnitude < NEAR then
 				table.insert(nearParts, inst)
 			end

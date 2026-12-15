@@ -96,8 +96,9 @@ because the Unity player is 3.4 units tall and a Roblox avatar about 5 studs).
 
 Players are beans, like the Unity Player prefab: `server/Services/BeanCharacter.luau` builds a capsule
 (1.5 x 5.1 studs, camera at Unity's eye height) and puts it in StarterPlayer as `StarterCharacter`, in place
-of each player's avatar. Skins colour the whole bean. For a smoother capsule, add a MeshPart named `Bean` to
-`ReplicatedStorage.Assets`; a `StarterCharacter` you place in StarterPlayer yourself is left as it is.
+of each player's avatar. Its shape and how skins dress it are in `shared/Bean.luau`, which the shop also uses
+for its turning preview bean (click an item to try it on). For a smoother capsule, add a MeshPart named `Bean`
+to `ReplicatedStorage.Assets`; a `StarterCharacter` you place in StarterPlayer yourself is left as it is.
 
 ### Controls
 Hold left mouse to fire (every weapon fires while held, like Unity), **R** reload, **1–4**, scroll wheel

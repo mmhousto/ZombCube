@@ -8,9 +8,13 @@ local ContextActionService = game:GetService("ContextActionService")
 local HttpService = game:GetService("HttpService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
+local Assets = require(ReplicatedStorage.Shared.Assets)
+local Bean = require(ReplicatedStorage.Shared.Bean)
 local CoinProducts = require(ReplicatedStorage.Shared.CoinProducts)
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local Crates = require(ReplicatedStorage.Shared.Crates)
@@ -87,6 +91,104 @@ function ShopController.Start()
 	local paintTabs: () -> ()
 	local CARD = UDim2.new(0, 190, 0, 120)
 
+	-- Blasters and Skins: a turning bean beside the list, in the skin and with the blaster being
+	-- looked at (click an item to try it on), since in first person you never see yourself.
+	-- Drag it to turn it.
+	local PREVIEW_W = 230
+	local preview = Instance.new("ViewportFrame")
+	preview.Position = UDim2.new(1, -20 - PREVIEW_W, 0, 110)
+	preview.Size = UDim2.new(0, PREVIEW_W, 1, -200)
+	preview.BackgroundColor3 = Color3.fromRGB(35, 38, 46)
+	preview.BorderSizePixel = 0
+	preview.Ambient = Color3.fromRGB(170, 170, 170)
+	preview.LightColor = Color3.new(1, 1, 1)
+	preview.LightDirection = Vector3.new(-1, -1, -1)
+	preview.Visible = false
+	preview.Parent = panel
+	UI.Corner(preview, 10)
+	local previewName = UI.Label(panel, {
+		Position = UDim2.new(1, -20 - PREVIEW_W, 1, -86),
+		Size = UDim2.new(0, PREVIEW_W, 0, 30),
+		Text = "",
+		Visible = false,
+	})
+	local previewCamera = Instance.new("Camera")
+	previewCamera.FieldOfView = 40
+	previewCamera.Parent = preview
+	preview.CurrentCamera = previewCamera
+	local previewSkin: string? = nil -- nil: the equipped one
+	local previewBlaster: string? = nil
+	local previewModel: Model? = nil
+	local spin = math.rad(-30)
+	local dragging = false
+
+	local function equippedIn(slot: string): Cosmetics.Cosmetic?
+		local id = player:GetAttribute(slot)
+		return Cosmetics.Get(if type(id) == "string" then id else Cosmetics.Default)
+	end
+
+	local function buildPreview()
+		if previewModel then
+			previewModel:Destroy()
+		end
+		local model = Instance.new("Model")
+		for _, p in Bean.Body(CFrame.new()) do
+			p.Anchored = true
+			p.Parent = model
+		end
+		local skin = if previewSkin then Cosmetics.Get(previewSkin) else equippedIn("Skin")
+		Bean.Dress(model, skin)
+		local blaster = if previewBlaster then Cosmetics.Get(previewBlaster) else equippedIn("Blaster")
+		local weapon = player:GetAttribute("Weapon")
+		local gun = Assets.Blaster(if type(weapon) == "string" then weapon else "Pistol", blaster and blaster.Color, blaster and blaster.Texture, blaster)
+		if gun then
+			gun:PivotTo(Bean.Grip)
+			gun.Parent = model
+		end
+		model.WorldPivot = CFrame.new()
+		-- Back the camera off until the bean and the blaster's whole swing fit the frame.
+		local box, size = model:GetBoundingBox()
+		local rx = math.abs(box.X) + size.X / 2
+		local rz = math.abs(box.Z) + size.Z / 2
+		local reach = math.sqrt(rx * rx + rz * rz)
+		local frame = preview.AbsoluteSize
+		local aspect = if frame.X > 0 and frame.Y > 0 then frame.X / frame.Y else 230 / 420
+		local tanV = math.tan(math.rad(previewCamera.FieldOfView / 2))
+		local distance = math.max((Bean.HEIGHT / 2 + 0.4) / tanV, reach / (tanV * aspect)) + reach * 0.5
+		previewCamera.CFrame = CFrame.lookAt(Vector3.new(0, distance * 0.07, distance), Vector3.zero)
+		model:PivotTo(CFrame.Angles(0, spin, 0))
+		model.Parent = preview
+		previewModel = model
+		local trying = if tab == "Skin" then previewSkin else previewBlaster
+		local item = trying and Cosmetics.Get(trying)
+		previewName.Text = if item then `Trying on: {item.Name}` else "Click an item to try it on"
+	end
+
+	RunService.RenderStepped:Connect(function(dt)
+		local model = previewModel
+		if model and preview.Visible and panel.Visible then
+			if not dragging then
+				spin += dt * 0.6
+			end
+			model:PivotTo(CFrame.Angles(0, spin, 0))
+		end
+	end)
+	preview.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			spin += input.Delta.X * 0.015
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+		end
+	end)
+
 	local function setStatus(text: string)
 		status.Text = text
 	end
@@ -140,6 +242,28 @@ function ShopController.Start()
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextColor3 = if item.CaseOnly then Crates.TierColor.Mythic elseif item.Currency == "Coins" then Color3.fromRGB(255, 210, 60) else Color3.fromRGB(200, 200, 200),
 		})
+		-- Clicking the item (not its button) tries it on the preview bean; again, takes it off.
+		local trying = (if tab == "Skin" then previewSkin else previewBlaster) == item.Id
+		if trying then
+			local stroke = Instance.new("UIStroke")
+			stroke.Color = UI.Orange
+			stroke.Thickness = 3
+			stroke.Parent = card
+		end
+		local tryOn = Instance.new("TextButton")
+		tryOn.BackgroundTransparency = 1
+		tryOn.Text = ""
+		tryOn.Size = UDim2.new(1, 0, 1, -50)
+		tryOn.Parent = card
+		tryOn.Activated:Connect(function()
+			local id = if trying then nil else item.Id
+			if tab == "Skin" then
+				previewSkin = id
+			else
+				previewBlaster = id
+			end
+			refresh()
+		end)
 		local label = if equipped then "Equipped" elseif owned then "Equip" elseif item.CaseOnly then "See cases" else "Buy"
 		UI.Button(card, {
 			Position = UDim2.new(0, 10, 1, -46),
@@ -423,6 +547,13 @@ function ShopController.Start()
 			end
 		end
 		caseScreen.Visible = tab == "Cases" and viewing ~= nil and oddsFor == nil
+		local showPreview = tab == "Blaster" or tab == "Skin"
+		preview.Visible = showPreview
+		previewName.Visible = showPreview
+		list.Size = if showPreview then UDim2.new(1, -60 - PREVIEW_W, 1, -160) else UDim2.new(1, -40, 1, -160)
+		if showPreview then
+			buildPreview()
+		end
 		list.Visible = not caseScreen.Visible
 		wallet.Text = `Points: {player:GetAttribute("BankPoints") or 0}    Coins: {player:GetAttribute("Coins") or 0}`
 		grid.CellSize = if tab == "Cases" and oddsFor then UDim2.new(0, 190, 0, 52) else CARD
@@ -488,6 +619,9 @@ function ShopController.Start()
 		WeaponController.MenuOpen = open
 		if open then
 			refresh()
+		else
+			previewSkin = nil -- tried-on items go back to the equipped ones
+			previewBlaster = nil
 		end
 	end
 

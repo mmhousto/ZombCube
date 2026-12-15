@@ -8,6 +8,7 @@ local StarterPlayer = game:GetService("StarterPlayer")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Assets = require(ReplicatedStorage.Shared.Assets)
+local Bean = require(ReplicatedStorage.Shared.Bean)
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local Levels = require(ReplicatedStorage.Shared.Levels)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -98,7 +99,7 @@ local function holdBlaster(player: Player, char: Model)
 	if not hand or not hand:IsA("BasePart") then
 		return
 	end
-	local grip = hand.CFrame * BeanCharacter.Grip
+	local grip = hand.CFrame * Bean.Grip
 	local model = Assets.Blaster(player:GetAttribute("Weapon") or "Pistol", tint, pattern, blaster)
 	if model then
 		model.Name = "Blaster"
@@ -137,21 +138,7 @@ local function dressCharacter(player: Player, char: Model)
 	local profile = DataService.Get(player)
 	local skin = Cosmetics.Get(profile and profile.Skin or Cosmetics.Default)
 
-	-- The bean (BeanCharacter) in the skin's colour, pattern and finish, like Unity's capsule.
-	local color = if skin then skin.Color else Color3.new(1, 1, 1)
-	local skinPattern = skin and skin.Texture
-	for _, part in char:GetChildren() do
-		if part:IsA("BasePart") and BeanCharacter.SkinParts[part.Name] then
-			part.Color = color
-			Assets.Pattern(part, skinPattern, 1)
-			Assets.Finish(part, skin)
-		end
-	end
-	local body = char:FindFirstChild("Body") or char:FindFirstChild("Bean")
-	if body and body:IsA("BasePart") then
-		Assets.Sparkle(body, skin ~= nil and skin.Sparkle == true, skin and skin.Color)
-	end
-
+	Bean.Dress(char, skin) -- like Unity's capsule in the skin material
 	holdBlaster(player, char)
 end
 
