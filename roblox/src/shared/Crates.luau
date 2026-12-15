@@ -43,15 +43,15 @@ M.PointsPerCoin = 10000 -- InventoryManager.ConvertCoin
 M.List = {
 	{ Id = "BlasterCase", Name = "Blaster Case", Slot = "Blaster", Currency = "Robux", ProductId = 3743718620, Price = 0, SuggestedRobux = 25, FallbackCoins = 2, MaxRefundCoins = 3 },
 	{ Id = "SkinCase", Name = "Skin Case", Slot = "Skin", Currency = "Robux", ProductId = 3743719368, Price = 0, SuggestedRobux = 125, FallbackCoins = 10, MaxRefundCoins = 12 },
-	{ Id = "BlasterPointCase", Name = "Blaster Points Case", Slot = "Blaster", Currency = "Points", ProductId = 0, Price = 10000 },
-	{ Id = "SkinPointCase", Name = "Skin Points Case", Slot = "Skin", Currency = "Points", ProductId = 0, Price = 50000 },
+	{ Id = "BlasterPointCase", Name = "Blaster Points Case", Slot = "Blaster", Currency = "Points", ProductId = 0, Price = 25000 },
+	{ Id = "SkinPointCase", Name = "Skin Points Case", Slot = "Skin", Currency = "Points", ProductId = 0, Price = 125000 },
 } :: { Crate }
 
 -- Tier chances by the case's currency, in hundred-thousandths so the roll is exact (each adds up
 -- to WeightTotal). A tier at 0 isn't in that case at all.
 M.Tiers = { "Common", "Uncommon", "Rare", "Epic", "Legendary" } :: { Tier }
 M.TierWeight = {
-	Robux = { Common = 0, Uncommon = 0, Rare = 75000, Epic = 20000, Legendary = 5000 },
+	Robux = { Common = 0, Uncommon = 0, Rare = 77000, Epic = 20000, Legendary = 3000 },
 	Points = { Common = 30000, Uncommon = 20000, Rare = 38000, Epic = 10000, Legendary = 2000 },
 } :: { [string]: { [Tier]: number } }
 M.WeightTotal = 100000
