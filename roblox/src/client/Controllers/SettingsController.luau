@@ -170,9 +170,15 @@ function SettingsController.Start()
 		setOpen(not panel.Visible)
 	end)
 	-- Invite straight from the top-right menu, too.
-	UI.MenuButton(gui, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 154), Size = UDim2.new(0, 110, 0, 40), Text = "Invite" }, function()
+	UI.MenuButton(gui, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 154), Size = UDim2.new(0, 110, 0, 40), Text = "Invite (I)" }, function()
 		task.spawn(invite)
 	end)
+	ContextActionService:BindAction("ZC_Invite", function(_, state)
+		if state == Enum.UserInputState.Begin then
+			task.spawn(invite)
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.KeyCode.I)
 	ContextActionService:BindAction("ZC_Settings", function(_, state)
 		if state == Enum.UserInputState.Begin then
 			setOpen(not panel.Visible)

@@ -109,7 +109,7 @@ press **A**; **Q** again closes it). You carry the starting Pistol and up to thr
 hand, or the first if the Pistol is in hand. The Pistol is never replaced. Hold **G** to cook a grenade and release to throw, hold **E** at a health pack or weapon to buy,
 **B** for the store, **M** for Settings (music and effects volume, Invite Friends). While you're down you
 spectate a teammate who is still up: click (R1 / A, or the Next touch button) for the next one. The **Invite**
-button opens Roblox's friend invite. Gamepad and touch buttons are bound too.
+button (or **I**) opens Roblox's friend invite. Gamepad and touch buttons are bound too.
 
 The first-person blasters play their Unity Animator clips (fire, reload, out of ammo, the sniper's bolt):
 `shared/BlasterAnims.luau` is generated from `Assets/Prefabs/Gun Prefab/Animations` by
