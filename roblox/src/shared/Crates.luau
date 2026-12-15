@@ -29,8 +29,14 @@
 -- best coin pack rate (100 coins for 500 R$), counting bad-luck protection; a points case about
 -- its price at the Convert rate.
 --
+-- Bundles: each Robux case also sells as 10 cases for the price of 9 (its Bundle product), opened
+-- together. Bad-luck protection makes every 10 opens hold an Epic or better, so a bundle always does.
+--
+-- Daily free case: once a day (UTC) a player can open DailyFree for nothing (CrateService).
+--
 -- SETUP: create a Developer Product per Robux case (Blaster Case 70 Robux, Skin Case 350 Robux)
--- and put its id below. Robux cases left at 0 are hidden and refused.
+-- and per bundle (630 and 3,150 Robux), and put their ids below. Products left at 0 are hidden
+-- and refused.
 
 local Cosmetics = require(script.Parent.Cosmetics)
 
@@ -46,6 +52,13 @@ export type Crate = {
 	FallbackCoins: number?, -- Robux cases: coins granted instead if a restricted player's purchase gets through
 	MaxRefundCoins: number?, -- Robux cases: the most a duplicate gives back
 	Weights: string?, -- its odds in TierWeight, if not its currency's
+	Bundle: Bundle?, -- Robux cases: several opened at once, sold as their own product
+}
+export type Bundle = {
+	ProductId: number,
+	Count: number, -- cases opened
+	PaysFor: number, -- priced as this many cases (FallbackCoins too)
+	SuggestedRobux: number,
 }
 -- Opens of one case since its last Epic-or-better and since its last Legendary.
 export type Pity = { SinceEpic: number, SinceLegendary: number }
@@ -58,8 +71,8 @@ local M = {}
 M.PointsPerCoin = 10000 -- InventoryManager.ConvertCoin
 
 M.List = {
-	{ Id = "BlasterCase", Name = "Blaster Case", Slot = "Blaster", Currency = "Robux", ProductId = 3743718620, Price = 0, SuggestedRobux = 70, FallbackCoins = 7, MaxRefundCoins = 3 },
-	{ Id = "SkinCase", Name = "Skin Case", Slot = "Skin", Currency = "Robux", ProductId = 3743719368, Price = 0, SuggestedRobux = 350, FallbackCoins = 35, MaxRefundCoins = 12 },
+	{ Id = "BlasterCase", Name = "Blaster Case", Slot = "Blaster", Currency = "Robux", ProductId = 3743718620, Price = 0, SuggestedRobux = 70, FallbackCoins = 7, MaxRefundCoins = 3, Bundle = { ProductId = 3746131407, Count = 10, PaysFor = 9, SuggestedRobux = 630 } },
+	{ Id = "SkinCase", Name = "Skin Case", Slot = "Skin", Currency = "Robux", ProductId = 3743719368, Price = 0, SuggestedRobux = 350, FallbackCoins = 35, MaxRefundCoins = 12, Bundle = { ProductId = 3746131287, Count = 10, PaysFor = 9, SuggestedRobux = 3150 } },
 	{ Id = "BlasterPointCase", Name = "Blaster Points Case", Slot = "Blaster", Currency = "Points", ProductId = 0, Price = 30000 },
 	{ Id = "SkinPointCase", Name = "Skin Points Case", Slot = "Skin", Currency = "Points", ProductId = 0, Price = 150000 },
 } :: { Crate }
@@ -107,11 +120,15 @@ function M.TierOf(item: Cosmetics.Cosmetic): Tier
 end
 
 local byId: { [string]: Crate } = {}
-local byProduct: { [number]: Crate } = {}
+local byProduct: { [number]: { Crate: Crate, Count: number } } = {}
 for _, c in M.List do
 	byId[c.Id] = c
 	if c.Currency == "Robux" and c.ProductId ~= 0 then
-		byProduct[c.ProductId] = c
+		byProduct[c.ProductId] = { Crate = c, Count = 1 }
+	end
+	local b = c.Bundle
+	if c.Currency == "Robux" and b and b.ProductId ~= 0 then
+		byProduct[b.ProductId] = { Crate = c, Count = b.Count }
 	end
 end
 
@@ -119,8 +136,19 @@ function M.Get(id: string): Crate?
 	return byId[id]
 end
 
-function M.ForProduct(productId: number): Crate?
-	return byProduct[productId]
+-- The case a Developer Product sells and how many of it (a bundle), or nil.
+function M.ForProduct(productId: number): (Crate?, number)
+	local p = byProduct[productId]
+	if not p then
+		return nil, 0
+	end
+	return p.Crate, p.Count
+end
+
+-- The case opened free once a day, and the day number (UTC) a time falls on.
+M.DailyFree = "BlasterPointCase"
+function M.Day(unixTime: number): number
+	return unixTime // 86400
 end
 
 -- The items in each tier (the same for both slots), in shop order.
@@ -226,6 +254,11 @@ end
 for _, c in M.List do
 	assert(M.TierWeight[c.Weights or c.Currency], `Crates: {c.Id} has no tier weights`)
 end
+for _, c in M.List do
+	-- "a bundle always holds an Epic or better" (the shop says so) relies on bad-luck protection.
+	assert(not c.Bundle or (M.HasPity(c) and c.Bundle.Count >= M.Pity.EpicAt), `Crates: {c.Id}'s bundle is shorter than the Epic guarantee`)
+end
+assert(byId[M.DailyFree] and byId[M.DailyFree].Currency == "Points", "Crates: DailyFree must be a points case")
 for currency, weights in M.TierWeight do
 	local sum = 0
 	for _, t in M.Tiers do

@@ -69,6 +69,10 @@ function ShopController.Start()
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	list.CanvasSize = UDim2.new()
 	list.Parent = panel
+	-- A case's own screen (Cases > View), over the list: its price, bad-luck counts and the buttons
+	-- to open it.
+	local caseScreen = UI.Frame(panel, { Position = list.Position, Size = list.Size, BackgroundColor3 = Color3.fromRGB(35, 38, 46), Visible = false })
+	UI.Corner(caseScreen, 10)
 	local grid = Instance.new("UIGridLayout")
 	grid.CellSize = UDim2.new(0, 190, 0, 120)
 	grid.CellPadding = UDim2.new(0, 10, 0, 10)
@@ -76,7 +80,8 @@ function ShopController.Start()
 	grid.Parent = list
 
 	local tab = "Blaster"
-	local oddsFor: Crates.Crate? = nil -- Cases tab: showing this case's odds
+	local viewing: Crates.Crate? = nil -- Cases tab: this case's screen is open
+	local oddsFor: Crates.Crate? = nil -- Cases tab: showing this case's odds (from its screen)
 	local convertArmed = false -- Get Coins: the convert button asks once to confirm
 	local refresh: () -> ()
 	local paintTabs: () -> ()
@@ -148,6 +153,7 @@ function ShopController.Start()
 			end
 			if item.CaseOnly and not owned then
 				tab = "Cases"
+				viewing = nil
 				oddsFor = nil
 				paintTabs()
 				setStatus("Mythic items drop from the Robux cases.")
@@ -205,6 +211,12 @@ function ShopController.Start()
 		end)
 	end
 
+	-- The free daily case: ready if it wasn't opened on today's date (UTC, by the server's clock).
+	local function freeReady(): boolean
+		local last = player:GetAttribute("LastFreeCase")
+		return type(last) == "number" and last < Crates.Day(workspace:GetServerTimeNow())
+	end
+
 	local function paidAllowed(): boolean
 		return player:GetAttribute("PaidCratesAllowed") == true
 	end
@@ -226,25 +238,18 @@ function ShopController.Start()
 		UI.Label(card, { Position = UDim2.new(0, 10, 0, 36), Size = UDim2.new(1, -20, 0, 18), Text = priceText, TextColor3 = if crate.Currency == "Robux" then UI.Orange else Color3.fromRGB(200, 200, 200) })
 		UI.Button(card, {
 			Position = UDim2.new(0, 10, 1, -46),
-			Size = UDim2.new(0.4, -10, 0, 36),
-			Text = "Odds",
-			BackgroundColor3 = UI.Accent,
+			Size = UDim2.new(1, -20, 0, 36),
+			Text = "View",
+			BackgroundColor3 = UI.Orange,
 		}, function()
-			oddsFor = crate
+			viewing = crate
+			oddsFor = nil
 			setStatus("")
 			refresh()
 		end)
-		UI.Button(card, {
-			Position = UDim2.new(0.4, 5, 1, -46),
-			Size = UDim2.new(0.6, -15, 0, 36),
-			Text = "Open",
-			BackgroundColor3 = UI.Orange,
-		}, function()
-			local ok, message = Remotes.Function("Crate"):InvokeServer(if crate.Currency == "Points" then "Open" else "Buy", crate.Id)
-			if not ok then
-				setStatus(message or "Couldn't do that.")
-			end
-		end)
+		if crate.Id == Crates.DailyFree and freeReady() then
+			UI.Label(card, { Position = UDim2.new(0, 10, 0, 56), Size = UDim2.new(1, -20, 0, 18), Text = "FREE today!", TextColor3 = UI.Cyan })
+		end
 	end
 
 	-- Every drop of this player's next open of a case and its exact chance, shown before buying
@@ -253,7 +258,7 @@ function ShopController.Start()
 	local function oddsView(crate: Crates.Crate)
 		local header = UI.Frame(list, { BackgroundTransparency = 1, LayoutOrder = 0 })
 		UI.Button(header, { Position = UDim2.new(0, 0, 0, 8), Size = UDim2.new(0, 90, 0, 36), Text = "Back" }, function()
-			oddsFor = nil
+			oddsFor = nil -- back to the case's screen
 			refresh()
 		end)
 		UI.Label(header, { Position = UDim2.new(0, 100, 0, 8), Size = UDim2.new(1, -100, 0, 36), Text = `{crate.Name} odds`, TextXAlignment = Enum.TextXAlignment.Left })
@@ -289,6 +294,105 @@ function ShopController.Start()
 		setStatus(`Your odds for the next open. Duplicates give up to {dupe}.`)
 	end
 
+	-- "30000" -> "30,000".
+	local function commas(n: number): string
+		local str = tostring(math.floor(n))
+		local out = string.reverse((string.gsub(string.reverse(str), "(%d%d%d)", "%1,")))
+		return (string.gsub(out, "^,", ""))
+	end
+
+	local function robuxPrice(productId: number, suggested: number?): string
+		local price = productPrices[productId]
+		if not price then
+			fetchPrice(productId)
+		end
+		return `R$ {commas(price or suggested or 0)}`
+	end
+
+	-- A case's screen: what it costs, this player's bad-luck counts and tier odds for the next open,
+	-- and Open (one, a bundle, or the free daily one), Odds and Close.
+	local function caseView(crate: Crates.Crate)
+		local pity = pityOf(crate)
+		local grey = Color3.fromRGB(200, 200, 200)
+		UI.Label(caseScreen, { Position = UDim2.new(0, 20, 0, 14), Size = UDim2.new(1, -40, 0, 44), Text = crate.Name, TextColor3 = UI.Orange })
+		local priceText = if crate.Currency == "Points" then `{commas(crate.Price)} Points` else robuxPrice(crate.ProductId, crate.SuggestedRobux)
+		UI.Label(caseScreen, { Position = UDim2.new(0, 20, 0, 60), Size = UDim2.new(1, -40, 0, 24), Text = `{crate.Slot}s  |  {priceText} each`, TextColor3 = grey })
+
+		-- Tier chances of the next open (bad-luck protection included).
+		local weights, total = Crates.TierWeights(crate, pity)
+		local parts = {}
+		for _, t in Crates.Tiers do
+			if Crates.BaseWeights(crate)[t] > 0 then
+				table.insert(parts, `{t} {Crates.FormatChance(weights[t] / total)}`)
+			end
+		end
+		UI.Label(caseScreen, { Position = UDim2.new(0, 20, 0, 96), Size = UDim2.new(1, -40, 0, 22), Text = "Next open: " .. table.concat(parts, "   "), TextColor3 = Color3.fromRGB(230, 230, 230) })
+
+		-- Bad-luck protection, or what a points case has instead.
+		local y = 136
+		local function line(text: string, color: Color3)
+			UI.Label(caseScreen, { Position = UDim2.new(0, 20, 0, y), Size = UDim2.new(1, -40, 0, 30), Text = text, TextColor3 = color })
+			y += 38
+		end
+		if pity then
+			local epicIn = math.max(1, Crates.Pity.EpicAt - pity.SinceEpic)
+			local legendIn = math.max(1, Crates.Pity.LegendaryAt - pity.SinceLegendary)
+			line(`Epic or better guaranteed within {epicIn} open{if epicIn == 1 then "" else "s"}`, Crates.TierColor.Epic)
+			line(`Legendary or better guaranteed within {legendIn} open{if legendIn == 1 then "" else "s"}`, Crates.TierColor.Legendary)
+		else
+			line("Points cases have no bad-luck protection", grey)
+		end
+		line("No repeats until you own a whole tier", grey)
+
+		-- The buttons, along the bottom.
+		local buttons: { { text: string, color: Color3, action: () -> () } } = {}
+		local function invoke(action: string)
+			local ok, message = Remotes.Function("Crate"):InvokeServer(action, crate.Id)
+			if not ok then
+				setStatus(message or "Couldn't do that.")
+			end
+		end
+		if crate.Id == Crates.DailyFree then
+			if freeReady() then
+				table.insert(buttons, { text = "Open FREE", color = UI.Cyan, action = function()
+					invoke("Free")
+				end })
+			else
+				local now = workspace:GetServerTimeNow()
+				local left = (Crates.Day(now) + 1) * 86400 - now
+				line(`Next free case in {math.floor(left / 3600)}h {math.floor(left % 3600 / 60)}m`, UI.Cyan)
+			end
+		end
+		table.insert(buttons, { text = `Open  {priceText}`, color = UI.Orange, action = function()
+			invoke(if crate.Currency == "Points" then "Open" else "Buy")
+		end })
+		local bundle = crate.Bundle
+		if bundle and bundle.ProductId ~= 0 then
+			table.insert(buttons, { text = `Open {bundle.Count}  {robuxPrice(bundle.ProductId, bundle.SuggestedRobux)}`, color = UI.Orange, action = function()
+				invoke("BuyBundle")
+			end })
+			line(`{bundle.Count} for the price of {bundle.PaysFor}, with at least one Epic or better`, Crates.TierColor.Epic)
+		end
+		table.insert(buttons, { text = "Odds", color = UI.Accent, action = function()
+			oddsFor = crate
+			refresh()
+		end })
+		table.insert(buttons, { text = "Close", color = Color3.fromRGB(90, 90, 100), action = function()
+			viewing = nil
+			setStatus("")
+			refresh()
+		end })
+		local n = #buttons
+		for i, b in buttons do
+			UI.Button(caseScreen, {
+				Position = UDim2.new((i - 1) / n, if i == 1 then 20 else 8, 1, -70),
+				Size = UDim2.new(1 / n, if i == 1 or i == n then -28 else -16, 0, 52),
+				Text = b.text,
+				BackgroundColor3 = b.color,
+			}, b.action)
+		end
+	end
+
 	local function coinCard(pack: CoinProducts.CoinPack, order: number)
 		local card = UI.Frame(list, { BackgroundColor3 = Color3.fromRGB(35, 38, 46), LayoutOrder = order })
 		UI.Corner(card, 8)
@@ -313,6 +417,13 @@ function ShopController.Start()
 				child:Destroy()
 			end
 		end
+		for _, child in caseScreen:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		caseScreen.Visible = tab == "Cases" and viewing ~= nil and oddsFor == nil
+		list.Visible = not caseScreen.Visible
 		wallet.Text = `Points: {player:GetAttribute("BankPoints") or 0}    Coins: {player:GetAttribute("Coins") or 0}`
 		grid.CellSize = if tab == "Cases" and oddsFor then UDim2.new(0, 190, 0, 52) else CARD
 		if tab == "Coins" then
@@ -326,6 +437,8 @@ function ShopController.Start()
 			local crate = oddsFor
 			if crate then
 				oddsView(crate)
+			elseif viewing then
+				caseView(viewing)
 			else
 				local hidden = false
 				for i, c in Crates.List do
@@ -361,6 +474,7 @@ function ShopController.Start()
 			Text = info[2],
 		}, function()
 			tab = info[1]
+			viewing = nil
 			oddsFor = nil
 			convertArmed = false
 			paintTabs()
@@ -460,11 +574,69 @@ function ShopController.Start()
 			revealing = false
 		end)
 	end
-	Remotes.Event("CrateOpened").OnClientEvent:Connect(function(result)
-		task.spawn(reveal, result)
+	-- A bundle's results at once: every drop in a grid, the best first, and what duplicates gave.
+	local TIER_RANK: { [string]: number } = {}
+	for i, t in Crates.Tiers do
+		TIER_RANK[t] = i
+	end
+	local function revealMany(results: { any })
+		if revealing then
+			setStatus(`Opened {#results} cases!`)
+			return
+		end
+		revealing = true
+		local shown = table.clone(results)
+		table.sort(shown, function(a, b)
+			return (TIER_RANK[a.Tier] or 0) > (TIER_RANK[b.Tier] or 0)
+		end)
+		local overlay = UI.Frame(gui, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 640, 0, 400), ZIndex = 10 })
+		UI.Corner(overlay, 12)
+		UI.FitPanel(overlay, Vector2.new(640, 400))
+		local best = shown[1]
+		UI.Label(overlay, { Position = UDim2.new(0, 20, 0, 12), Size = UDim2.new(1, -40, 0, 36), Text = `{#results} cases opened! Best: {best and best.Tier or "?"}`, TextColor3 = best and Crates.TierColor[best.Tier] or Color3.new(1, 1, 1), ZIndex = 11 })
+		local refunds: { [string]: number } = {}
+		for i, r in shown do
+			local item = Cosmetics.Get(r.Id)
+			local col, row = (i - 1) % 5, (i - 1) // 5
+			local cell = UI.Frame(overlay, { Position = UDim2.new(0, 20 + col * 122, 0, 60 + row * 130), Size = UDim2.new(0, 112, 0, 120), BackgroundColor3 = Color3.fromRGB(35, 38, 46), ZIndex = 11 })
+			UI.Corner(cell, 8)
+			if item then
+				local sw = swatchOf(cell, item, { Position = UDim2.new(0.5, -30, 0, 8), Size = UDim2.new(0, 60, 0, 60), ZIndex = 12 }, Crates.TierColor[r.Tier])
+				for _, d in sw:GetDescendants() do
+					if d:IsA("GuiObject") then
+						d.ZIndex = 13
+					end
+				end
+			end
+			UI.Label(cell, { Position = UDim2.new(0, 4, 0, 72), Size = UDim2.new(1, -8, 0, 20), Text = if item then item.Name else r.Id, ZIndex = 12 })
+			UI.Label(cell, { Position = UDim2.new(0, 4, 0, 94), Size = UDim2.new(1, -8, 0, 18), Text = if r.Duplicate then `+{r.Refund} {r.RefundCurrency}` else r.Tier, TextColor3 = Crates.TierColor[r.Tier], ZIndex = 12 })
+			if r.Duplicate then
+				refunds[r.RefundCurrency] = (refunds[r.RefundCurrency] or 0) + r.Refund
+			end
+		end
+		local notes = {}
+		for currency, amount in refunds do
+			table.insert(notes, `+{amount} {currency}`)
+		end
+		UI.Label(overlay, { Position = UDim2.new(0, 20, 1, -86), Size = UDim2.new(1, -40, 0, 22), Text = if #notes > 0 then "Duplicates: " .. table.concat(notes, ", ") else "All new! Equip them from the store.", ZIndex = 11 })
+		UI.Button(overlay, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.new(0, 160, 0, 44), Text = "Nice!", ZIndex = 11 }, function()
+			overlay:Destroy()
+			revealing = false
+		end)
+	end
+
+	Remotes.Event("CrateOpened").OnClientEvent:Connect(function(results)
+		if type(results) ~= "table" then
+			return
+		end
+		if #results == 1 then
+			task.spawn(reveal, results[1])
+		elseif #results > 1 then
+			task.spawn(revealMany, results)
+		end
 	end)
 
-	for _, attr in { "Coins", "BankPoints", "Blaster", "Skin", "OwnedBlasters", "OwnedSkins", "PaidCratesAllowed", "CratePity" } do
+	for _, attr in { "Coins", "BankPoints", "Blaster", "Skin", "OwnedBlasters", "OwnedSkins", "PaidCratesAllowed", "CratePity", "LastFreeCase" } do
 		player:GetAttributeChangedSignal(attr):Connect(function()
 			if panel.Visible then
 				refresh()

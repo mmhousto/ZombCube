@@ -90,9 +90,15 @@ function CrateService.Apply(profile: DataService.Profile, crate: Crates.Crate): 
 	end
 end
 
-function CrateService.Announce(player: Player, result: Crates.Result)
+-- Tells the client what one open (or a bundle's opens) gave, for the reveal.
+function CrateService.Announce(player: Player, results: { Crates.Result })
 	DataService.Replicate(player)
-	Remotes.Event("CrateOpened"):FireClient(player, result)
+	Remotes.Event("CrateOpened"):FireClient(player, results)
+end
+
+-- Whether the player's free daily case is ready (one a day, by the server's UTC date).
+function CrateService.FreeReady(profile: DataService.Profile): boolean
+	return profile.LastFreeCase < Crates.Day(os.time())
 end
 
 local function handle(player: Player, action: any, crateId: any): (boolean, string)
@@ -119,17 +125,27 @@ local function handle(player: Player, action: any, crateId: any): (boolean, stri
 		end
 		profile.Points -= crate.Price
 		local result = CrateService.Apply(profile, crate)
-		CrateService.Announce(player, result)
+		CrateService.Announce(player, { result })
 		task.spawn(DataService.Save, player)
 		return true, ""
-	elseif action == "Buy" and crate.Currency == "Robux" then
-		if crate.ProductId == 0 then
+	elseif action == "Free" and crate.Id == Crates.DailyFree then
+		if not CrateService.FreeReady(profile) then
+			return false, "Today's free case is already opened. Come back tomorrow!"
+		end
+		profile.LastFreeCase = Crates.Day(os.time())
+		local result = CrateService.Apply(profile, crate)
+		CrateService.Announce(player, { result })
+		task.spawn(DataService.Save, player)
+		return true, ""
+	elseif (action == "Buy" or action == "BuyBundle") and crate.Currency == "Robux" then
+		local productId = if action == "Buy" then crate.ProductId elseif crate.Bundle then crate.Bundle.ProductId else 0
+		if productId == 0 then
 			return false, "This case isn't set up yet."
 		end
 		if not CrateService.MayBuyPaid(player) then
 			return false, "Robux cases aren't available for your account. Try a Points case!"
 		end
-		MarketplaceService:PromptProductPurchase(player, crate.ProductId)
+		MarketplaceService:PromptProductPurchase(player, productId)
 		return true, ""
 	end
 	return false, "Bad request."
@@ -143,6 +159,18 @@ function CrateService.Start()
 	end
 	Players.PlayerRemoving:Connect(function(p)
 		lastCall[p] = nil
+	end)
+	-- Point out a waiting free case when they join.
+	DataService.Loaded:Connect(function(player: Player)
+		local profile = DataService.Get(player)
+		if profile and CrateService.FreeReady(profile) then
+			local crate = Crates.Get(Crates.DailyFree)
+			task.delay(6, function()
+				if player.Parent and crate then
+					Remotes.Event("Notify"):FireClient(player, `Your free daily {crate.Name} is ready! Shop (B) > Cases`)
+				end
+			end)
+		end
 	end)
 end
 

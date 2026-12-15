@@ -23,7 +23,7 @@ local inFlight: { [string]: boolean } = {}
 local function processReceipt(receipt): Enum.ProductPurchaseDecision
 	local purchaseId = tostring(receipt.PurchaseId)
 	local pack = CoinProducts.ForProduct(receipt.ProductId)
-	local crate = Crates.ForProduct(receipt.ProductId)
+	local crate, count = Crates.ForProduct(receipt.ProductId)
 	if not pack and not crate then
 		warn(`[PurchaseService] Unknown product {receipt.ProductId}; add it to CoinProducts or Crates.`)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
@@ -64,15 +64,28 @@ local function processReceipt(receipt): Enum.ProductPurchaseDecision
 	else
 		local c = crate :: Crates.Crate
 		if CrateService.MayBuyPaid(player) then
-			local result, undoCrate = CrateService.Apply(profile, c)
-			undo = undoCrate
+			-- One case, or a bundle's: each rolled in turn (bad-luck counts carry from one to the
+			-- next), undone in reverse if the save fails.
+			local results: { Crates.Result } = {}
+			local undos: { () -> () } = {}
+			for _ = 1, count do
+				local result, undoOne = CrateService.Apply(profile, c)
+				table.insert(results, result)
+				table.insert(undos, undoOne)
+			end
+			undo = function()
+				for i = #undos, 1, -1 do
+					undos[i]()
+				end
+			end
 			after = function()
-				CrateService.Announce(player, result)
+				CrateService.Announce(player, results)
 			end
 		else
 			-- The server never prompts restricted players, so this is a purchase made some other
 			-- way: no random item, the case's worth in coins instead.
-			local coins = c.FallbackCoins or 1
+			local paysFor = if count > 1 and c.Bundle then c.Bundle.PaysFor else 1
+			local coins = (c.FallbackCoins or 1) * paysFor
 			warn(`[PurchaseService] {player.Name} bought {c.Id} while paid random items are restricted; granting {coins} coins.`)
 			profile.Coins += coins
 			undo = function()

@@ -67,9 +67,14 @@ def main():
     best_rate = min(r / c for c, r in packs)
 
     cases = []
-    for m in re.finditer(r"\{ Id = \"(\w+)\", Name = \"([^\"]+)\", Slot = \"(\w+)\", Currency = \"(\w+)\", ProductId = \d+, Price = (\d+)([^}]*)\}", crates):
+    for m in re.finditer(r"^\t\{ Id = \"(\w+)\", Name = \"([^\"]+)\", Slot = \"(\w+)\", Currency = \"(\w+)\", ProductId = \d+, Price = (\d+)(.*)$", crates, re.M):
         cid, name, slot, cur, price, rest = m.groups()
+        bundle = re.search(r"Bundle = \{([^}]*)\}", rest)
+        if bundle:
+            rest = rest.replace(bundle.group(0), "")
         extra = dict((k, int(v)) for k, v in re.findall(r"(\w+) = (\d+)", rest))
+        if bundle:
+            extra["Bundle"] = dict((k, int(v)) for k, v in re.findall(r"(\w+) = (\d+)", bundle.group(1)))
         extra.update(re.findall(r'(Weights) = "(\w+)"', rest))
         cases.append({"Id": cid, "Name": name, "Slot": slot, "Currency": cur, "Price": int(price), **extra})
 
@@ -116,6 +121,10 @@ def main():
                 print(f"  a Legendary or better every {1 / top:.1f} opens on average (at most {legend_at})")
             if rates["Mythic"] > 0:
                 print(f"  a Mythic every {1 / rates['Mythic']:.0f} opens on average (no guarantee)")
+        b = case.get("Bundle")
+        if b and b.get("SuggestedRobux"):
+            bshare = ev * b["Count"] * best_rate / b["SuggestedRobux"]
+            print(f"  bundle: {b['Count']} for {b['SuggestedRobux']} R$ = {bshare * 100:.0f}% of its price")
         if cur == "Robux" and not 0.75 <= share <= 0.85:
             print("  ! outside the 75-85% target")
         if cur == "Points" and not 0.9 <= share <= 1.1:

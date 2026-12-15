@@ -28,6 +28,7 @@ export type Profile = {
 	Achievements: { [string]: boolean }, -- unlocked achievement ids (Shared/Achievements)
 	Receipts: { string }, -- recent Developer Product purchase ids, oldest first
 	CratePity: { [string]: { SinceEpic: number, SinceLegendary: number } }, -- case id -> bad-luck counts (Shared/Crates)
+	LastFreeCase: number, -- the UTC day (Crates.Day) the free daily case was last opened
 	SessionLock: { JobId: string, Time: number }?,
 }
 
@@ -45,6 +46,7 @@ local function newProfile(): Profile
 		Achievements = {},
 		Receipts = {},
 		CratePity = {},
+		LastFreeCase = -1,
 	}
 end
 
@@ -112,6 +114,7 @@ function DataService.Replicate(player: Player)
 	player:SetAttribute("OwnedBlasters", HttpService:JSONEncode(p.OwnedBlasters))
 	player:SetAttribute("OwnedSkins", HttpService:JSONEncode(p.OwnedSkins))
 	player:SetAttribute("CratePity", HttpService:JSONEncode(p.CratePity))
+	player:SetAttribute("LastFreeCase", p.LastFreeCase)
 	player:SetAttribute("ProfileLoaded", true)
 end
 

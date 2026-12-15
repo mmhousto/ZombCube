@@ -53,6 +53,14 @@ Four cases (`src/shared/Crates.luau`; rolled on the server in `CrateService.luau
 | Blaster Points Case | 30,000 points | 24 / 5 / 1 / 0 (+ 40 / 30) |
 | Skin Points Case | 150,000 points | 24 / 5 / 1 / 0 (+ 40 / 30) |
 
+- **Shop:** each case card has **View**, which opens the case's screen: its price, the tier odds of the next
+  open, how many opens until the guaranteed Epic and Legendary or better, and **Open**, **Open 10**, **Odds**
+  and **Close**.
+- **10-case bundles** (Robux cases): 10 for the price of 9 (suggested 630 R$ and 3,150 R$), opened at once with
+  at least one Epic or better (bad-luck protection guarantees it). Developer Products: Blaster Bundle
+  `3746131407`, Skin Bundle `3746131287` (`Bundle` in `Crates.luau`); set their prices in the dashboard.
+- **Free daily case:** one Blaster Points Case a day (UTC), from its screen's **Open FREE** button;
+  players are told when they join. `Crates.DailyFree` picks the case.
 - **Mythic** items (Eclipse, Aurora; `CaseOnly` in `Cosmetics.luau`) can't be bought: they only drop from
   Robux cases. Mark new case-only cosmetics `CaseOnly = true` and they join the tier.
 - **Bad-luck protection (Robux cases):** the 10th open in a row without an Epic or better gives one,
