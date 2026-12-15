@@ -11,6 +11,7 @@ local Assets = require(ReplicatedStorage.Shared.Assets)
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local Levels = require(ReplicatedStorage.Shared.Levels)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local BeanCharacter = require(script.Parent.BeanCharacter)
 local DataService = require(script.Parent.DataService)
 local GameState = require(script.Parent.GameState)
 local EnemyService = require(script.Parent.EnemyService)
@@ -82,14 +83,14 @@ end
 
 -- Characters ---------------------------------------------------------------------------
 
--- The current weapon's blaster in the right hand, so other players see it (the first-person one
+-- The current weapon's blaster floating in front of the bean, as in Unity, so other players see it (the first-person one
 -- is client-side). The imported model if there is one (Shared/Assets), else a block.
 local function holdBlaster(player: Player, char: Model)
 	local profile = DataService.Get(player)
 	local blaster = Cosmetics.Get(profile and profile.Blaster or Cosmetics.Default)
 	local tint = if blaster then blaster.Color else Color3.new(1, 1, 1)
 	local pattern = blaster and blaster.Texture
-	local hand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
+	local hand = char:FindFirstChild("HumanoidRootPart")
 	local old = char:FindFirstChild("Blaster")
 	if old then
 		old:Destroy()
@@ -97,7 +98,7 @@ local function holdBlaster(player: Player, char: Model)
 	if not hand or not hand:IsA("BasePart") then
 		return
 	end
-	local grip = hand.CFrame * CFrame.new(0, -hand.Size.Y / 2, 0)
+	local grip = hand.CFrame * BeanCharacter.Grip
 	local model = Assets.Blaster(player:GetAttribute("Weapon") or "Pistol", tint, pattern, blaster)
 	if model then
 		model.Name = "Blaster"
@@ -136,39 +137,19 @@ local function dressCharacter(player: Player, char: Model)
 	local profile = DataService.Get(player)
 	local skin = Cosmetics.Get(profile and profile.Skin or Cosmetics.Default)
 
-	-- The Unity player is a cube-headed capsule in the skin material; here the skin colours the body.
-	-- The avatar's own colours are kept (as attributes) so the Default skin can put them back.
-	local colors = char:FindFirstChildOfClass("BodyColors")
-	local dressed = skin ~= nil and skin.Id ~= Cosmetics.Default
-	if dressed and not colors then
-		colors = Instance.new("BodyColors")
-		colors.Parent = char
-	end
-	if colors then
-		local c: any = colors
-		for _, prop in { "HeadColor3", "TorsoColor3", "LeftArmColor3", "RightArmColor3", "LeftLegColor3", "RightLegColor3" } do
-			if colors:GetAttribute(prop) == nil then
-				colors:SetAttribute(prop, c[prop])
-			end
-			local own = colors:GetAttribute(prop)
-			if dressed and skin then
-				c[prop] = skin.Color
-			elseif typeof(own) == "Color3" then
-				c[prop] = own
-			end
-		end
-	end
-	-- Patterned skins (camo, stripes, ...) cover the body in the pattern.
+	-- The bean (BeanCharacter) in the skin's colour, pattern and finish, like Unity's capsule.
+	local color = if skin then skin.Color else Color3.new(1, 1, 1)
 	local skinPattern = skin and skin.Texture
 	for _, part in char:GetChildren() do
-		if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" and part.Name ~= "Blaster" then
+		if part:IsA("BasePart") and BeanCharacter.SkinParts[part.Name] then
+			part.Color = color
 			Assets.Pattern(part, skinPattern, 1)
 			Assets.Finish(part, skin)
 		end
 	end
-	local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
-	if torso and torso:IsA("BasePart") then
-		Assets.Sparkle(torso, skin ~= nil and skin.Sparkle == true, skin and skin.Color)
+	local body = char:FindFirstChild("Body") or char:FindFirstChild("Bean")
+	if body and body:IsA("BasePart") then
+		Assets.Sparkle(body, skin ~= nil and skin.Sparkle == true, skin and skin.Color)
 	end
 
 	holdBlaster(player, char)
@@ -522,6 +503,7 @@ function GameService.Start()
 	Players.CharacterAutoLoads = false
 	MapService.CleanWorkspace() -- before anyone spawns: leftover imports in Workspace would fall
 	StarterPlayer.CameraMode = Enum.CameraMode.LockFirstPerson
+	BeanCharacter.Install() -- everyone plays as the Unity bean, not their avatar
 	StarterPlayer.CharacterWalkSpeed = Config.Player.WalkSpeed
 	StarterPlayer.CharacterUseJumpPower = false
 	StarterPlayer.CharacterJumpHeight = Config.Player.JumpHeight
