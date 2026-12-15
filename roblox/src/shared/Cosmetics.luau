@@ -73,8 +73,8 @@ local Cosmetics: { Cosmetic } = {
 	{ Id = "camo_arctic", Name = "Arctic Camo", Currency = "Coins", BlasterPrice = 5, SkinPrice = 25, Color = Color3.new(1, 1, 1) },
 	{ Id = "camo_neon", Name = "Neon Camo", Currency = "Coins", BlasterPrice = 7, SkinPrice = 35, Color = Color3.new(1, 1, 1) },
 	-- Mythic: case only.
-	{ Id = "eclipse", Name = "Eclipse", Currency = "Coins", BlasterPrice = 100, SkinPrice = 500, Color = Color3.fromRGB(40, 20, 60), Material = Enum.Material.Foil, Reflectance = 0.2, Sparkle = true, Animate = "Shift", Colors = { Color3.fromRGB(25, 10, 45), Color3.fromRGB(120, 40, 200), Color3.fromRGB(255, 190, 60), Color3.fromRGB(120, 40, 200) }, CaseOnly = true }, -- dark violet metal flaring gold
-	{ Id = "aurora", Name = "Aurora", Currency = "Coins", BlasterPrice = 100, SkinPrice = 500, Color = Color3.fromRGB(40, 255, 170), Energy = true, Sparkle = true, Animate = "Shift", Colors = { Color3.fromRGB(40, 255, 170), Color3.fromRGB(30, 160, 255), Color3.fromRGB(170, 60, 255), Color3.fromRGB(255, 80, 180) }, CaseOnly = true }, -- northern lights energy
+	{ Id = "eclipse", Name = "Eclipse", Currency = "Coins", BlasterPrice = 100, SkinPrice = 500, Color = Color3.fromRGB(90, 30, 160), Material = Enum.Material.CrackedLava, Reflectance = 0, Animate = "Shift", Colors = { Color3.fromRGB(70, 20, 140), Color3.fromRGB(150, 40, 220), Color3.fromRGB(255, 170, 40), Color3.fromRGB(150, 40, 220) }, CaseOnly = true }, -- cracked lava rock (no other item uses it), its glow shifting violet to gold
+	{ Id = "aurora", Name = "Aurora", Currency = "Coins", BlasterPrice = 100, SkinPrice = 500, Color = Color3.fromRGB(40, 255, 170), Material = Enum.Material.ForceField, Reflectance = 0, Animate = "Shift", Colors = { Color3.fromRGB(40, 255, 170), Color3.fromRGB(30, 160, 255), Color3.fromRGB(170, 60, 255), Color3.fromRGB(255, 80, 180) }, CaseOnly = true }, -- see-through shimmering force field (no other item uses it) flowing through the aurora colours
 }
 
 -- Shop order: points items, then coins items, each cheapest first (skin price, then blaster
