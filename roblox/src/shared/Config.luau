@@ -121,6 +121,11 @@ Config.Powerups = {
 	FlashAfter = 25, -- FlashingDestroy.flashStartTime
 }
 
+-- Players per server. Roblox sets this from the place's settings (Studio: Game Settings > Places >
+-- Max Players, or the Creator Dashboard's place configuration), not from code: the server warns
+-- at start if they differ. Waves and the boss scale with the player count.
+Config.MaxPlayers = 8
+
 -- Waves (Spawner.cs)
 Config.Waves = {
 	CountdownSeconds = 5,

@@ -581,6 +581,11 @@ function GameService.Start()
 	for _, p in Players:GetPlayers() do
 		task.spawn(onPlayerAdded, p)
 	end
+
+	-- The server size is a place setting; flag one that doesn't match the game's.
+	if Players.MaxPlayers ~= Config.MaxPlayers then
+		warn(`[GameService] This place allows {Players.MaxPlayers} players per server; ZombCube is made for {Config.MaxPlayers}. Set Max Players to {Config.MaxPlayers} in Game Settings > Places (or the Creator Dashboard).`)
+	end
 end
 
 return GameService

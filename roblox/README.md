@@ -13,6 +13,8 @@ server owns the game state, and players' clients only send what they want to do.
 2. From this folder run `rojo serve`, open a new Baseplate in Studio, and click **Connect** in the Rojo plugin.
 3. Delete the Baseplate part and the default SpawnLocation (the game builds its own map).
 4. **Game Settings → Security → Enable Studio Access to API Services** (to test saving), then Play.
+5. **Game Settings → Places → Max Players: 8** (or the place's configuration in the Creator Dashboard).
+   Lobbies are 8 players (`Config.MaxPlayers`); the server warns in Output if the setting differs.
 
 `rojo serve` live-syncs code only. Live sync can't create MeshParts (their meshes come out empty), so the
 level maps and imported models are **not** in `default.project.json`. Put them into the place once by hand:
