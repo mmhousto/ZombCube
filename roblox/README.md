@@ -127,7 +127,7 @@ The first-person blasters play their Unity Animator clips (fire, reload, out of 
   `Config.Coop.Chill = false` for Hardcore. Score is per player, as in Party mode.
 - **Points are banked (and saved) at the end of every wave**, and when you leave (in Unity, at game over only).
   The in-game score doesn't change; spending already-banked points in game takes them back out of the bank.
-- **Power-ups:** at most 5 drops wait on the map at once (`Config.Powerups.MaxOnMap`), and speed boosts top out
+- **Power-ups:** at most 10 drops wait on the map at once (`Config.Powerups.MaxOnMap`), and speed boosts top out
   at 3x speed (`Config.Player.MaxWalkSpeed`; Unity allowed 4x).
 - Other players show Roblox's own name and health bar above their bean (health always shown).
 - **After a boss dies** the game just carries on (Unity asked whether to keep playing). Bosses come on wave 50,

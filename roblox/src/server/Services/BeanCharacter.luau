@@ -68,6 +68,8 @@ local function build(): Model
 	-- Roblox's own name and health bar over other players, the health bar always shown.
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
 	hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOn
+	-- The Head is inside the bean's own parts: with occlusion on, the bean hides its own name.
+	hum.NameOcclusion = Enum.NameOcclusion.NoOcclusion
 	hum.BreakJointsOnDeath = false
 	-- The Roblox camera sits 1.5 studs above a 2-stud root; Unity's was EYE above the centre.
 	hum.CameraOffset = Vector3.new(0, EYE - 1.5, 0)

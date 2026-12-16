@@ -121,7 +121,7 @@ Config.Powerups = {
 	PickupHeight = 2, -- spawned at y = 2
 	Lifetime = 30, -- FlashingDestroy.destroyTime
 	FlashAfter = 25, -- FlashingDestroy.flashStartTime
-	MaxOnMap = 5, -- a Roblox limit: no new drops while this many are waiting to be picked up
+	MaxOnMap = 10, -- a Roblox limit: no new drops while this many are waiting to be picked up
 }
 
 -- Players per server. Roblox sets this from the place's settings (Studio: Game Settings > Places >

@@ -82,6 +82,8 @@ local function pickSpawn(points: { Vector3 }): Vector3
 	return farthest
 end
 
+local NAME_DISTANCE = 250 -- studs: how far away other players' names and health show
+
 -- Characters ---------------------------------------------------------------------------
 
 -- The current weapon's blaster floating in front of the bean, as in Unity, so other players see it (the first-person one
@@ -442,6 +444,9 @@ end
 
 local function onPlayerAdded(player: Player)
 	player.CameraMode = Enum.CameraMode.LockFirstPerson
+	-- A player who joined before Start set StarterPlayer's distances (Studio) gets them here.
+	player.NameDisplayDistance = NAME_DISTANCE
+	player.HealthDisplayDistance = NAME_DISTANCE
 	-- Someone joined: nobody already playing this game is playing it alone any more.
 	for other, run in GameState.Runs do
 		if other ~= player then
@@ -496,6 +501,9 @@ function GameService.Start()
 	MapService.CleanWorkspace() -- before anyone spawns: leftover imports in Workspace would fall
 	StarterPlayer.CameraMode = Enum.CameraMode.LockFirstPerson
 	BeanCharacter.Install() -- everyone plays as the Unity bean, not their avatar
+	-- Roblox's name and health bar over other players: farther than its 100-stud default.
+	StarterPlayer.NameDisplayDistance = NAME_DISTANCE
+	StarterPlayer.HealthDisplayDistance = NAME_DISTANCE
 	StarterPlayer.CharacterWalkSpeed = Config.Player.WalkSpeed
 	StarterPlayer.CharacterUseJumpPower = false
 	StarterPlayer.CharacterJumpHeight = Config.Player.JumpHeight
