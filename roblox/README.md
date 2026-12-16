@@ -125,7 +125,11 @@ The first-person blasters play their Unity Animator clips (fire, reload, out of 
 - **Multiplayer instead of solo / couch co-op / Party.** Everyone on a server plays one game. Chill co-op
   rules by default (downed players come back next wave; the game ends when everyone is down); set
   `Config.Coop.Chill = false` for Hardcore. Score is per player, as in Party mode.
-- **Leaving banks your points** so far (in Unity, points are banked at game over only).
+- **Points are banked (and saved) at the end of every wave**, and when you leave (in Unity, at game over only).
+  The in-game score doesn't change; spending already-banked points in game takes them back out of the bank.
+- **Power-ups:** at most 5 drops wait on the map at once (`Config.Powerups.MaxOnMap`), and speed boosts top out
+  at double speed (`Config.Player.MaxWalkSpeed`; Unity allowed 4x).
+- **Name tags** show each other player's name and health above them, through walls.
 - **After a boss dies** the game just carries on (Unity asked whether to keep playing). Bosses come on wave 50,
   then every 10 waves up to 100 (as in Unity), then every 5 waves after that (Unity had none past 100).
   A boss still alive when the next boss wave comes stays, so several can be up at once: each gets its own

@@ -63,6 +63,9 @@ local function build(): Model
 	hum.HipHeight = HEIGHT / 2 - ROOT_SIZE.Y / 2
 	-- No neck joint on a bean: don't let its absence kill the player.
 	hum.RequiresNeck = false
+	-- Names and health show on the game's own tags (client NameplateController), not Roblox's.
+	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	hum.BreakJointsOnDeath = false
 	-- The Roblox camera sits 1.5 studs above a 2-stud root; Unity's was EYE above the centre.
 	hum.CameraOffset = Vector3.new(0, EYE - 1.5, 0)

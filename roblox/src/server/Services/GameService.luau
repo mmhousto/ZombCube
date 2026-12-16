@@ -287,6 +287,10 @@ local function nextWave(token: number)
 	cubesToSpawn += cubesToSpawn // round
 	GameState.Wave += 1
 	GameState.SetGlobal("Wave", GameState.Wave)
+	-- Each wave's points go into the bank (and are saved) as it ends.
+	for player in GameState.Runs do
+		GameState.BankWave(player)
+	end
 	if round > 5 then
 		armorChance += W.ArmorChancePerWave
 	end

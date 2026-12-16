@@ -28,7 +28,7 @@ Config.Orange = Color3.new(1, 0.64705884, 0)
 Config.Player = {
 	MaxHealth = 100,
 	WalkSpeed = U(20), -- playerSpeed = 20
-	MaxWalkSpeed = U(80), -- Mathf.Clamp(speed, 20, 80)
+	MaxWalkSpeed = U(40), -- Unity clamped at 80 (4 speed boosts); here one boost is the most (double speed)
 	JumpHeight = U(2), -- jumpHeight = 2
 	Gravity = U(20), -- gravityValue = -20 (player gravity; used as Workspace.Gravity)
 	InteractHoldSeconds = 0.15, -- ChargeHoldTime
@@ -121,6 +121,7 @@ Config.Powerups = {
 	PickupHeight = 2, -- spawned at y = 2
 	Lifetime = 30, -- FlashingDestroy.destroyTime
 	FlashAfter = 25, -- FlashingDestroy.flashStartTime
+	MaxOnMap = 5, -- a Roblox limit: no new drops while this many are waiting to be picked up
 }
 
 -- Players per server. Roblox sets this from the place's settings (Studio: Game Settings > Places >

@@ -315,7 +315,7 @@ end
 
 -- Projectile.SpawnPowerup: called when a player's projectile destroys a cube.
 function PickupService.MaybeDrop(position: Vector3)
-	if math.random() > Config.Projectile.PowerupDropChance then
+	if math.random() > Config.Projectile.PowerupDropChance or #drops >= Config.Powerups.MaxOnMap then
 		return
 	end
 	local kinds = Config.Powerups.Kinds

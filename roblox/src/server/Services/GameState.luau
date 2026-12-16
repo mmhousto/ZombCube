@@ -14,6 +14,8 @@ export type WeaponState = { Owned: boolean, Clip: number, Reserve: number, Reloa
 
 export type Run = {
 	Points: number, -- this game's score; spent on health packs and weapons
+	Banked: number, -- how much of Points is already in the profile (banked at each wave's end)
+	BankedShots: number, -- likewise ShotsFired
 	Down: boolean,
 	Weapons: { [string]: WeaponState },
 	Slots: { string }, -- bought weapons, in slot order (Config.WeaponSlots at most; the Pistol is not one)
@@ -104,6 +106,8 @@ function GameState.NewRun(player: Player): Run
 	end
 	local run: Run = {
 		Points = 0,
+		Banked = 0,
+		BankedShots = 0,
 		Down = false,
 		Weapons = weapons,
 		Slots = {},
@@ -164,6 +168,19 @@ function GameState.SpendPoints(player: Player, amount: number): boolean
 	if not run or run.Points < amount then
 		return false
 	end
+	-- Points already banked (BankWave) come back out of the profile, so they can't be spent twice:
+	-- here and in the store. If the store has had them, the purchase is refused.
+	local unbanked = run.Points - run.Banked
+	if amount > unbanked then
+		local fromBank = amount - unbanked
+		local profile = DataService.Get(player)
+		if not profile or profile.Points < fromBank then
+			return false
+		end
+		profile.Points -= fromBank
+		run.Banked -= fromBank
+		DataService.Replicate(player)
+	end
 	run.Points -= amount
 	player:SetAttribute("Score", run.Points)
 	return true
@@ -205,6 +222,28 @@ function GameState.DamagePlayer(player: Player, amount: number)
 	end
 end
 
+-- Moves the score earned since the last bank into the profile (the store's points) and saves:
+-- at the end of each wave, so a crash or a lost connection loses at most one wave's points.
+-- The score shown in the game doesn't change.
+function GameState.BankWave(player: Player)
+	local run = GameState.Runs[player]
+	local profile = DataService.Get(player)
+	if not run or not profile or GameState.DevGame then
+		return
+	end
+	local points = run.Points - run.Banked
+	local shots = run.ShotsFired - run.BankedShots
+	if points <= 0 and shots <= 0 then
+		return
+	end
+	profile.Points += math.max(0, points)
+	profile.Stats.ProjectilesFired += math.max(0, shots)
+	run.Banked = run.Points
+	run.BankedShots = run.ShotsFired
+	DataService.Replicate(player)
+	task.spawn(DataService.Save, player)
+end
+
 -- Banks this game's score and records the wave (PlayerManager.SaveDataEndGame).
 function GameState.BankRun(player: Player, skipSave: boolean?)
 	local run = GameState.Runs[player]
@@ -216,10 +255,13 @@ function GameState.BankRun(player: Player, skipSave: boolean?)
 		-- A Studio test game (waves skipped, god mode, ...): keep it out of the saved profile.
 		run.Points = 0
 		run.ShotsFired = 0
+		run.Banked = 0
+		run.BankedShots = 0
 		return
 	end
-	profile.Points += run.Points
-	profile.Stats.ProjectilesFired += run.ShotsFired
+	-- What the waves haven't banked yet (BankWave).
+	profile.Points += math.max(0, run.Points - run.Banked)
+	profile.Stats.ProjectilesFired += math.max(0, run.ShotsFired - run.BankedShots)
 	-- Solo only if they were alone for the whole game; otherwise this game's co-op mode.
 	local solo = run.Alone and #Players:GetPlayers() <= 1
 	local mode = if solo then "Solo" elseif GameState.Chill then "CoopChill" else "Coop"
@@ -229,6 +271,8 @@ function GameState.BankRun(player: Player, skipSave: boolean?)
 	StatsService.GameEnded(player, key, improved, solo)
 	run.Points = 0
 	run.ShotsFired = 0
+	run.Banked = 0
+	run.BankedShots = 0
 	DataService.Replicate(player)
 	if not skipSave then
 		task.spawn(DataService.Save, player)
