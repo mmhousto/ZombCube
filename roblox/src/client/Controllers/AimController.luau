@@ -1,6 +1,6 @@
 --!strict
--- Sniper aim down sights (a Roblox addition): hold the right mouse button, click the right stick
--- (a toggle) or tap the Aim touch button (a toggle; it only shows with the Sniper in hand). The
+-- Sniper aim down sights (a Roblox addition): click the right mouse button, click the right stick
+-- or tap the Aim touch button (it only shows with the Sniper in hand); each toggles it. The
 -- camera zooms in behind a scope, the first-person blaster hides and the mouse turns slower to
 -- match the zoom. Moving and jumping work as usual. Only the camera changes: shots still go where
 -- the screen's centre points, and the server checks them as always.
@@ -74,20 +74,14 @@ function AimController.Start()
 		line.Parent = ring
 	end
 
-	local wantAim = false -- held (mouse) or toggled (stick click, touch)
+	local wantAim = false -- toggled on and off
 
-	-- PC: hold the right mouse button. Console: click the right stick to toggle.
-	ContextActionService:BindAction("ZC_Aim", function(_, state, input)
+	-- PC: click the right mouse button. Console: click the right stick.
+	ContextActionService:BindAction("ZC_Aim", function(_, state)
 		if not holdingSniper() then
 			return Enum.ContextActionResult.Pass
 		end
-		if input.UserInputType == Enum.UserInputType.MouseButton2 then
-			if state == Enum.UserInputState.Begin then
-				wantAim = true
-			elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
-				wantAim = false
-			end
-		elseif state == Enum.UserInputState.Begin then
+		if state == Enum.UserInputState.Begin then
 			wantAim = not wantAim
 		end
 		return Enum.ContextActionResult.Sink

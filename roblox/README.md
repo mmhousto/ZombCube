@@ -106,7 +106,7 @@ Hold left mouse to fire (every weapon fires while held, like Unity), **R** reloa
 0.75 s to open the weapon wheel (click a slot, press the D-pad toward it, or point the left stick and
 press **A**; **Q** again closes it). You carry the starting Pistol and up to three bought weapons
 (`Config.WeaponSlots`; grenades don't count and aren't on the wheel): buying a fourth replaces the one in
-hand, or the first if the Pistol is in hand. The Pistol is never replaced. With the Sniper, hold the **right mouse button** to aim down its scope (gamepad: click the **right stick**; touch: the **Aim** button, shown only with the Sniper; both toggle), still moving and jumping. Hold **G** to cook a grenade and release to throw, hold **E** at a health pack or weapon to buy,
+hand, or the first if the Pistol is in hand. The Pistol is never replaced. With the Sniper, click the **right mouse button** to aim down its scope and again to stop (gamepad: click the **right stick**; touch: the **Aim** button, shown only with the Sniper), still moving and jumping. Hold **G** to cook a grenade and release to throw, hold **E** at a health pack or weapon to buy,
 **B** for the store, **M** for Settings (music and effects volume, Invite Friends). While you're down you
 spectate a teammate who is still up: click (R1 / A, or the Next touch button) for the next one. The **Invite**
 button (or **I**) opens Roblox's friend invite. Gamepad and touch buttons are bound too.
