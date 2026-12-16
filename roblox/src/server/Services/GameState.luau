@@ -94,7 +94,8 @@ function GameState.Sync(player: Player)
 	player:SetAttribute("TripleShotUntil", if run.TripleShotUntil > os.clock() then now + (run.TripleShotUntil - os.clock()) else 0)
 end
 
-function GameState.NewRun(player: Player): Run
+-- The starting loadout: only the Pistol owned, every weapon's ammo as new.
+local function startingWeapons(): { [string]: WeaponState }
 	local weapons: { [string]: WeaponState } = {}
 	for _, id in Config.WeaponOrder do
 		local def = Config.Weapons[id]
@@ -104,6 +105,30 @@ function GameState.NewRun(player: Player): Run
 			Reserve = def.StartReserve or 0,
 		}
 	end
+	return weapons
+end
+
+-- Going down costs the loadout: bought weapons, grenades and running power-ups are lost, and the
+-- player comes back with the starting Pistol. The score (points) is kept, to buy weapons again.
+function GameState.ResetLoadout(player: Player)
+	local run = GameState.Runs[player]
+	if not run then
+		return
+	end
+	run.Weapons = startingWeapons()
+	run.Slots = {}
+	run.Current = "Pistol"
+	run.Grenades = Config.Grenade.StartCount
+	run.Reloading = false
+	run.FireRateDivisor = 1
+	run.FullAutoEnds = {}
+	run.SpeedEnds = {}
+	run.TripleShotUntil = 0
+	GameState.Sync(player)
+end
+
+function GameState.NewRun(player: Player): Run
+	local weapons = startingWeapons()
 	local run: Run = {
 		Points = 0,
 		Banked = 0,

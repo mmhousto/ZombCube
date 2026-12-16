@@ -148,6 +148,7 @@ local function onDown(player: Player)
 		return
 	end
 	run.Down = true
+	GameState.ResetLoadout(player) -- back with the Pistol; points are kept
 	GameState.Sync(player)
 	-- Hardcore co-op: anyone down ends the game. Chill: only when everyone is down.
 	if not GameState.Chill or #GameState.ActivePlayers() == 0 then

@@ -283,10 +283,11 @@ local function collect(player: Player, run: GameState.Run, kind: string)
 		local ends = now + duration
 		table.insert(run.FullAutoEnds, ends)
 		task.delay(duration, function()
-			run.FireRateDivisor = math.max(1, run.FireRateDivisor / 2)
+			-- Not if going down already took it (GameState.ResetLoadout): that would halve a later one.
 			local i = table.find(run.FullAutoEnds, ends)
 			if i then
 				table.remove(run.FullAutoEnds, i)
+				run.FireRateDivisor = math.max(1, run.FireRateDivisor / 2)
 			end
 			GameState.Sync(player)
 		end)
