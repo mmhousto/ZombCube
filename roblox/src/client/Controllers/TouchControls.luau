@@ -52,8 +52,9 @@ local function refresh()
 	end
 end
 
--- A round button at `position` (its centre) calling handler(name, state).
-function TouchControls.Bind(name: string, title: string, position: UDim2, size: number, handler: Handler)
+-- A round button at `position` (its centre) calling handler(name, state). Returns the button
+-- (to hide it when it doesn't apply).
+function TouchControls.Bind(name: string, title: string, position: UDim2, size: number, handler: Handler): TextButton
 	local g = ensureGui()
 	local b = Instance.new("TextButton")
 	b.Name = name
@@ -105,6 +106,7 @@ function TouchControls.Bind(name: string, title: string, position: UDim2, size: 
 		end)
 	end)
 	refresh()
+	return b
 end
 
 function TouchControls.SetForced(on: boolean)

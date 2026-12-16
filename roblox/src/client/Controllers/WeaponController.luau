@@ -3,6 +3,7 @@
 --   Fire: hold left mouse / gamepad R2 / the touch button (every weapon fires while held)
 --   Reload: R / B     Grenade: hold G / L2, release to throw
 --   Swap: 1-4, scroll wheel, tap Q / gamepad Y; hold Q / Y for 0.75 s for the weapon wheel
+--   Sniper aim: right mouse / right stick click / the Aim touch button (AimController)
 --   (the Pistol and up to Config.WeaponSlots bought weapons, in slot order: OwnedWeapons)
 -- Only intents go to the server; it decides what actually happens.
 
@@ -315,7 +316,7 @@ function WeaponController.Start()
 		if vm then
 			local cam = workspace.CurrentCamera
 			vm.Parent = cam
-			local hidden = not inPlay() or player.Character == nil
+			local hidden = not inPlay() or player.Character == nil or WeaponController.Aiming -- behind the scope
 			if hidden ~= viewmodelHidden then
 				viewmodelHidden = hidden
 				setHidden(vm, hidden)
@@ -333,5 +334,6 @@ function WeaponController.Start()
 end
 
 WeaponController.MenuOpen = false
+WeaponController.Aiming = false -- looking through the Sniper's scope (set by AimController)
 
 return WeaponController

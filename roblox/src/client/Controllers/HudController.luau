@@ -243,7 +243,7 @@ function HudController.Start()
 			modeLabel.Text = `This game: {if global("Chill") == false then "Hard" else "Chill"}. Next game:`
 				.. (if vote then ` (you voted {vote})` else "")
 		end
-		crosshair.Visible = not over.Visible and not WeaponController.MenuOpen
+		crosshair.Visible = not over.Visible and not WeaponController.MenuOpen and not WeaponController.Aiming
 	end)
 end
 

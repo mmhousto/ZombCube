@@ -30,6 +30,7 @@ end)
 
 require(Controllers.ProjectileRenderer).Start()
 require(Controllers.WeaponController).Start()
+require(Controllers.AimController).Start()
 require(Controllers.HudController).Start()
 require(Controllers.MinimapController).Start()
 require(Controllers.ShopController).Start()
