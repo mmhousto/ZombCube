@@ -614,6 +614,25 @@ function GameService.Start()
 		end
 	end)
 
+	-- Roblox's Reset Character button (the client hands it to the server): the player goes down,
+	-- as if killed. Only in play, only while up, at most once a second.
+	local lastReset: { [Player]: number } = {}
+	Players.PlayerRemoving:Connect(function(player)
+		lastReset[player] = nil
+	end)
+	Remotes.Event("Reset").OnServerEvent:Connect(function(player)
+		local now = os.clock()
+		if now - (lastReset[player] or -math.huge) < 1 then
+			return
+		end
+		lastReset[player] = now
+		local run = GameState.Runs[player]
+		local hum = GameState.Humanoid(player)
+		if (GameState.Phase == "Playing" or GameState.Phase == "Countdown") and run and not run.Down and hum and hum.Health > 0 then
+			hum.Health = 0 -- Died -> onDown
+		end
+	end)
+
 	Remotes.Event("VoteLevel").OnServerEvent:Connect(function(player, id)
 		if GameState.Phase == "GameOver" and type(id) == "string" and Levels.Get(id) then
 			levelVotes[player] = id

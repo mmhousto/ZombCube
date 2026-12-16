@@ -28,6 +28,22 @@ task.spawn(function()
 	end
 end)
 
+-- Roblox's Reset Character button: the server puts the player down (it owns health), instead of
+-- the default reset, which kills the character only on this client.
+task.spawn(function()
+	local Remotes = require(ReplicatedStorage.Shared.Remotes)
+	local reset = Instance.new("BindableEvent")
+	reset.Event:Connect(function()
+		Remotes.Event("Reset"):FireServer()
+	end)
+	for _ = 1, 20 do
+		if pcall(StarterGui.SetCore, StarterGui, "ResetButtonCallback", reset) then
+			return
+		end
+		task.wait(0.5)
+	end
+end)
+
 require(Controllers.ProjectileRenderer).Start()
 require(Controllers.WeaponController).Start()
 require(Controllers.AimController).Start()

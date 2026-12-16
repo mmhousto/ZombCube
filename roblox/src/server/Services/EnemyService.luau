@@ -8,7 +8,7 @@
 -- route to the player (a "safe spot") does it take shortcuts, hopping onto ledges up to about its
 -- height and climbing anything taller. It never climbs a part with the attribute NoClimb (the
 -- levels' outer walls, see Levels/Imported.luau), except on levels with ClimbOuterWalls (the
--- Arena) toward a player standing up on one. On levels with ClimbWalls (the Arena, whose
+-- Arena) toward a player standing up on one, all the way to the top. On levels with ClimbWalls (the Arena, whose
 -- doorways are too narrow for the cubes) it skips routes and goes straight over any wall. A cube
 -- that stays in one spot too long (caught on something) takes shortcuts for a while, too. It only
 -- climbs a wall it can get over (not one up to the ceiling or too tall); meeting one it can't, it
@@ -826,7 +826,9 @@ local function wallAhead(root: BasePart, y: number, dir: Vector3, look: number):
 end
 
 -- Whether a cube may not climb this part: a NoClimb (outer) wall, unless the level lets cubes climb
--- those toward a player standing well above the cube (up on the wall).
+-- those toward a player standing well above the cube (up on the wall). Once climbing, it keeps on
+-- while the player is still above its bottom, so it gets all the way up (near the top the player
+-- is no longer well above it).
 local function noClimb(enemy: Enemy, wall: Instance): boolean
 	if wall:GetAttribute("NoClimb") ~= true then
 		return false
@@ -835,7 +837,9 @@ local function noClimb(enemy: Enemy, wall: Instance): boolean
 		return true
 	end
 	local goal = enemy.Goal
-	return not (goal and goal.Y > enemy.Root.Position.Y + enemy.Root.Size.Y)
+	local root = enemy.Root
+	local above = if enemy.Climbing then -root.Size.Y else root.Size.Y
+	return not (goal and goal.Y > root.Position.Y + above)
 end
 
 -- How far up the top of whatever is just ahead (at `ahead`) is, from `bottom`; nil if there's

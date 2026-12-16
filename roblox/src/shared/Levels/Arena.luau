@@ -29,7 +29,8 @@ local Arena = {
 	Lighting = { Ambient = Color3.fromRGB(120, 120, 130), Brightness = 2, ClockTime = 14 },
 	ClimbWalls = true, -- the cubes are too big for its doorways
 	ClimbOuterWalls = true, -- after a player who got up on them
-	OuterWallsOutOfBounds = true, -- the cubes can't always get to the top: no camping up there
+	-- OuterWallsOutOfBounds = true would send players standing on the outer walls back to a spawn;
+	-- off now that the cubes climb all the way up after them.
 }
 
 -- Unity-unit bounds of the playable area (all spawn points lie inside it).
