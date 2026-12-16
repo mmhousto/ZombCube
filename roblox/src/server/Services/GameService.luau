@@ -197,6 +197,80 @@ local function spawnCharacter(player: Player)
 	dressCharacter(player, char)
 end
 
+-- Out of bounds ---------------------------------------------------------------------------
+-- Falling out of the level puts a player down (like any death: Pistol only, back next wave).
+-- On levels with OuterWallsOutOfBounds, standing on top of an outer wall for a moment sends the
+-- player back to the nearest player spawn.
+
+local WALL_GRACE = 1.5 -- seconds up on an outer wall before being sent back
+local onWallSince: { [Player]: number } = {}
+
+local function nearestSpawn(from: Vector3): Vector3?
+	local best: Vector3? = nil
+	for _, p in MapService.PlayerSpawns() do
+		if not best or (p - from).Magnitude < (best - from).Magnitude then
+			best = p
+		end
+	end
+	return best
+end
+
+local function checkBounds()
+	if GameState.Phase ~= "Playing" and GameState.Phase ~= "Countdown" then
+		table.clear(onWallSince)
+		return
+	end
+	local level = Levels.Get(GameState.LevelId)
+	local map = GameState.MapRoot
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = if map then { map } else {}
+	local now = os.clock()
+	for player, run in GameState.Runs do
+		local hum = GameState.Humanoid(player)
+		local root = GameState.RootPart(player)
+		if run.Down or not hum or not root then
+			onWallSince[player] = nil
+			continue
+		end
+		if root.Position.Y < EnemyService.FallHeight() then
+			onWallSince[player] = nil
+			if GameState.God[player] then
+				local spawn = nearestSpawn(root.Position)
+				if spawn then
+					(player.Character :: Model):PivotTo(CFrame.new(spawn + Vector3.new(0, 4, 0)))
+				end
+			else
+				hum.Health = 0 -- Died -> onDown
+			end
+			continue
+		end
+		local onWall = false
+		if level and level.OuterWallsOutOfBounds and map then
+			local down = workspace:Raycast(root.Position, Vector3.new(0, -(root.Size.Y / 2 + hum.HipHeight + 1.5), 0), params)
+			onWall = down ~= nil and down.Normal.Y > 0.7 and down.Instance:GetAttribute("NoClimb") == true
+			-- Up on top, well above the ground (a thick floor slab reaching the edge is NoClimb too).
+			local spawn = if onWall then nearestSpawn(root.Position) else nil
+			if down and spawn and down.Position.Y < spawn.Y + Config.U(5) then
+				onWall = false
+			end
+		end
+		if not onWall then
+			onWallSince[player] = nil
+		elseif not onWallSince[player] then
+			onWallSince[player] = now
+		elseif now - (onWallSince[player] :: number) >= WALL_GRACE then
+			onWallSince[player] = nil
+			local spawn = nearestSpawn(root.Position)
+			if spawn then
+				(player.Character :: Model):PivotTo(CFrame.new(spawn + Vector3.new(0, 4, 0)))
+				root.AssemblyLinearVelocity = Vector3.zero
+				Remotes.Event("Notify"):FireClient(player, "Out of bounds!")
+			end
+		end
+	end
+end
+
 -- Waves (Spawner.cs) ---------------------------------------------------------------------
 
 -- Cubes that fall out of the level come back like a new spawn.
@@ -470,6 +544,7 @@ local function onPlayerRemoving(player: Player)
 	-- Points earned so far were banked by DataService.BeforeRelease (see GameService.Start).
 	GameState.Runs[player] = nil
 	slots[player] = nil
+	onWallSince[player] = nil
 	levelVotes[player] = nil
 	modeVotes[player] = nil
 	task.defer(function()
@@ -548,6 +623,13 @@ function GameService.Start()
 		if GameState.Phase == "GameOver" and type(chill) == "boolean" then
 			modeVotes[player] = chill
 			player:SetAttribute("ModeVote", if chill then "Chill" else "Hard")
+		end
+	end)
+
+	task.spawn(function()
+		while true do
+			task.wait(0.2)
+			checkBounds()
 		end
 	end)
 

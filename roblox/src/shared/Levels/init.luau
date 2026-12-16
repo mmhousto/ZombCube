@@ -22,6 +22,9 @@ export type Level = {
 	-- The cubes may climb the outer (NoClimb) walls too, toward a player standing higher up (on
 	-- top of them); never toward one on the ground, so they don't wander out of the level.
 	ClimbOuterWalls: boolean?,
+	-- Standing on top of an outer (NoClimb) wall is out of bounds: a player up there is sent back
+	-- to a spawn point (a safe spot the cubes can't reach).
+	OuterWallsOutOfBounds: boolean?,
 }
 
 local Levels = {}

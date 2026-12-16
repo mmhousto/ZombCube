@@ -105,6 +105,9 @@ local function fallHeight(): number
 	return fallY
 end
 
+-- The height below which something has fallen out of the current level.
+EnemyService.FallHeight = fallHeight
+
 local bossDied = Instance.new("BindableEvent")
 EnemyService.BossDied = bossDied.Event -- (killer: Player?)
 local bossSpawned = Instance.new("BindableEvent")

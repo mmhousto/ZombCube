@@ -127,6 +127,8 @@ The first-person blasters play their Unity Animator clips (fire, reload, out of 
   `Config.Coop.Chill = false` for Hardcore. Score is per player, as in Party mode.
 - **Going down costs your loadout:** you come back with only the starting Pistol (bought weapons, grenades and
   running power-ups are lost), but keep your points to buy weapons again.
+- **Falling out of the level puts you down.** In the Arena, standing on top of the outer walls (a spot the cubes
+  can't always reach) is out of bounds: after 1.5 s you're sent back to the nearest spawn.
 - **Points are banked (and saved) at the end of every wave**, and when you leave (in Unity, at game over only).
   The in-game score doesn't change; spending already-banked points in game takes them back out of the bank.
 - **Power-ups:** at most 10 drops wait on the map at once (`Config.Powerups.MaxOnMap`), and speed boosts top out
