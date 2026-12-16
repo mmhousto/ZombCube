@@ -51,9 +51,7 @@ local function build(): Model
 		weld(root, p, model)
 	end
 
-	-- Tall enough that its top is the bean's top: Roblox puts the name and health bar just above
-	-- the Head, so they sit above the bean rather than inside it. Its centre stays at eye height.
-	local head = part("Head", Vector3.new(1, 2 * (HEIGHT / 2 - EYE), 1), centre * CFrame.new(0, EYE, 0))
+	local head = part("Head", Vector3.one, centre * CFrame.new(0, EYE, 0))
 	head.Transparency = 1
 	head.CanQuery = false
 	head.CanTouch = false
@@ -66,10 +64,10 @@ local function build(): Model
 	-- No neck joint on a bean: don't let its absence kill the player.
 	hum.RequiresNeck = false
 	-- Roblox's own name and health bar over other players, the health bar always shown.
-	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
-	hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOn
-	-- The Head is inside the bean's own parts: with occlusion on, the bean hides its own name.
-	hum.NameOcclusion = Enum.NameOcclusion.NoOcclusion
+	-- Names and health show on the game's own tags (client NameplateController): Roblox's don't
+	-- appear over the bean.
+	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	hum.BreakJointsOnDeath = false
 	-- The Roblox camera sits 1.5 studs above a 2-stud root; Unity's was EYE above the centre.
 	hum.CameraOffset = Vector3.new(0, EYE - 1.5, 0)

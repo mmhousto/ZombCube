@@ -37,6 +37,7 @@ require(Controllers.StatsController).Start()
 require(Controllers.SoundController).Start()
 require(Controllers.SettingsController).Start() -- music, volumes, invite
 require(Controllers.SpectateController).Start()
+require(Controllers.NameplateController).Start()
 require(Controllers.GamepadMenu).Start() -- after Shop, Stats and Settings
 require(Controllers.MovementController).Start()
 require(Controllers.EnergyController).Start()

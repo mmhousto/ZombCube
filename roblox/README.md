@@ -129,7 +129,8 @@ The first-person blasters play their Unity Animator clips (fire, reload, out of 
   The in-game score doesn't change; spending already-banked points in game takes them back out of the bank.
 - **Power-ups:** at most 10 drops wait on the map at once (`Config.Powerups.MaxOnMap`), and speed boosts top out
   at 3x speed (`Config.Player.MaxWalkSpeed`; Unity allowed 4x).
-- Other players show Roblox's own name and health bar above their bean (health always shown).
+- **Name tags** show each other player's name and health above their bean, through walls (Roblox's own
+  name and health display doesn't appear over the bean).
 - **After a boss dies** the game just carries on (Unity asked whether to keep playing). Bosses come on wave 50,
   then every 10 waves up to 100 (as in Unity), then every 5 waves after that (Unity had none past 100).
   A boss still alive when the next boss wave comes stays, so several can be up at once: each gets its own
