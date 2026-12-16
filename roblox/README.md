@@ -109,7 +109,7 @@ press **A**; **Q** again closes it). You carry the starting Pistol and up to thr
 hand, or the first if the Pistol is in hand. The Pistol is never replaced. With the Sniper, click the **right mouse button** to aim down its scope and again to stop (gamepad: click the **right stick**; touch: the **Aim** button, shown only with the Sniper), still moving and jumping. Hold **G** to cook a grenade and release to throw, hold **E** at a health pack or weapon to buy,
 **B** for the store, **M** for Settings (music and effects volume, Invite Friends). While you're down you
 spectate a teammate who is still up: click (R1 / A, or the Next touch button) for the next one. The **Invite**
-button (or **I**) opens Roblox's friend invite. Gamepad and touch buttons are bound too.
+button (or **I**) opens Roblox's friend invite. Gamepad and touch buttons are bound too. The mouse cursor is hidden while playing and shows in any menu.
 
 On a controller, **View** (Back/Select) opens a menu (**P** opens it on PC too) of Shop, Stats, Settings and Invite Friends. In any menu
 (and on the game-over vote) the D-pad or left stick moves the highlight, **A** presses and **B** goes back or
