@@ -28,7 +28,7 @@ Config.Orange = Color3.new(1, 0.64705884, 0)
 Config.Player = {
 	MaxHealth = 100,
 	WalkSpeed = U(20), -- playerSpeed = 20
-	MaxWalkSpeed = U(40), -- Unity clamped at 80 (4 speed boosts); here one boost is the most (double speed)
+	MaxWalkSpeed = U(60), -- Unity clamped at 80 (4 speed boosts); here two boosts are the most (3x speed)
 	JumpHeight = U(2), -- jumpHeight = 2
 	Gravity = U(20), -- gravityValue = -20 (player gravity; used as Workspace.Gravity)
 	InteractHoldSeconds = 0.15, -- ChargeHoldTime
