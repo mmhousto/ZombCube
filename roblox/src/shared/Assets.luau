@@ -308,7 +308,7 @@ function Assets.Sparkle(part: BasePart, on: boolean, color: Color3?)
 	e.Lifetime = NumberRange.new(0.4, 0.8)
 	e.Speed = NumberRange.new(0.5, 1.5)
 	e.SpreadAngle = Vector2.new(180, 180)
-	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.35), NumberSequenceKeypoint.new(1, 0) })
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.28), NumberSequenceKeypoint.new(1, 0) })
 	e.Rotation = NumberRange.new(0, 360)
 	e.RotSpeed = NumberRange.new(-90, 90)
 	e.Parent = part

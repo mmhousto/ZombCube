@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Debris = game:GetService("Debris")
+local UserInputService = game:GetService("UserInputService")
 
 local AssetIds = require(ReplicatedStorage.Shared.AssetIds)
 local Assets = require(ReplicatedStorage.Shared.Assets)
@@ -35,9 +36,21 @@ local TRAIL_MAX_PER_FRAME = 5 -- spaced along the frame's path, so fast shots do
 local TRAIL_LIFETIME = 1.5
 local TRAIL_RADIUS = U(0.04) -- tight to the path, so the specks read as one line
 local rng = Random.new()
-local TRAIL_SIZE = 0.3 -- startSize (units)
+local TRAIL_SIZE = 0.3 * 0.8 -- startSize (units), a little smaller than Unity's 0.3
 -- BossProjectile.prefab uses the same Trail with startSize 1 and a 1.5-unit emission sphere.
-local BOSS_TRAIL_SIZE = 1
+local BOSS_TRAIL_SIZE = 1 * 0.8
+
+-- A limit on trail particles alive at once (Unity had none): with many players firing, a full
+-- trail on every shot is thousands of particles. Phones and tablets get fewer, and a thinner
+-- trail to start with. As the count nears the limit, every trail thins out evenly; at the limit
+-- no more are emitted until some fade.
+local MOBILE = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local TRAIL_BUDGET = if MOBILE then 250 else 700
+local TRAIL_DENSITY = if MOBILE then 0.5 else 1 -- of Unity's particles per unit
+if MOBILE then
+	TRAIL_MAX_PER_FRAME = 3
+end
+local liveTrail = 0 -- particles emitted in the last TRAIL_LIFETIME seconds
 local BOSS_TRAIL_RADIUS = U(1.5)
 local INHERIT = 0.1 -- InheritVelocityModule multiplier
 local START_SPEED = 1.1 -- startSpeed (backward, cone of 25 degrees)
@@ -299,6 +312,7 @@ function ProjectileRenderer.Start()
 
 	RunService.RenderStepped:Connect(function(dt)
 		local now = os.clock()
+		local emitted = 0
 		for id, s in shown do
 			if now - s.born > 12 then
 				onEnded(id)
@@ -337,10 +351,14 @@ function ProjectileRenderer.Start()
 			local trail, holder = s.trail, s.trailAt
 			if trail and holder then
 				local path = s.pos - from
-				s.owed += path.Magnitude * TRAIL_PER_STUD
-				local n = math.min(math.floor(s.owed), TRAIL_MAX_PER_FRAME)
+				-- Full density below half the budget, thinning to none at the budget.
+				local room = math.clamp((TRAIL_BUDGET - liveTrail) / (TRAIL_BUDGET * 0.5), 0, 1)
+				s.owed += path.Magnitude * TRAIL_PER_STUD * TRAIL_DENSITY * room
+				local n = math.min(math.floor(s.owed), TRAIL_MAX_PER_FRAME, TRAIL_BUDGET - liveTrail)
 				s.owed -= math.floor(s.owed)
 				if n > 0 then
+					liveTrail += n
+					emitted += n
 					-- Spread along the path like Unity's distance-rate emission, kept close to it.
 					local facing = s.part.CFrame.Rotation
 					for k = 1, n do
@@ -352,6 +370,12 @@ function ProjectileRenderer.Start()
 					holder.CFrame = CFrame.identity
 				end
 			end
+		end
+		-- This frame's particles stop counting when they fade.
+		if emitted > 0 then
+			task.delay(TRAIL_LIFETIME, function()
+				liveTrail -= emitted
+			end)
 		end
 	end)
 end
