@@ -1,0 +1,4 @@
+--!strict
+-- Replaces Roblox's default "Animate" script, which every character otherwise gets. The bean
+-- (Shared/Bean) has no limbs or joints to animate, and the default script kept loading its R15
+-- idle animations until Roblox's 64-AnimationTrack limit warned. Intentionally does nothing.
