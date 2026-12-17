@@ -36,8 +36,8 @@ local function stateFor(worn: Model): State?
 	if state then
 		return state
 	end
-	local controller = worn:FindFirstChildOfClass("AnimationController")
-	local animator = controller and controller:FindFirstChildOfClass("Animator")
+	local holder = worn:FindFirstChildOfClass("Humanoid") or worn:FindFirstChildOfClass("AnimationController")
+	local animator = holder and holder:FindFirstChildOfClass("Animator")
 	if not animator then
 		return nil
 	end

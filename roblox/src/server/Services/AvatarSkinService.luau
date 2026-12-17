@@ -1,6 +1,7 @@
 --!strict
 -- Builds each player's Roblox avatar, ready to wear as the "My Avatar" skin (Shared/AvatarSkin), into
--- ReplicatedStorage.AvatarSkins.<UserId> when they join, and removes it when they leave. Built for
+-- ReplicatedStorage.AvatarSkins.<UserId> when they join (put together for a moment far above the
+-- map, where its joints and clothes get applied), and removes it when they leave. Built for
 -- everyone (not only owners) so the shop can show it on the preview before they buy it.
 
 local Players = game:GetService("Players")
@@ -50,16 +51,27 @@ local function build(player: Player): Model?
 		warn(`[AvatarSkinService] Couldn't build {player.Name}'s avatar: {model}`)
 		return nil
 	end
-	-- Looks only: no Humanoid, scripts, sounds or anything that collides, is hit or is touched.
+	-- Looks only: no scripts, sounds or anything that collides, is hit or is touched. The Humanoid
+	-- stays (shirts, pants, body colours and layered clothing need one) but does nothing: no state
+	-- machine, so it never pushes the character it's welded to, and no name or health bar.
 	for _, d in model:GetDescendants() do
-		if d:IsA("Humanoid") or d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("ForceField") then
+		if d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("ForceField") then
 			d:Destroy()
 		end
 	end
 	local root = model:FindFirstChild("HumanoidRootPart")
-	if not root or not root:IsA("BasePart") then
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	if not root or not root:IsA("BasePart") or not hum then
 		model:Destroy()
 		return nil
+	end
+	hum.EvaluateStateMachine = false
+	hum.RequiresNeck = false
+	hum.BreakJointsOnDeath = false
+	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	if not hum:FindFirstChildOfClass("Animator") then
+		Instance.new("Animator").Parent = hum
 	end
 	model.PrimaryPart = root
 	for _, d in model:GetDescendants() do
@@ -72,6 +84,13 @@ local function build(player: Player): Model?
 		end
 	end
 	root.Transparency = 1
+	-- Put together in the workspace, far out of sight, held by its root: only there do its joints
+	-- place the limbs and accessories (and the clothes go on), before and after scaling.
+	root.Anchored = true
+	model:PivotTo(CFrame.new(0, 10000, 0))
+	model.Parent = workspace
+	task.wait()
+	task.wait()
 	-- The bean's height, from the feet to the top of the head (hats may stand above it).
 	local bottom, top = bodyHeight(model)
 	if not bottom or not top or top - bottom <= 0.1 then
@@ -79,13 +98,14 @@ local function build(player: Player): Model?
 		return nil
 	end
 	model:ScaleTo(model:GetScale() * Bean.HEIGHT / (top - bottom))
+	task.wait()
+	task.wait()
 	bottom = bodyHeight(model)
 	local feet = bottom or (root.Position.Y - Bean.HEIGHT / 2)
 	-- Pivot where the bean's centre goes: above the feet by half the bean, under the avatar's root.
 	model.WorldPivot = CFrame.new(root.Position.X, feet + Bean.HEIGHT / 2, root.Position.Z) * root.CFrame.Rotation
-	local controller = Instance.new("AnimationController")
-	controller.Parent = model
-	Instance.new("Animator").Parent = controller
+	root.Anchored = false
+	model.Parent = nil
 	model.Name = tostring(player.UserId)
 	return model
 end

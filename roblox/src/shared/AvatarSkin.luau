@@ -4,8 +4,9 @@
 -- the skin changes nothing in play.
 --
 -- The server (AvatarSkinService) builds each player's avatar once, when they join, into
--- ReplicatedStorage.AvatarSkins.<UserId>, ready to wear: no Humanoid (an AnimationController that
--- the clients' AvatarAnimator plays the walk and idle on), nothing colliding, queried or touched,
+-- ReplicatedStorage.AvatarSkins.<UserId>, ready to wear: an inert Humanoid (it wears the clothes;
+-- the clients' AvatarAnimator plays idle, run and fall on its Animator), nothing colliding, queried
+-- or touched,
 -- scaled to the bean's height, its pivot where the bean's centre goes (feet at the bean's bottom).
 -- Bean.Dress puts a copy on a character or the shop's preview, named AvatarSkin.
 
@@ -52,6 +53,20 @@ function AvatarSkin.Wear(model: Model, template: Model, centre: CFrame, root: Ba
 	end
 	copy.Parent = model
 	return copy
+end
+
+-- The right hand of the avatar a model wears (the blaster goes in it), or nil.
+function AvatarSkin.RightHand(model: Model): BasePart?
+	local worn = model:FindFirstChild(AvatarSkin.Worn)
+	local hand = worn and (worn:FindFirstChild("RightHand") or worn:FindFirstChild("Right Arm"))
+	return if hand and hand:IsA("BasePart") then hand else nil
+end
+
+-- Where a blaster's grip goes in that hand: at the hand, a little forward, facing where the
+-- character faces.
+function AvatarSkin.Grip(hand: BasePart, root: BasePart): CFrame
+	local facing = root.CFrame.Rotation
+	return CFrame.new(hand.Position) * facing * CFrame.new(0, -hand.Size.Y * 0.25, -hand.Size.Z * 0.5)
 end
 
 return AvatarSkin

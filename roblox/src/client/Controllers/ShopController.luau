@@ -124,6 +124,9 @@ function ShopController.Start()
 	local previewCamera = Instance.new("Camera")
 	previewCamera.FieldOfView = 40
 	previewCamera.Parent = preview
+	-- A WorldModel, so an avatar (My Avatar) shows its clothes and its joints hold together.
+	local previewWorld = Instance.new("WorldModel")
+	previewWorld.Parent = preview
 	preview.CurrentCamera = previewCamera
 	local previewSkin: string? = nil -- nil: the equipped one
 	local previewBlaster: string? = nil
@@ -166,7 +169,7 @@ function ShopController.Start()
 		local distance = math.max((Bean.HEIGHT / 2 + 0.4) / tanV, reach / (tanV * aspect)) + reach * 0.5
 		previewCamera.CFrame = CFrame.lookAt(Vector3.new(0, distance * 0.07, distance), Vector3.zero)
 		model:PivotTo(CFrame.Angles(0, spin, 0))
-		model.Parent = preview
+		model.Parent = previewWorld
 		previewModel = model
 		local trying = if tab == "Skin" then previewSkin else previewBlaster
 		local item = trying and Cosmetics.Get(trying)
