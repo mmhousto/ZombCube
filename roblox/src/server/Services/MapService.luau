@@ -13,6 +13,28 @@ local GameState = require(script.Parent.GameState)
 
 local MapService = {}
 
+-- No bloom: it made the glowing (Neon) finishes flare and fade as Roblox's automatic graphics
+-- quality changed, and was hard to look at. Any bloom in Lighting (a place template's) is turned
+-- off, and one at zero intensity takes the place of Roblox's built-in Neon glow.
+local function noBloom()
+	for _, child in Lighting:GetChildren() do
+		if child:IsA("BloomEffect") and child.Name ~= "NoBloom" then
+			child.Enabled = false
+		end
+	end
+	local bloom = Lighting:FindFirstChild("NoBloom")
+	if not (bloom and bloom:IsA("BloomEffect")) then
+		bloom = Instance.new("BloomEffect")
+		bloom.Name = "NoBloom"
+		bloom.Parent = Lighting
+	end
+	local b = bloom :: BloomEffect
+	b.Enabled = true
+	b.Intensity = 0
+	b.Size = 0
+	b.Threshold = 4
+end
+
 local LIFT_HEIGHT = 60 -- BossRoof.LiftHeight (world units)
 local LIFT_SECONDS = 2.5 -- BossRoof.LiftSeconds
 
@@ -517,6 +539,7 @@ function MapService.Load(levelId: string): Levels.Level
 	Lighting.OutdoorAmbient = level.Lighting.Ambient
 	Lighting.Brightness = level.Lighting.Brightness
 	Lighting.ClockTime = level.Lighting.ClockTime
+	noBloom()
 
 	table.clear(roofParts)
 	table.clear(roofSet)
