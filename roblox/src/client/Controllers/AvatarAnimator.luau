@@ -1,20 +1,17 @@
 --!strict
 -- Animates the My Avatar skin (Shared/AvatarSkin) on other players: idle standing still, running
 -- while moving (faster the faster they go) and falling in the air, from their bean's movement, with
--- the right arm held out (Roblox's "toolnone" hold pose, over the rest) and tilted up or down to
--- where that player looks (their AimPitch attribute, from the server), so the blaster in the hand
--- points where they aim. Played here, on each client, for everyone but the local player (in first
+-- the right arm held out (Roblox's "toolnone" hold pose, over the rest), the blaster in its hand.
+-- Played here, on each client, for everyone but the local player (in first
 -- person you never see your own, and tracks played on your own character could replicate to the
 -- others too). Roblox's default R15 animations. Your own avatar is hidden from you (the
--- first-person camera sits inside it); while you wear it, this sends where you look (AimPitch).
+-- first-person camera sits inside it).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local AvatarSkin = require(ReplicatedStorage.Shared.AvatarSkin)
-local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
-local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
 local player = Players.LocalPlayer
 local AvatarAnimator = {}
@@ -26,9 +23,6 @@ local IDS = {
 	Hold = "rbxassetid://507768375", -- toolnone: the right arm out in front
 }
 local RUN_SPEED = 16 -- studs a second the run animation is made for
-local PITCH_RATE = 12 -- how quickly a shown tilt catches up with the player's (per second)
-local SEND_INTERVAL = 0.1 -- seconds between sends of your own pitch
-local SEND_STEP = 2 -- degrees it must change by to be sent again
 
 local animations: { [string]: Animation } = {}
 for name, id in IDS do
@@ -40,14 +34,10 @@ end
 type State = {
 	Tracks: { [string]: AnimationTrack },
 	Playing: string?,
-	Shoulder: Motor6D?,
-	Pitch: number, -- degrees, as shown
-	Owner: Player,
-	BaseC0: CFrame, -- the shoulder's own C0, before the tilt
 }
 local states: { [Model]: State } = {}
 
-local function stateFor(worn: Model, owner: Player): State?
+local function stateFor(worn: Model): State?
 	local state = states[worn]
 	if state then
 		return state
@@ -66,26 +56,9 @@ local function stateFor(worn: Model, owner: Player): State?
 		tracks[name] = track
 	end
 	tracks.Hold:Play(0)
-	local arm = worn:FindFirstChild("RightUpperArm")
-	local found = arm and arm:FindFirstChild("RightShoulder")
-	local shoulder = if found and found:IsA("Motor6D") then found else nil
-	state = {
-		Tracks = tracks,
-		Playing = nil,
-		Shoulder = shoulder,
-		BaseC0 = if shoulder then shoulder.C0 else CFrame.new(),
-		Pitch = 0,
-		Owner = owner,
-	}
+	state = { Tracks = tracks, Playing = nil }
 	states[worn] = state
 	return state
-end
-
--- Whether the local player wears My Avatar (their pitch is worth sending).
-local function wearingAvatar(): boolean
-	local id = player:GetAttribute("Skin")
-	local skin = if type(id) == "string" then Cosmetics.Get(id) else nil
-	return skin ~= nil and skin.Avatar == true
 end
 
 function AvatarAnimator.Start()
@@ -109,7 +82,7 @@ function AvatarAnimator.Start()
 			local root = char and char.PrimaryPart
 			local hum = char and char:FindFirstChildOfClass("Humanoid")
 			if worn and worn:IsA("Model") and root and hum then
-				local state = stateFor(worn, other)
+				local state = stateFor(worn)
 				if state then
 					local v = root.AssemblyLinearVelocity
 					local speed = Vector3.new(v.X, 0, v.Z).Magnitude
@@ -124,38 +97,6 @@ function AvatarAnimator.Start()
 					if want == "Run" then
 						state.Tracks.Run:AdjustSpeed(math.clamp(speed / RUN_SPEED, 0.5, 3))
 					end
-				end
-			end
-		end
-	end)
-
-	-- Each frame: tilt each held-out arm up or down about the shoulder, toward where its player
-	-- looks. Through the joint's C0 (its fixed offset), which animations never set, so the tilt
-	-- goes on top of the hold pose instead of being overwritten by it.
-	RunService.RenderStepped:Connect(function(dt)
-		for _, state in states do
-			local shoulder = state.Shoulder
-			if shoulder and shoulder.Parent then
-				local target = state.Owner:GetAttribute("AimPitch")
-				local want = if type(target) == "number" then math.clamp(target, -AvatarSkin.MaxPitch, AvatarSkin.MaxPitch) else 0
-				state.Pitch += (want - state.Pitch) * math.min(1, dt * PITCH_RATE)
-				shoulder.C0 = state.BaseC0 * CFrame.Angles(math.rad(state.Pitch), 0, 0)
-			end
-		end
-	end)
-
-	-- Your own pitch, for the others to see, while you wear My Avatar: only when it has changed.
-	task.spawn(function()
-		local sent: number? = nil
-		while true do
-			task.wait(SEND_INTERVAL)
-			local camera = workspace.CurrentCamera
-			if camera and wearingAvatar() and player.Character then
-				local look = camera.CFrame.LookVector
-				local pitch = math.deg(math.asin(math.clamp(look.Y, -1, 1)))
-				if not sent or math.abs(pitch - sent) >= SEND_STEP then
-					sent = pitch
-					Remotes.Event("AimPitch"):FireServer(pitch)
 				end
 			end
 		end

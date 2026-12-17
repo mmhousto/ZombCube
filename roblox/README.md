@@ -50,8 +50,8 @@ kept in the profile, and it's never in any case. It changes looks only: the bean
 and still collides and takes hits. `AvatarSkinService` builds each player's avatar when they join (scaled to the
 bean's height, so the shop's preview can show it before buying) and other clients animate it (idle, run, fall:
 `AvatarAnimator`). The avatar keeps an inert Humanoid (no state machine), which classic clothes and body colours
-need, and the held blaster sits in its right hand, held out in front (Roblox's "toolnone" pose) and tilted up or down to where
-the player looks (the `AimPitch` remote: whole degrees, clamped to ±80, at most 20 a second; sent only while wearing it). A second purchase by someone who already owns it (two prompts at once) gives coins instead.
+need, and the held blaster sits in its right hand, held out in front (Roblox's "toolnone" pose), the blaster
+along the arm's left side. A second purchase by someone who already owns it (two prompts at once) gives coins instead.
 
 ## Cases
 

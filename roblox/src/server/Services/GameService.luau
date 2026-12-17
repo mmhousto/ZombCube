@@ -102,8 +102,7 @@ local function holdBlaster(player: Player, char: Model)
 		return
 	end
 	local grip = hand.CFrame * Bean.Grip
-	-- My Avatar: in the avatar's right hand, moving with it (others' clients hold the arm out and
-	-- tilt it to where the player looks).
+	-- My Avatar: in the avatar's right hand, moving with it (others' clients hold the arm out).
 	local avatarHand = AvatarSkin.RightHand(char)
 	if avatarHand then
 		grip = AvatarSkin.Grip(avatarHand)
@@ -114,7 +113,7 @@ local function holdBlaster(player: Player, char: Model)
 		model.Name = "Blaster"
 		model:PivotTo(grip)
 		if avatarHand then
-			-- Beside the hand, on its outer side, not through it.
+			-- Beside the hand, on its left (inner) side, not through it.
 			model:PivotTo(grip * CFrame.new(AvatarSkin.BesideHand(avatarHand, grip, model), 0, 0))
 		end
 		for _, d in model:GetDescendants() do
@@ -139,7 +138,7 @@ local function holdBlaster(player: Player, char: Model)
 	gun.Massless = true
 	gun.CFrame = grip * CFrame.new(0, 0, -0.6)
 	if avatarHand then
-		gun.CFrame = grip * CFrame.new(avatarHand.Size.X / 2 + gun.Size.X / 2 + 0.05, 0, -0.6)
+		gun.CFrame = grip * CFrame.new(-(avatarHand.Size.X / 2 + gun.Size.X / 2 + 0.05), 0, -0.6)
 	end
 	Assets.Pattern(gun, pattern, 0.8)
 	Assets.Finish(gun, blaster)
