@@ -43,8 +43,7 @@ type State = {
 	Shoulder: Motor6D?,
 	Pitch: number, -- degrees, as shown
 	Owner: Player,
-	Base: CFrame?, -- the shoulder's pose from the animations, before the tilt
-	Written: CFrame?, -- what the tilt last set it to
+	BaseC0: CFrame, -- the shoulder's own C0, before the tilt
 }
 local states: { [Model]: State } = {}
 
@@ -68,11 +67,13 @@ local function stateFor(worn: Model, owner: Player): State?
 	end
 	tracks.Hold:Play(0)
 	local arm = worn:FindFirstChild("RightUpperArm")
-	local shoulder = arm and arm:FindFirstChild("RightShoulder")
+	local found = arm and arm:FindFirstChild("RightShoulder")
+	local shoulder = if found and found:IsA("Motor6D") then found else nil
 	state = {
 		Tracks = tracks,
 		Playing = nil,
-		Shoulder = if shoulder and shoulder:IsA("Motor6D") then shoulder else nil,
+		Shoulder = shoulder,
+		BaseC0 = if shoulder then shoulder.C0 else CFrame.new(),
 		Pitch = 0,
 		Owner = owner,
 	}
@@ -128,25 +129,17 @@ function AvatarAnimator.Start()
 		end
 	end)
 
-	-- After the animations each frame (and before physics places the welded blaster): tilt each
-	-- held-out arm up or down about the shoulder, toward where its player looks.
-	RunService.PreSimulation:Connect(function(dt)
+	-- Each frame: tilt each held-out arm up or down about the shoulder, toward where its player
+	-- looks. Through the joint's C0 (its fixed offset), which animations never set, so the tilt
+	-- goes on top of the hold pose instead of being overwritten by it.
+	RunService.RenderStepped:Connect(function(dt)
 		for _, state in states do
 			local shoulder = state.Shoulder
 			if shoulder and shoulder.Parent then
 				local target = state.Owner:GetAttribute("AimPitch")
 				local want = if type(target) == "number" then math.clamp(target, -AvatarSkin.MaxPitch, AvatarSkin.MaxPitch) else 0
 				state.Pitch += (want - state.Pitch) * math.min(1, dt * PITCH_RATE)
-				-- Tilt the animations' pose; if they didn't set it this frame (still loading), the
-				-- last one, so the tilt never adds up.
-				local base = shoulder.Transform
-				if state.Written and state.Base and base == state.Written then
-					base = state.Base
-				end
-				state.Base = base
-				local out = CFrame.Angles(math.rad(state.Pitch), 0, 0) * base
-				shoulder.Transform = out
-				state.Written = out
+				shoulder.C0 = state.BaseC0 * CFrame.Angles(math.rad(state.Pitch), 0, 0)
 			end
 		end
 	end)

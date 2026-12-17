@@ -113,6 +113,10 @@ local function holdBlaster(player: Player, char: Model)
 	if model then
 		model.Name = "Blaster"
 		model:PivotTo(grip)
+		if avatarHand then
+			-- Beside the hand, on its outer side, not through it.
+			model:PivotTo(grip * CFrame.new(AvatarSkin.BesideHand(avatarHand, grip, model), 0, 0))
+		end
 		for _, d in model:GetDescendants() do
 			if d:IsA("BasePart") then
 				d.Anchored = false
@@ -134,6 +138,9 @@ local function holdBlaster(player: Player, char: Model)
 	gun.CanQuery = false
 	gun.Massless = true
 	gun.CFrame = grip * CFrame.new(0, 0, -0.6)
+	if avatarHand then
+		gun.CFrame = grip * CFrame.new(avatarHand.Size.X / 2 + gun.Size.X / 2 + 0.05, 0, -0.6)
+	end
 	Assets.Pattern(gun, pattern, 0.8)
 	Assets.Finish(gun, blaster)
 	local weld = Instance.new("WeldConstraint")

@@ -68,6 +68,29 @@ function AvatarSkin.Grip(hand: BasePart): CFrame
 	return hand.CFrame * CFrame.new(0, -hand.Size.Y * 0.35, 0) * CFrame.Angles(-math.pi / 2, 0, 0)
 end
 
+-- How far along the grip's X (the hand's right, outward) to slide `model`, placed at `grip`, so
+-- it sits beside the hand on its outer side instead of through it.
+function AvatarSkin.BesideHand(hand: BasePart, grip: CFrame, model: Instance): number
+	local inner = math.huge
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			local half = d.Size / 2
+			for _, x in { -1, 1 } do
+				for _, y in { -1, 1 } do
+					for _, z in { -1, 1 } do
+						local corner = d.CFrame * Vector3.new(half.X * x, half.Y * y, half.Z * z)
+						inner = math.min(inner, grip:PointToObjectSpace(corner).X)
+					end
+				end
+			end
+		end
+	end
+	if inner == math.huge then
+		return 0
+	end
+	return hand.Size.X / 2 + 0.05 - inner
+end
+
 -- The most a player's arm tilts up or down (degrees, AimPitch).
 AvatarSkin.MaxPitch = 80
 
