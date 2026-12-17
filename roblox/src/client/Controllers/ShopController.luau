@@ -259,11 +259,17 @@ function ShopController.Start()
 	end
 
 	local productPrices: { [number]: number } = {}
-	local function fetchPrice(productId: number)
+	local passPrices: { [number]: number } = {}
+	local function fetchPrice(productId: number, pass: boolean?)
 		task.spawn(function()
-			local ok, info = pcall(MarketplaceService.GetProductInfo, MarketplaceService, productId, Enum.InfoType.Product)
+			local kind = if pass then Enum.InfoType.GamePass else Enum.InfoType.Product
+			local ok, info = pcall(MarketplaceService.GetProductInfo, MarketplaceService, productId, kind)
 			if ok and info and info.PriceInRobux then
-				productPrices[productId] = info.PriceInRobux
+				if pass then
+					passPrices[productId] = info.PriceInRobux
+				else
+					productPrices[productId] = info.PriceInRobux
+				end
 				if tab == "Coins" or tab == "Cases" or tab == "Skin" then
 					refresh()
 				end
@@ -287,9 +293,9 @@ function ShopController.Start()
 			face.Parent = swatch
 			UI.Corner(face, 6)
 		end
-		local robuxPrice = if item.Currency == "Robux" and item.ProductId then productPrices[item.ProductId] else nil
-		if item.Currency == "Robux" and item.ProductId and not robuxPrice then
-			fetchPrice(item.ProductId)
+		local robuxPrice = if item.Currency == "Robux" and item.GamePass then passPrices[item.GamePass] else nil
+		if item.Currency == "Robux" and item.GamePass and not robuxPrice then
+			fetchPrice(item.GamePass, true)
 		end
 		UI.Label(card, { Position = UDim2.new(0, 58, 0, 10), Size = UDim2.new(1, -66, 0, 24), Text = item.Name, TextXAlignment = Enum.TextXAlignment.Left })
 		UI.Label(card, {
@@ -635,7 +641,7 @@ function ShopController.Start()
 			for i, item in Cosmetics.List do
 				-- Skin-only items aren't blasters; a Robux item not set up yet stays hidden.
 				local hidden = (tab == "Blaster" and item.SkinOnly == true)
-					or (item.Currency == "Robux" and (item.ProductId or 0) == 0 and not owned[item.Id])
+					or (item.Currency == "Robux" and (item.GamePass or 0) == 0 and not owned[item.Id])
 				if not hidden then
 					cosmeticCard(item, i)
 				end

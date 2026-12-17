@@ -45,13 +45,14 @@ Roblox's rules for paid items apply: [Monetization policy](https://create.roblox
 ## My Avatar skin
 
 A skin that swaps the bean for the player's own Roblox avatar (`avatar` in `Cosmetics.luau`, `Shared/AvatarSkin.luau`).
-It's sold only for Robux, as Developer Product `3747026051` (price it in the dashboard), bought once and
-kept in the profile, and it's never in any case. It changes looks only: the bean stays underneath, invisible,
+It's sold only for Robux, as Game Pass `2126821218` (price it in the dashboard), checked with Roblox on every
+join (so it's kept even if a save is lost) and saved in the profile, and it's never in any case. It was first a
+Developer Product (`3747026051`): a purchase of that is still granted, but take the product off sale. It changes looks only: the bean stays underneath, invisible,
 and still collides and takes hits. `AvatarSkinService` builds each player's avatar when they join (scaled to the
 bean's height, so the shop's preview can show it before buying) and other clients animate it (idle, run, fall:
 `AvatarAnimator`). The avatar keeps an inert Humanoid (no state machine), which classic clothes and body colours
 need, and the held blaster sits in its right hand, held out in front (Roblox's "toolnone" pose), the blaster
-along the arm's left side. A second purchase by someone who already owns it (two prompts at once) gives coins instead.
+along the arm's left side. 
 
 ## Cases
 

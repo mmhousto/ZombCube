@@ -1,7 +1,8 @@
 --!strict
 -- Robux purchases: coin packs (replaces Unity IAP, the Steam coin store and its Cloud Code
--- scripts), Robux cases (CrateService) and Robux cosmetics (Cosmetics ProductId: My Avatar),
--- which are kept for good.
+-- scripts), Robux cases (CrateService) and Robux cosmetics bought as a Developer Product before
+-- they became Game Passes (Cosmetics ProductId: My Avatar), which are kept for good. Game Passes
+-- themselves are granted by StoreService.
 -- Roblox calls ProcessReceipt for every Developer Product purchase, retrying until it returns
 -- PurchaseGranted. Each is granted exactly once per purchase id: the id is stored in the profile
 -- in the same save as what it bought, and PurchaseGranted is only returned after that save. A
