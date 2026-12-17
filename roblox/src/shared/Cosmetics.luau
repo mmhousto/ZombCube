@@ -5,8 +5,8 @@
 -- doesn't matter. Each entry can be bought as a blaster colour or a skin;
 -- "Points" items cost banked points, "Coins" items cost coins (bought with Robux).
 -- Patterned items (stripes, camo, ...) take their uploaded texture from AssetIds.CosmeticTextures.
--- CaseOnly items (the Mythic tier, Shared/Crates) can't be bought: they only drop from Robux
--- cases. Their prices are what they're worth, for duplicates and tools/case_report.py.
+-- CaseOnly items (the Mythic tier, Shared/Crates) can't be bought: they only drop from cases
+-- (rarely in points cases). Their prices are what they're worth, for duplicates and tools/case_report.py.
 
 local AssetIds = require(script.Parent.AssetIds)
 
@@ -28,7 +28,7 @@ export type Cosmetic = {
 	Animate: ("Rainbow" | "Pulse" | "Shift")?, -- colour that cycles through the rainbow, a glow that pulses, or Colors in turn
 	Colors: { Color3 }?, -- Shift: the colours it flows through, in order (at most 19)
 	IconColors: { Color3 }?, -- the store swatch's gradient, when it should differ from Colors
-	CaseOnly: boolean?, -- only from Robux cases (Mythic); the shop won't sell it
+	CaseOnly: boolean?, -- only from cases (Mythic); the shop won't sell it
 }
 
 local Cosmetics: { Cosmetic } = {

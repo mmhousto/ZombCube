@@ -6,8 +6,10 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Crates = require(ReplicatedStorage.Shared.Crates)
 local AssetIds = require(ReplicatedStorage.Shared.AssetIds)
 local Levels = require(ReplicatedStorage.Shared.Levels)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -87,6 +89,9 @@ function HudController.Start()
 	UI.Corner(crosshair, 3)
 	local countdown = UI.Label(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.18, 0), Size = UDim2.new(0, 500, 0, 50) })
 	local notice = UI.Label(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.62, 0), Size = UDim2.new(0, 500, 0, 34), TextColor3 = Color3.fromRGB(255, 230, 120) })
+	-- Bottom middle: the free daily case, for as long as it's waiting to be opened.
+	local freeCase = Crates.Get(Crates.DailyFree)
+	local freeLabel = UI.Label(gui, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.new(0, 560, 0, 30), TextColor3 = Crates.TierColor.Legendary, Visible = false })
 	local downLabel = UI.Label(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.3, 0), Size = UDim2.new(0, 600, 0, 40), Text = "You're down! Back next wave.", Visible = false })
 
 	-- Boss health bars under the player's: one per living boss, oldest on top, each new one under
@@ -202,6 +207,13 @@ function HudController.Start()
 		local t = global("Countdown") or 0
 		countdown.Text = if phase == "Countdown" and t > 0 then `Next Wave in {t}...` elseif phase == "Waiting" then "Waiting for players..." else ""
 		notice.Visible = os.clock() < noticeUntil
+		local lastFree = player:GetAttribute("LastFreeCase")
+		local freeReady = freeCase ~= nil and type(lastFree) == "number" and lastFree < Crates.Day(now)
+		freeLabel.Visible = freeReady
+		if freeReady and freeCase then
+			local where = if UI.UsingGamepad() then "Menu (View) > Shop > Cases" elseif UserInputService.KeyboardEnabled then "Shop (B) > Cases" else "Shop > Cases"
+			freeLabel.Text = `Free daily {freeCase.Name} ready! {where}`
+		end
 		downLabel.Visible = player:GetAttribute("Down") == true and phase ~= "GameOver"
 
 		-- "hp/max,hp/max" from EnemyService, oldest boss first.

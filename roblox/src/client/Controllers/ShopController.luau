@@ -299,7 +299,7 @@ function ShopController.Start()
 				viewing = nil
 				oddsFor = nil
 				paintTabs()
-				setStatus("Mythic items drop from the Robux cases.")
+				setStatus("Mythic items drop from cases (rarest in Points cases).")
 				refresh()
 				return
 			end

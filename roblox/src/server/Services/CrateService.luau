@@ -160,18 +160,6 @@ function CrateService.Start()
 	Players.PlayerRemoving:Connect(function(p)
 		lastCall[p] = nil
 	end)
-	-- Point out a waiting free case when they join.
-	DataService.Loaded:Connect(function(player: Player)
-		local profile = DataService.Get(player)
-		if profile and CrateService.FreeReady(profile) then
-			local crate = Crates.Get(Crates.DailyFree)
-			task.delay(6, function()
-				if player.Parent and crate then
-					Remotes.Event("Notify"):FireClient(player, `Your free daily {crate.Name} is ready! Shop (B) > Cases`)
-				end
-			end)
-		end
-	end)
 end
 
 return CrateService

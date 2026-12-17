@@ -8,7 +8,8 @@
 -- in Skin cases. Robux cases hold only coin items (Rare, Epic, Legendary): the Common and
 -- Uncommon colours can be bought with points earned by playing, so they aren't sold for Robux.
 -- Points cases have Legendary too, more rarely than Robux cases. Mythic items
--- (Cosmetics CaseOnly) can't be bought at all: they only drop from Robux cases.
+-- (Cosmetics CaseOnly) can't be bought at all: they only drop from cases, 0.5% in Robux cases and
+-- a very rare 0.01% in points cases.
 -- An item's tier comes from its shop price (TierOf), so new cosmetics join a tier on their own;
 -- price them inside a tier's band so the cases' value doesn't drift (tools/case_report.py).
 --
@@ -82,7 +83,7 @@ M.List = {
 M.Tiers = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic" } :: { Tier }
 M.TierWeight = {
 	Robux = { Common = 0, Uncommon = 0, Rare = 78500, Epic = 18000, Legendary = 3000, Mythic = 500 },
-	Points = { Common = 40000, Uncommon = 30000, Rare = 24000, Epic = 5000, Legendary = 1000, Mythic = 0 },
+	Points = { Common = 39990, Uncommon = 30000, Rare = 24000, Epic = 5000, Legendary = 1000, Mythic = 10 }, -- Mythic 0.01%: 1 in 10,000 opens
 } :: { [string]: { [Tier]: number } }
 
 -- A case's own tier weights.
