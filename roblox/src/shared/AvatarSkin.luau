@@ -62,11 +62,13 @@ function AvatarSkin.RightHand(model: Model): BasePart?
 	return if hand and hand:IsA("BasePart") then hand else nil
 end
 
--- Where a blaster's grip goes in that hand: at the hand, a little forward, facing where the
--- character faces.
-function AvatarSkin.Grip(hand: BasePart, root: BasePart): CFrame
-	local facing = root.CFrame.Rotation
-	return CFrame.new(hand.Position) * facing * CFrame.new(0, -hand.Size.Y * 0.25, -hand.Size.Z * 0.5)
+-- Where a blaster's grip goes in that hand, as the hand is held in the hold pose (AvatarAnimator:
+-- the arm straight out in front, the hand's -Y along it): in the palm, pointing along the arm.
+function AvatarSkin.Grip(hand: BasePart): CFrame
+	return hand.CFrame * CFrame.new(0, -hand.Size.Y * 0.35, 0) * CFrame.Angles(-math.pi / 2, 0, 0)
 end
+
+-- The most a player's arm tilts up or down (degrees, AimPitch).
+AvatarSkin.MaxPitch = 80
 
 return AvatarSkin

@@ -102,10 +102,11 @@ local function holdBlaster(player: Player, char: Model)
 		return
 	end
 	local grip = hand.CFrame * Bean.Grip
-	-- My Avatar: in the avatar's right hand, moving with it (others' clients animate the arm).
+	-- My Avatar: in the avatar's right hand, moving with it (others' clients hold the arm out and
+	-- tilt it to where the player looks).
 	local avatarHand = AvatarSkin.RightHand(char)
-	if avatarHand and hand then
-		grip = AvatarSkin.Grip(avatarHand, hand)
+	if avatarHand then
+		grip = AvatarSkin.Grip(avatarHand)
 		hand = avatarHand
 	end
 	local model = Assets.Blaster(player:GetAttribute("Weapon") or "Pistol", tint, pattern, blaster)

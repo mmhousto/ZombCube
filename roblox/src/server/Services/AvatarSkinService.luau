@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AvatarSkin = require(ReplicatedStorage.Shared.AvatarSkin)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Bean = require(ReplicatedStorage.Shared.Bean)
 
 local AvatarSkinService = {}
@@ -132,7 +133,22 @@ function AvatarSkinService.Start()
 	for _, player in Players:GetPlayers() do
 		task.spawn(added, player)
 	end
+	-- Where each player looks, up or down, for everyone's clients to tilt their avatar's arm: whole
+	-- degrees, clamped, at most 20 times a second.
+	local lastPitch: { [Player]: number } = {}
+	Remotes.Event("AimPitch").OnServerEvent:Connect(function(player, degrees)
+		if type(degrees) ~= "number" or degrees ~= degrees then
+			return
+		end
+		local now = os.clock()
+		if now - (lastPitch[player] or -math.huge) < 0.05 then
+			return
+		end
+		lastPitch[player] = now
+		player:SetAttribute("AimPitch", math.round(math.clamp(degrees, -AvatarSkin.MaxPitch, AvatarSkin.MaxPitch)))
+	end)
 	Players.PlayerRemoving:Connect(function(player)
+		lastPitch[player] = nil
 		local model = folder:FindFirstChild(tostring(player.UserId))
 		if model then
 			model:Destroy()
