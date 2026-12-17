@@ -91,6 +91,13 @@ function ShopController.Start()
 	grid.CellPadding = UDim2.new(0, 10, 0, 10)
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.Parent = list
+	-- Room round the cards (not on the right, by the scroll bar) so a highlighted card's outline
+	-- isn't cut off at the list's edges.
+	local listPad = Instance.new("UIPadding")
+	listPad.PaddingTop = UDim.new(0, 6)
+	listPad.PaddingLeft = UDim.new(0, 6)
+	listPad.PaddingBottom = UDim.new(0, 6)
+	listPad.Parent = list
 
 	local tab = "Blaster"
 	local viewing: Crates.Crate? = nil -- Cases tab: this case's screen is open
