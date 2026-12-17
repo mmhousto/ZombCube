@@ -289,6 +289,25 @@ function Assets.Finish(part: BasePart, finish: Finish?)
 	end
 end
 
+-- Light given off by a glowing skin (Radiant), in the part's colour; EnergyController keeps it
+-- matching while the colour changes.
+function Assets.Glow(part: BasePart, on: boolean, color: Color3)
+	local old = part:FindFirstChild("SkinGlow")
+	if old then
+		old:Destroy()
+	end
+	if not on then
+		return
+	end
+	local light = Instance.new("PointLight")
+	light.Name = "SkinGlow"
+	light.Color = color
+	light.Brightness = 2
+	light.Range = 10
+	light.Shadows = false
+	light.Parent = part
+end
+
 -- Sparkles on a skin (Diamond): a few small glints drifting off the body. The image is Roblox's own
 -- built-in sparkle texture.
 function Assets.Sparkle(part: BasePart, on: boolean, color: Color3?)

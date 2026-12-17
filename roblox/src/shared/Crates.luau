@@ -117,7 +117,7 @@ function M.TierOf(item: Cosmetics.Cosmetic): Tier
 	elseif item.BlasterPrice <= 40 then
 		return "Epic" -- Legend, OSU, OU, Gold up to Frost, Diamond
 	end
-	return "Legendary" -- Magma, Plasma, Toxic, Galaxy
+	return "Legendary" -- Sakura, Abyss, Voltage, Phantom, Inferno, Magma, Plasma, Toxic, Galaxy
 end
 
 local byId: { [string]: Crate } = {}

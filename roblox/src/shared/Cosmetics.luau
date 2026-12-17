@@ -33,6 +33,7 @@ export type Cosmetic = {
 	ProductId: number?, -- Robux items: the Developer Product that unlocks it for good (0: not set up, hidden)
 	SkinOnly: boolean?, -- a skin with no blaster version
 	Avatar: boolean?, -- the player's own Roblox avatar in place of the bean (Shared/AvatarSkin)
+	Glow: boolean?, -- the skin gives off light in its colour (a PointLight that follows it)
 }
 
 local Cosmetics: { Cosmetic } = {
@@ -55,6 +56,12 @@ local Cosmetics: { Cosmetic } = {
 	{ Id = "plasma", Name = "Plasma", Currency = "Coins", BlasterPrice = 44, SkinPrice = 220, Color = Color3.fromRGB(30, 220, 255), Energy = true, Animate = "Pulse" },
 	{ Id = "toxic", Name = "Toxic", Currency = "Coins", BlasterPrice = 46, SkinPrice = 230, Color = Color3.fromRGB(120, 255, 30), Energy = true, Animate = "Pulse" },
 	{ Id = "prismatic", Name = "Prismatic", Currency = "Coins", BlasterPrice = 100, SkinPrice = 500, Color = Color3.fromRGB(255, 80, 200), Material = Enum.Material.Foil, Reflectance = 0.1, Animate = "Rainbow", CaseOnly = true },
+	-- Legendary energy in more colours, at the low end of the tier (the cooler the name, the dearer).
+	{ Id = "sakura", Name = "Sakura", Currency = "Coins", BlasterPrice = 41, SkinPrice = 205, Color = Color3.fromRGB(255, 110, 200), Energy = true }, -- pink
+	{ Id = "abyss", Name = "Abyss", Currency = "Coins", BlasterPrice = 42, SkinPrice = 210, Color = Color3.fromRGB(20, 60, 255), Energy = true }, -- deep blue
+	{ Id = "voltage", Name = "Voltage", Currency = "Coins", BlasterPrice = 43, SkinPrice = 215, Color = Color3.fromRGB(255, 230, 30), Energy = true, Animate = "Pulse" }, -- yellow
+	{ Id = "phantom", Name = "Phantom", Currency = "Coins", BlasterPrice = 44, SkinPrice = 220, Color = Color3.fromRGB(235, 240, 255), Energy = true, Animate = "Pulse" }, -- ghostly white
+	{ Id = "inferno", Name = "Inferno", Currency = "Coins", BlasterPrice = 45, SkinPrice = 225, Color = Color3.fromRGB(255, 25, 20), Energy = true, Animate = "Pulse" }, -- red
 	{ Id = "galaxy", Name = "Galaxy", Currency = "Coins", BlasterPrice = 50, SkinPrice = 250, Color = Color3.fromRGB(90, 30, 230), Energy = true, Sparkle = true },
 	{ Id = "nebula", Name = "Nebula", Currency = "Coins", BlasterPrice = 100, SkinPrice = 500, Color = Color3.fromRGB(90, 30, 230), Energy = true, Sparkle = true, Animate = "Rainbow", CaseOnly = true }, -- Galaxy that cycles through the rainbow, like Prismatic
 	{ Id = "diamond", Name = "Diamond", Currency = "Coins", BlasterPrice = 30, SkinPrice = 150, Color = Color3.fromRGB(205, 240, 255), Material = Enum.Material.Foil, Reflectance = 0.25, Sparkle = true }, -- Roblox only
@@ -82,6 +89,7 @@ local Cosmetics: { Cosmetic } = {
 	{ Id = "avatar", Name = "My Avatar", Currency = "Robux", BlasterPrice = 0, SkinPrice = 0, Color = Color3.new(1, 1, 1), ProductId = 3747026051, SkinOnly = true, Avatar = true },
 	-- Mythic: case only.
 	{ Id = "eclipse", Name = "Eclipse", Currency = "Coins", BlasterPrice = 100, SkinPrice = 500, Color = Color3.fromRGB(190, 110, 255), Material = Enum.Material.CrackedLava, Reflectance = 0, Animate = "Shift", Colors = { Color3.fromRGB(190, 110, 255), Color3.fromRGB(255, 90, 210), Color3.fromRGB(255, 225, 90), Color3.fromRGB(255, 140, 50) }, IconColors = { Color3.fromRGB(190, 110, 255), Color3.fromRGB(255, 90, 210), Color3.fromRGB(25, 15, 30), Color3.fromRGB(255, 140, 50) }, CaseOnly = true }, -- cracked lava rock (no other item uses it) in bright colours that swing violet, pink, gold, orange (the rock darkens any colour; the swatch shows its gold as near-black, as the rock makes it look)
+	{ Id = "radiant", Name = "Radiant", Currency = "Coins", BlasterPrice = 100, SkinPrice = 500, Color = Color3.fromRGB(0, 230, 255), Material = Enum.Material.Neon, Reflectance = 0, Animate = "Shift", Colors = { Color3.fromRGB(0, 230, 255), Color3.fromRGB(255, 40, 220), Color3.fromRGB(255, 235, 40), Color3.fromRGB(80, 255, 80) }, Glow = true, CaseOnly = true }, -- the plain look, glowing (Neon) and lighting up what's around it, flowing cyan, magenta, yellow, lime
 	{ Id = "aurora", Name = "Aurora", Currency = "Coins", BlasterPrice = 100, SkinPrice = 500, Color = Color3.fromRGB(140, 255, 210), Material = Enum.Material.ForceField, Reflectance = 0, Animate = "Shift", Colors = { Color3.fromRGB(140, 255, 210), Color3.fromRGB(130, 210, 255), Color3.fromRGB(205, 160, 255), Color3.fromRGB(255, 165, 215) }, CaseOnly = true }, -- shimmering force field (no other item uses it) in light aurora colours: the brighter the colour, the less see-through it is
 }
 

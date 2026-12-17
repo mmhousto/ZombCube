@@ -72,7 +72,7 @@ Four cases (`src/shared/Crates.luau`; rolled on the server in `CrateService.luau
   `3746131407`, Skin Bundle `3746131287` (`Bundle` in `Crates.luau`); set their prices in the dashboard.
 - **Free daily case:** one Blaster Points Case a day (UTC), from its screen's **Open FREE** button;
   while it's waiting, a line at the bottom of the HUD says so. `Crates.DailyFree` picks the case.
-- **Mythic** items (Eclipse, Aurora, Prismatic, Nebula; `CaseOnly` in `Cosmetics.luau`) can't be bought: they only drop from
+- **Mythic** items (Eclipse, Aurora, Radiant, Prismatic, Nebula; `CaseOnly` in `Cosmetics.luau`) can't be bought: they only drop from
   cases (0.5% in Robux cases, 0.01% in points cases). Mark new case-only cosmetics `CaseOnly = true` and they join the tier.
 - **Bad-luck protection (Robux cases):** the 10th open in a row without an Epic or better gives one,
   and the 40th without a Legendary or better gives one (Legendary or Mythic). The counts are saved per case.

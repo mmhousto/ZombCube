@@ -4,7 +4,8 @@
 --   * energy noise (Legend, OSU, OU, Magma, ...; Unity's ForceField shader scrolled its noise with
 --     time): every noise texture is scrolled each frame;
 --   * colour effects: Rainbow cycles the part's colour through the hues, Pulse brightens and dims
---     its glow, Shift flows through the item's own colours (Mythic).
+--     its glow, Shift flows through the item's own colours (Mythic); a glowing skin's light
+--     (Radiant) follows its colour.
 --
 -- Cost: an energy character has a dozen textures per body part, so a full server has well over a
 -- thousand. The tagged instances are tracked as they come and go (no list built each frame), and
@@ -134,6 +135,11 @@ function EnergyController.Start()
 					if typeof(seq) == "ColorSequence" then
 						part.Color = sample(seq, (t / SHIFT_SECONDS) % 1)
 					end
+				end
+				-- A glowing skin's light (Radiant) follows its colour.
+				local glow = part:FindFirstChild("SkinGlow")
+				if glow and glow:IsA("PointLight") then
+					glow.Color = part.Color
 				end
 			end
 		end

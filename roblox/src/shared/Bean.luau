@@ -91,6 +91,7 @@ function Bean.Dress(model: Model, skin: Cosmetics.Cosmetic?, avatar: Model?, cen
 	local body = model:FindFirstChild("Body") or model:FindFirstChild("Bean")
 	if body and body:IsA("BasePart") then
 		Assets.Sparkle(body, not wearing and skin ~= nil and skin.Sparkle == true, skin and skin.Color)
+		Assets.Glow(body, not wearing and skin ~= nil and skin.Glow == true, color)
 	end
 	if wearing and avatar then
 		local root = model.PrimaryPart
