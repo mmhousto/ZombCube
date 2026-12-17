@@ -57,8 +57,8 @@ local Cosmetics: { Cosmetic } = {
 	{ Id = "toxic", Name = "Toxic", Currency = "Coins", BlasterPrice = 46, SkinPrice = 230, Color = Color3.fromRGB(120, 255, 30), Energy = true, Animate = "Pulse" },
 	{ Id = "prismatic", Name = "Prismatic", Currency = "Coins", BlasterPrice = 100, SkinPrice = 500, Color = Color3.fromRGB(255, 80, 200), Material = Enum.Material.Foil, Reflectance = 0.1, Animate = "Rainbow", CaseOnly = true },
 	-- Legendary energy in more colours, at the low end of the tier (the cooler the name, the dearer).
-	{ Id = "sakura", Name = "Sakura", Currency = "Coins", BlasterPrice = 41, SkinPrice = 205, Color = Color3.fromRGB(255, 110, 200), Energy = true }, -- pink
-	{ Id = "abyss", Name = "Abyss", Currency = "Coins", BlasterPrice = 42, SkinPrice = 210, Color = Color3.fromRGB(20, 60, 255), Energy = true }, -- deep blue
+	{ Id = "sakura", Name = "Cosmos", Currency = "Coins", BlasterPrice = 41, SkinPrice = 205, Color = Color3.fromRGB(255, 110, 200), Energy = true }, -- pink
+	{ Id = "abyss", Name = "Tidal", Currency = "Coins", BlasterPrice = 42, SkinPrice = 210, Color = Color3.fromRGB(20, 60, 255), Energy = true }, -- deep blue
 	{ Id = "voltage", Name = "Voltage", Currency = "Coins", BlasterPrice = 43, SkinPrice = 215, Color = Color3.fromRGB(255, 230, 30), Energy = true, Animate = "Pulse" }, -- yellow
 	{ Id = "phantom", Name = "Phantom", Currency = "Coins", BlasterPrice = 44, SkinPrice = 220, Color = Color3.fromRGB(235, 240, 255), Energy = true, Animate = "Pulse" }, -- ghostly white
 	{ Id = "inferno", Name = "Inferno", Currency = "Coins", BlasterPrice = 45, SkinPrice = 225, Color = Color3.fromRGB(255, 25, 20), Energy = true, Animate = "Pulse" }, -- red
