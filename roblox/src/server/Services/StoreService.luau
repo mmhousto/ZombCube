@@ -3,6 +3,7 @@
 -- skins with banked points or coins. Prices come from the server's copy of Cosmetics, never
 -- from the client.
 
+local MarketplaceService = game:GetService("MarketplaceService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
@@ -15,6 +16,11 @@ local StoreService = {}
 local lastCall: { [Player]: number } = {}
 local equippedChanged = Instance.new("BindableEvent")
 StoreService.EquippedChanged = equippedChanged.Event -- (player)
+
+-- Tells the rest of the server the player's look changed (re-dress their character).
+function StoreService.Changed(player: Player)
+	equippedChanged:Fire(player)
+end
 
 -- InventoryManager.ConvertCoin: 10,000 banked points for 1 coin.
 local function convert(player: Player): (boolean, string)
@@ -59,6 +65,9 @@ local function handle(player: Player, action: any, slot: any, id: any): (boolean
 		return false, "Not available."
 	end
 	local owned = if slot == "Blaster" then profile.OwnedBlasters else profile.OwnedSkins
+	if slot == "Blaster" and item.SkinOnly then
+		return false, "That's a skin only."
+	end
 
 	if action == "Buy" then
 		if owned[id] then
@@ -66,6 +75,14 @@ local function handle(player: Player, action: any, slot: any, id: any): (boolean
 		end
 		if item.CaseOnly then
 			return false, "Mythic items only come from cases."
+		end
+		if item.Currency == "Robux" then
+			-- A Developer Product: Roblox's prompt, then PurchaseService grants it.
+			if not item.ProductId or item.ProductId == 0 then
+				return false, "This isn't set up yet."
+			end
+			MarketplaceService:PromptProductPurchase(player, item.ProductId)
+			return true, ""
 		end
 		local price = if slot == "Blaster" then item.BlasterPrice else item.SkinPrice
 		if item.Currency == "Coins" then

@@ -50,7 +50,7 @@ def main():
     items = {t: [] for t in TIERS}
     for m in re.finditer(r'Id = "(\w+)", Name = "([^"]+)", Currency = "(\w+)", BlasterPrice = (\d+), SkinPrice = (\d+)(.*)', cosmetics):
         cid, name, cur, bp, sp, rest = m.groups()
-        if cid == "default":
+        if cid == "default" or cur == "Robux":  # Robux items are never in cases
             continue
         items[tier_of(cur, int(bp), "CaseOnly = true" in rest)].append({"Name": name, "Currency": cur, "Blaster": int(bp), "Skin": int(sp)})
 

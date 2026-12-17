@@ -8,10 +8,12 @@ local StarterPlayer = game:GetService("StarterPlayer")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Assets = require(ReplicatedStorage.Shared.Assets)
+local AvatarSkin = require(ReplicatedStorage.Shared.AvatarSkin)
 local Bean = require(ReplicatedStorage.Shared.Bean)
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local Levels = require(ReplicatedStorage.Shared.Levels)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local AvatarSkinService = require(script.Parent.AvatarSkinService)
 local BeanCharacter = require(script.Parent.BeanCharacter)
 local DataService = require(script.Parent.DataService)
 local GameState = require(script.Parent.GameState)
@@ -138,7 +140,8 @@ local function dressCharacter(player: Player, char: Model)
 	local profile = DataService.Get(player)
 	local skin = Cosmetics.Get(profile and profile.Skin or Cosmetics.Default)
 
-	Bean.Dress(char, skin) -- like Unity's capsule in the skin material
+	-- Like Unity's capsule in the skin material; My Avatar: the player's own avatar over it.
+	Bean.Dress(char, skin, AvatarSkin.Template(player.UserId))
 	holdBlaster(player, char)
 end
 
@@ -608,6 +611,14 @@ function GameService.Start()
 		watchWeapon(player)
 	end
 
+	-- An avatar finished building after the character was dressed (My Avatar): put it on.
+	AvatarSkinService.Built:Connect(function(player)
+		local profile = DataService.Get(player)
+		local skin = Cosmetics.Get(profile and profile.Skin or Cosmetics.Default)
+		if skin and skin.Avatar and player.Character then
+			dressCharacter(player, player.Character)
+		end
+	end)
 	StoreService.EquippedChanged:Connect(function(player)
 		if player.Character then
 			dressCharacter(player, player.Character)

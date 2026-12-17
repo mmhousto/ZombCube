@@ -1,6 +1,7 @@
 --!strict
 -- Robux purchases: coin packs (replaces Unity IAP, the Steam coin store and its Cloud Code
--- scripts) and Robux cases (CrateService).
+-- scripts), Robux cases (CrateService) and Robux cosmetics (Cosmetics ProductId: My Avatar),
+-- which are kept for good.
 -- Roblox calls ProcessReceipt for every Developer Product purchase, retrying until it returns
 -- PurchaseGranted. Each is granted exactly once per purchase id: the id is stored in the profile
 -- in the same save as what it bought, and PurchaseGranted is only returned after that save. A
@@ -11,10 +12,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CoinProducts = require(ReplicatedStorage.Shared.CoinProducts)
+local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local Crates = require(ReplicatedStorage.Shared.Crates)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local CrateService = require(script.Parent.CrateService)
 local DataService = require(script.Parent.DataService)
+local StoreService = require(script.Parent.StoreService)
 
 local PurchaseService = {}
 
@@ -24,8 +27,9 @@ local function processReceipt(receipt): Enum.ProductPurchaseDecision
 	local purchaseId = tostring(receipt.PurchaseId)
 	local pack = CoinProducts.ForProduct(receipt.ProductId)
 	local crate, count = Crates.ForProduct(receipt.ProductId)
-	if not pack and not crate then
-		warn(`[PurchaseService] Unknown product {receipt.ProductId}; add it to CoinProducts or Crates.`)
+	local cosmetic = Cosmetics.ForProduct(receipt.ProductId)
+	if not pack and not crate and not cosmetic then
+		warn(`[PurchaseService] Unknown product {receipt.ProductId}; add it to CoinProducts, Crates or Cosmetics.`)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 
@@ -51,7 +55,35 @@ local function processReceipt(receipt): Enum.ProductPurchaseDecision
 	-- What this purchase grants, how to take it back if the save fails, and what to tell them.
 	local undo: () -> ()
 	local after: () -> ()
-	if pack then
+	if cosmetic then
+		local item = cosmetic
+		if profile.OwnedSkins[item.Id] then
+			-- Already theirs (the shop never offers it then: two prompts at once). Their Robux
+			-- back as coins, at the coin packs' best rate (5 R$ a coin).
+			local coins = math.max(1, (tonumber(receipt.CurrencySpent) or 0) // 5)
+			profile.Coins += coins
+			undo = function()
+				profile.Coins -= coins
+			end
+			after = function()
+				DataService.Replicate(player)
+				Remotes.Event("Notify"):FireClient(player, `You already own {item.Name}: +{coins} Coins instead.`)
+			end
+		else
+			local oldSkin = profile.Skin
+			profile.OwnedSkins[item.Id] = true
+			profile.Skin = item.Id
+			undo = function()
+				profile.OwnedSkins[item.Id] = nil
+				profile.Skin = oldSkin
+			end
+			after = function()
+				DataService.Replicate(player)
+				StoreService.Changed(player)
+				Remotes.Event("Notify"):FireClient(player, `Thanks! {item.Name} unlocked and equipped.`)
+			end
+		end
+	elseif pack then
 		local coins = pack.Coins
 		profile.Coins += coins
 		undo = function()

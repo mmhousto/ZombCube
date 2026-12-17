@@ -273,7 +273,7 @@ function DataService.DevUnlockCosmetics(player: Player): number
 	end
 	local n = 0
 	for _, item in Cosmetics.List do
-		for _, slot in { "Blaster", "Skin" } do
+		for _, slot in if item.SkinOnly then { "Skin" } else { "Blaster", "Skin" } do
 			local owned = if slot == "Blaster" then entry.profile.OwnedBlasters else entry.profile.OwnedSkins
 			if not owned[item.Id] then
 				owned[item.Id] = true

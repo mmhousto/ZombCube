@@ -6,6 +6,7 @@ local Services = script.Parent:WaitForChild("Services")
 local DataService = require(Services.DataService)
 local PurchaseService = require(Services.PurchaseService)
 local StoreService = require(Services.StoreService)
+local AvatarSkinService = require(Services.AvatarSkinService)
 local CrateService = require(Services.CrateService)
 local Projectiles = require(Services.Projectiles)
 local EnemyService = require(Services.EnemyService)
@@ -18,6 +19,7 @@ local DevService = require(Services.DevService)
 DataService.Start()
 PurchaseService.Start() -- set ProcessReceipt early so pending purchases are granted on join
 StoreService.Start()
+AvatarSkinService.Start() -- each player's avatar, for the My Avatar skin
 CrateService.Start()
 StatsService.Start() -- leaderstats and the stats remotes
 Projectiles.Start()

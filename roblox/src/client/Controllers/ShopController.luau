@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Assets = require(ReplicatedStorage.Shared.Assets)
+local AvatarSkin = require(ReplicatedStorage.Shared.AvatarSkin)
 local Bean = require(ReplicatedStorage.Shared.Bean)
 local CoinProducts = require(ReplicatedStorage.Shared.CoinProducts)
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
@@ -145,7 +146,7 @@ function ShopController.Start()
 			p.Parent = model
 		end
 		local skin = if previewSkin then Cosmetics.Get(previewSkin) else equippedIn("Skin")
-		Bean.Dress(model, skin)
+		Bean.Dress(model, skin, AvatarSkin.Template(player.UserId), CFrame.new())
 		local blaster = if previewBlaster then Cosmetics.Get(previewBlaster) else equippedIn("Blaster")
 		local weapon = player:GetAttribute("Weapon")
 		local gun = Assets.Blaster(if type(weapon) == "string" then weapon else "Pistol", blaster and blaster.Color, blaster and blaster.Texture, blaster)
@@ -170,6 +171,9 @@ function ShopController.Start()
 		local trying = if tab == "Skin" then previewSkin else previewBlaster
 		local item = trying and Cosmetics.Get(trying)
 		previewName.Text = if item then `Trying on: {item.Name}` else "Click an item to try it on"
+		if skin and skin.Avatar and not AvatarSkin.Template(player.UserId) then
+			previewName.Text = "Loading your avatar..."
+		end
 	end
 
 	RunService.RenderStepped:Connect(function(dt)
@@ -244,20 +248,46 @@ function ShopController.Start()
 		return swatch
 	end
 
+	local productPrices: { [number]: number } = {}
+	local function fetchPrice(productId: number)
+		task.spawn(function()
+			local ok, info = pcall(MarketplaceService.GetProductInfo, MarketplaceService, productId, Enum.InfoType.Product)
+			if ok and info and info.PriceInRobux then
+				productPrices[productId] = info.PriceInRobux
+				if tab == "Coins" or tab == "Cases" or tab == "Skin" then
+					refresh()
+				end
+			end
+		end)
+	end
+
 	local function cosmeticCard(item: Cosmetics.Cosmetic, order: number)
 		local owned = ownedSet(if tab == "Blaster" then "OwnedBlasters" else "OwnedSkins")[item.Id] == true
 		local equipped = player:GetAttribute(tab) == item.Id
 		local price = if tab == "Blaster" then item.BlasterPrice else item.SkinPrice
 		local card = UI.Frame(list, { BackgroundColor3 = Color3.fromRGB(35, 38, 46), LayoutOrder = order })
 		UI.Corner(card, 8)
-		swatchOf(card, item, { Position = UDim2.new(0, 10, 0, 10), Size = UDim2.new(0, 40, 0, 40) })
+		local swatch = swatchOf(card, item, { Position = UDim2.new(0, 10, 0, 10), Size = UDim2.new(0, 40, 0, 40) })
+		if item.Avatar then
+			-- My Avatar: the player's own headshot.
+			local face = Instance.new("ImageLabel")
+			face.BackgroundTransparency = 1
+			face.Size = UDim2.fromScale(1, 1)
+			face.Image = `rbxthumb://type=AvatarHeadShot&id={player.UserId}&w=150&h=150`
+			face.Parent = swatch
+			UI.Corner(face, 6)
+		end
+		local robuxPrice = if item.Currency == "Robux" and item.ProductId then productPrices[item.ProductId] else nil
+		if item.Currency == "Robux" and item.ProductId and not robuxPrice then
+			fetchPrice(item.ProductId)
+		end
 		UI.Label(card, { Position = UDim2.new(0, 58, 0, 10), Size = UDim2.new(1, -66, 0, 24), Text = item.Name, TextXAlignment = Enum.TextXAlignment.Left })
 		UI.Label(card, {
 			Position = UDim2.new(0, 58, 0, 34),
 			Size = UDim2.new(1, -66, 0, 18),
-			Text = if item.CaseOnly then "Mythic: cases only" elseif price == 0 then "Free" else `{price} {item.Currency}`,
+			Text = if item.CaseOnly then "Mythic: cases only" elseif item.Currency == "Robux" then (if robuxPrice then `R$ {robuxPrice}` else "Robux") elseif price == 0 then "Free" else `{price} {item.Currency}`,
 			TextXAlignment = Enum.TextXAlignment.Left,
-			TextColor3 = if item.CaseOnly then Crates.TierColor.Mythic elseif item.Currency == "Coins" then Color3.fromRGB(255, 210, 60) else Color3.fromRGB(200, 200, 200),
+			TextColor3 = if item.CaseOnly then Crates.TierColor.Mythic elseif item.Currency == "Robux" then UI.Orange elseif item.Currency == "Coins" then Color3.fromRGB(255, 210, 60) else Color3.fromRGB(200, 200, 200),
 		})
 		-- Clicking the item (not its button) tries it on the preview bean; again, takes it off.
 		local trying = (if tab == "Skin" then previewSkin else previewBlaster) == item.Id
@@ -307,19 +337,6 @@ function ShopController.Start()
 			setStatus(message or (if ok then "Done." else "Couldn't do that."))
 			task.wait(0.2)
 			refresh()
-		end)
-	end
-
-	local productPrices: { [number]: number } = {}
-	local function fetchPrice(productId: number)
-		task.spawn(function()
-			local ok, info = pcall(MarketplaceService.GetProductInfo, MarketplaceService, productId, Enum.InfoType.Product)
-			if ok and info and info.PriceInRobux then
-				productPrices[productId] = info.PriceInRobux
-				if tab == "Coins" or tab == "Cases" then
-					refresh()
-				end
-			end
 		end)
 	end
 
@@ -604,8 +621,14 @@ function ShopController.Start()
 				end
 			end
 		else
+			local owned = ownedSet(if tab == "Blaster" then "OwnedBlasters" else "OwnedSkins")
 			for i, item in Cosmetics.List do
-				cosmeticCard(item, i)
+				-- Skin-only items aren't blasters; a Robux item not set up yet stays hidden.
+				local hidden = (tab == "Blaster" and item.SkinOnly == true)
+					or (item.Currency == "Robux" and (item.ProductId or 0) == 0 and not owned[item.Id])
+				if not hidden then
+					cosmeticCard(item, i)
+				end
 			end
 		end
 	end
@@ -863,6 +886,16 @@ function ShopController.Start()
 		elseif #results > 1 then
 			task.spawn(revealMany, results)
 		end
+	end)
+
+	-- The player's avatar (for My Avatar) arrives a little after they join: show it once it's there.
+	task.spawn(function()
+		local folder = ReplicatedStorage:WaitForChild(AvatarSkin.Folder)
+		folder.ChildAdded:Connect(function(child)
+			if child.Name == tostring(player.UserId) and panel.Visible then
+				refresh()
+			end
+		end)
 	end)
 
 	for _, attr in { "Coins", "BankPoints", "Blaster", "Skin", "OwnedBlasters", "OwnedSkins", "PaidCratesAllowed", "CratePity", "LastFreeCase" } do

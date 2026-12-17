@@ -7,13 +7,14 @@
 -- Patterned items (stripes, camo, ...) take their uploaded texture from AssetIds.CosmeticTextures.
 -- CaseOnly items (the Mythic tier, Shared/Crates) can't be bought: they only drop from cases
 -- (rarely in points cases). Their prices are what they're worth, for duplicates and tools/case_report.py.
+-- "Robux" items are unlocked for good by a Developer Product (ProductId) and are never in cases.
 
 local AssetIds = require(script.Parent.AssetIds)
 
 export type Cosmetic = {
 	Id: string,
 	Name: string,
-	Currency: "Points" | "Coins",
+	Currency: "Points" | "Coins" | "Robux", -- Robux: a Developer Product (ProductId), never in cases
 	BlasterPrice: number,
 	SkinPrice: number,
 	Color: Color3,
@@ -29,6 +30,9 @@ export type Cosmetic = {
 	Colors: { Color3 }?, -- Shift: the colours it flows through, in order (at most 19)
 	IconColors: { Color3 }?, -- the store swatch's gradient, when it should differ from Colors
 	CaseOnly: boolean?, -- only from cases (Mythic); the shop won't sell it
+	ProductId: number?, -- Robux items: the Developer Product that unlocks it for good (0: not set up, hidden)
+	SkinOnly: boolean?, -- a skin with no blaster version
+	Avatar: boolean?, -- the player's own Roblox avatar in place of the bean (Shared/AvatarSkin)
 }
 
 local Cosmetics: { Cosmetic } = {
@@ -73,20 +77,24 @@ local Cosmetics: { Cosmetic } = {
 	{ Id = "camo_urban", Name = "Urban Camo", Currency = "Coins", BlasterPrice = 5, SkinPrice = 25, Color = Color3.new(1, 1, 1) },
 	{ Id = "camo_arctic", Name = "Arctic Camo", Currency = "Coins", BlasterPrice = 5, SkinPrice = 25, Color = Color3.new(1, 1, 1) },
 	{ Id = "camo_neon", Name = "Neon Camo", Currency = "Coins", BlasterPrice = 7, SkinPrice = 35, Color = Color3.new(1, 1, 1) },
+	-- Robux only (a Developer Product, bought once and kept), never in cases: the player's own
+	-- Roblox avatar as their skin. Its price is set on the product in the Creator Dashboard.
+	{ Id = "avatar", Name = "My Avatar", Currency = "Robux", BlasterPrice = 0, SkinPrice = 0, Color = Color3.new(1, 1, 1), ProductId = 3747026051, SkinOnly = true, Avatar = true },
 	-- Mythic: case only.
 	{ Id = "eclipse", Name = "Eclipse", Currency = "Coins", BlasterPrice = 100, SkinPrice = 500, Color = Color3.fromRGB(190, 110, 255), Material = Enum.Material.CrackedLava, Reflectance = 0, Animate = "Shift", Colors = { Color3.fromRGB(190, 110, 255), Color3.fromRGB(255, 90, 210), Color3.fromRGB(255, 225, 90), Color3.fromRGB(255, 140, 50) }, IconColors = { Color3.fromRGB(190, 110, 255), Color3.fromRGB(255, 90, 210), Color3.fromRGB(25, 15, 30), Color3.fromRGB(255, 140, 50) }, CaseOnly = true }, -- cracked lava rock (no other item uses it) in bright colours that swing violet, pink, gold, orange (the rock darkens any colour; the swatch shows its gold as near-black, as the rock makes it look)
 	{ Id = "aurora", Name = "Aurora", Currency = "Coins", BlasterPrice = 100, SkinPrice = 500, Color = Color3.fromRGB(140, 255, 210), Material = Enum.Material.ForceField, Reflectance = 0, Animate = "Shift", Colors = { Color3.fromRGB(140, 255, 210), Color3.fromRGB(130, 210, 255), Color3.fromRGB(205, 160, 255), Color3.fromRGB(255, 165, 215) }, CaseOnly = true }, -- shimmering force field (no other item uses it) in light aurora colours: the brighter the colour, the less see-through it is
 }
 
--- Shop order: points items, then coins items, each cheapest first (skin price, then blaster
--- price); equal prices keep the order above.
+-- Shop order: points items, then coins items, then Robux items, each cheapest first
+-- (skin price, then blaster price); equal prices keep the order above.
 local written: { [Cosmetic]: number } = {}
 for i, c in Cosmetics do
 	written[c] = i
 end
 table.sort(Cosmetics, function(a, b)
 	if a.Currency ~= b.Currency then
-		return a.Currency == "Points"
+		local rank = { Points = 1, Coins = 2, Robux = 3 }
+		return rank[a.Currency] < rank[b.Currency]
 	end
 	if a.SkinPrice ~= b.SkinPrice then
 		return a.SkinPrice < b.SkinPrice
@@ -109,6 +117,16 @@ M.Default = "default"
 
 function M.Get(id: string): Cosmetic?
 	return byId[id]
+end
+
+-- The Robux item a Developer Product unlocks, or nil.
+function M.ForProduct(productId: number): Cosmetic?
+	for _, c in Cosmetics do
+		if c.Currency == "Robux" and c.ProductId == productId and productId ~= 0 then
+			return c
+		end
+	end
+	return nil
 end
 
 return M

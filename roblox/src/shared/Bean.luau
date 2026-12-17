@@ -9,6 +9,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Assets = require(script.Parent.Assets)
+local AvatarSkin = require(script.Parent.AvatarSkin)
 local Config = require(script.Parent.Config)
 local Cosmetics = require(script.Parent.Cosmetics)
 
@@ -71,20 +72,31 @@ function Bean.Body(centre: CFrame): { BasePart }
 	return { body, top, bottom }
 end
 
--- Puts a skin on a bean: its colour, pattern, finish and sparkle (nil: plain white).
-function Bean.Dress(model: Model, skin: Cosmetics.Cosmetic?)
+-- Puts a skin on a bean: its colour, pattern, finish and sparkle (nil: plain white). The Avatar
+-- skin hides the bean and puts `avatar` on it (the player's, Shared/AvatarSkin; a plain bean while
+-- there's none). A character's bean is centred on its PrimaryPart; one without (the shop's
+-- preview) at `centre`.
+function Bean.Dress(model: Model, skin: Cosmetics.Cosmetic?, avatar: Model?, centre: CFrame?)
+	local wearing = skin ~= nil and skin.Avatar == true and avatar ~= nil
 	local color = if skin then skin.Color else Color3.new(1, 1, 1)
 	local pattern = skin and skin.Texture
 	for _, p in model:GetChildren() do
 		if p:IsA("BasePart") and Bean.SkinParts[p.Name] then
 			p.Color = color
+			p.Transparency = if wearing then 1 else 0
 			Assets.Pattern(p, pattern, 1)
 			Assets.Finish(p, skin)
 		end
 	end
 	local body = model:FindFirstChild("Body") or model:FindFirstChild("Bean")
 	if body and body:IsA("BasePart") then
-		Assets.Sparkle(body, skin ~= nil and skin.Sparkle == true, skin and skin.Color)
+		Assets.Sparkle(body, not wearing and skin ~= nil and skin.Sparkle == true, skin and skin.Color)
+	end
+	if wearing and avatar then
+		local root = model.PrimaryPart
+		AvatarSkin.Wear(model, avatar, if root then root.CFrame else centre or CFrame.new(), root)
+	else
+		AvatarSkin.Remove(model)
 	end
 end
 

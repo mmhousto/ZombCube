@@ -42,6 +42,15 @@ How purchases stay safe (`src/server/Services/PurchaseService.luau`):
 
 Roblox's rules for paid items apply: [Monetization policy](https://create.roblox.com/docs/production/monetization).
 
+## My Avatar skin
+
+A skin that swaps the bean for the player's own Roblox avatar (`avatar` in `Cosmetics.luau`, `Shared/AvatarSkin.luau`).
+It's sold only for Robux, as Developer Product `3747026051` (price it in the dashboard), bought once and
+kept in the profile, and it's never in any case. It changes looks only: the bean stays underneath, invisible,
+and still collides and takes hits. `AvatarSkinService` builds each player's avatar when they join (scaled to the
+bean's height, so the shop's preview can show it before buying) and other clients animate it (idle, run, fall:
+`AvatarAnimator`). A second purchase by someone who already owns it (two prompts at once) gives coins instead.
+
 ## Cases
 
 Four cases (`src/shared/Crates.luau`; rolled on the server in `CrateService.luau`):

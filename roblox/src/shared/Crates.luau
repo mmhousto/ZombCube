@@ -158,7 +158,7 @@ for _, t in M.Tiers do
 	tierItems[t] = {}
 end
 for _, item in Cosmetics.List do
-	if item.Id ~= Cosmetics.Default then
+	if item.Id ~= Cosmetics.Default and item.Currency ~= "Robux" then -- Robux items: never in cases
 		table.insert(tierItems[M.TierOf(item)], item)
 	end
 end
