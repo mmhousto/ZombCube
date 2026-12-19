@@ -90,7 +90,7 @@ jobs:
           echo "Running bot tests matching \`BotRuns.(${modes})_${MAP}\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run bot runs
-        uses: game-ci/unity-test-runner@32e57712352b500e17974b245a6dce9e11a73213 # v4.4.0
+        uses: game-ci/unity-test-runner@bc6f9fd0366fedf9f18b938c5e7a8e9d9714269a # v4.4.1
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
